@@ -52,7 +52,7 @@ class MediaTests(unittest.TestCase):
         cls.ns = dict(globals(), app=cls.app, DEFAULT_SAVE_DIR=str(cls.save), APP_VERSION='test', _approved_media_roots=set(), _approved_preview_files=set(), invalidate_gallery_cache=lambda: None, increment_active_job=lambda: None, decrement_active_job=lambda: None)
         cls.ns['asr'] = SimpleNamespace(transcribe=lambda *args, **kwargs: {
             'segments': [{'start': 0, 'end': 0.5, 'text': 'test caption'}]})
-        names = {'parse_time_seconds', 'format_srt_timestamp', 'convert_media', 'is_safe_path', 'preview_file', 'serve_media', 'delete_gallery_item', 'protect_local_service', 'secure_local_response', 'index'}
+        names = {'tracked_cleaner', 'batch_clean_upload', 'parse_time_seconds', 'format_srt_timestamp', 'convert_media', 'is_safe_path', 'preview_file', 'serve_media', 'delete_gallery_item', 'protect_local_service', 'secure_local_response', 'index'}
         tree = ast.parse((ROOT / 'app_local.py').read_text(encoding='utf-8'))
         selected = ast.Module(body=[n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names], type_ignores=[])
         exec(compile(selected, str(ROOT / 'app_local.py'), 'exec'), cls.ns)
@@ -256,6 +256,43 @@ class MediaTests(unittest.TestCase):
         Image.new('RGB', (20, 20), 'blue').save(source)
         list(cleaner.run_batch_cleaner([str(source)], str(output)))
         self.assertEqual(len(list(output.rglob('*.png'))), 2)
+
+    def test_cleaned_upload_leaves_no_uncleaned_copy(self):
+        file = self.home / 'private.jpg'
+        exif = Image.Exif(); exif[315] = 'PrivateArtist'
+        Image.new('RGB', (64, 64), 'red').save(file, exif=exif)
+        with open(file, 'rb') as photo:
+            r = self.client.post('/api/batch_clean_upload', headers=self.headers, buffered=True,
+                                 data={'files': [(photo, 'private.jpg'), (io.BytesIO(b'PrivateArtist'), 'song.mp3')]})
+            body = r.get_data(as_text=True)
+        self.assertIn('song.mp3: this file type is not supported', body)
+        folder = Path(json.loads(body.strip().splitlines()[-1][6:])['output_path']).parent
+        self.assertEqual(len(list(folder.rglob('*.jpg'))), 1)
+        for left in folder.rglob('*'):
+            if left.is_file():
+                self.assertNotIn(b'PrivateArtist', left.read_bytes())
+        self.assertIn(b'PrivateArtist', file.read_bytes())
+
+    def test_clean_video_keeps_all_audio_tracks(self):
+        file = self.home / 'two_tracks.mp4'
+        subprocess.run([self.ffmpeg, '-y', '-i', str(self.source), '-f', 'lavfi', '-i', 'sine=d=1', '-f', 'lavfi', '-i', 'sine=880:d=1',
+                        '-map', '0:v', '-map', '1', '-map', '2', '-shortest', str(file)], check=True, capture_output=True)
+        ok, msg = cleaner.clean_video(str(file))
+        self.assertTrue(ok, msg)
+        info = subprocess.run([self.ffmpeg, '-i', str(file)], capture_output=True).stderr
+        self.assertEqual(info.count(b'Audio:'), 2)
+
+    def test_clean_photo_keeps_transparency_and_16_bit_brightness(self):
+        palette = self.home / 'palette.png'
+        Image.new('P', (40, 40), 0).save(palette, transparency=0)
+        self.assertTrue(cleaner.clean_photo(str(palette))[0])
+        with Image.open(palette) as im:
+            self.assertEqual(im.convert('RGBA').getpixel((9, 9))[3], 0)
+        gray = self.home / 'gray16.png'
+        Image.new('I;16', (40, 40), 30000).save(gray)
+        self.assertTrue(cleaner.clean_photo(str(gray))[0])
+        with Image.open(gray) as im:
+            self.assertAlmostEqual(im.convert('L').getpixel((9, 9)), 117, delta=12)
 
     def test_names(self):
         self.assertEqual(safe_media_name('../hello.mp4'), 'hello.mp4')

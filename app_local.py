@@ -2030,6 +2030,13 @@ def tracked_cleaner(targets, output_dir, **options):
     try:
         yield from run_batch_cleaner(targets, output_dir, **options)
     finally:
+        if options.get('is_upload'):
+            # Uploaded copies still hold their private metadata; never leave them beside the cleaned files.
+            for path in targets:
+                try:
+                    os.remove(path)
+                except OSError as e:
+                    print(f"[Cleaner] Could not remove uploaded copy: {e}")
         invalidate_gallery_cache()
         decrement_active_job()
 

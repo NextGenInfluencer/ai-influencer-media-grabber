@@ -44,6 +44,7 @@ def clean_video(file_path, ffmpeg_exe=None, inject_exif=False):
     cmd = [
         ffmpeg_exe, "-y", "-i", file_path,
         "-vf", "crop=max(2\\,trunc(in_w*0.995/2)*2):max(2\\,trunc(in_h*0.995/2)*2),noise=alls=1.2:allf=t+u",
+        "-map", "0:V:0", "-map", "0:a?",  # keep every audio track, not just the default one
         "-map_chapters", "-1",
         "-pix_fmt", "yuv420p", "-map_metadata", "-1"
     ]
@@ -130,8 +131,11 @@ def clean_photo(file_path, inject_exif=False):
                 return False, 'Animated/multipage images are not supported by the cleaner; original preserved.'
             icc_profile = img.info.get('icc_profile')
             img = ImageOps.exif_transpose(img)
+            if img.mode.startswith('I;16'):
+                # Pillow clips 16-bit grayscale to white on conversion; scale it instead.
+                img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
             if img.mode not in ('RGB', 'RGBA'):
-                img = img.convert('RGB')
+                img = img.convert('RGBA' if img.has_transparency_data else 'RGB')
                 
             width, height = img.size
             crop_w = min(max(int(width * 0.005), 2), (width - 1) // 2)
@@ -183,6 +187,7 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
     os.makedirs(batch_dir, exist_ok=False)
     yield make_sse('Starting batch; originals will be preserved.')
     sources = []
+    unsupported = []
     seen = set()
     for selected in target_dirs:
         selected = os.path.realpath(selected)
@@ -191,6 +196,8 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
             continue
         if os.path.isfile(selected):
             candidates = [selected]
+            if os.path.splitext(selected)[1].lower() not in IMAGE_EXTENSIONS | VIDEO_EXTENSIONS:
+                unsupported.append(os.path.basename(selected))
         else:
             candidates = []
             for root, dirs, names in os.walk(selected):
@@ -202,6 +209,8 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
                 continue
             seen.add(key)
             sources.append(source)
+    for name in unsupported:
+        yield make_sse(f'[Not cleaned] {name}: this file type is not supported.')
     registry_path = os.path.join(output_dir, '.cleaner_registry.json')
     def read_registry():
         try:
@@ -255,4 +264,4 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
     if not sources:
         yield 'data: ' + json.dumps({'error': 'No supported source media found.', 'done': True}) + '\n\n'
     else:
-        yield 'data: ' + json.dumps({'status': f'Finished: {succeeded} saved, {skipped} already processed, {failed} failed. Originals preserved.', 'done': True, 'failed_count': failed, **({'error': f'{failed} item(s) failed. Originals preserved.'} if failed else {}), 'output_path': batch_dir}) + '\n\n'
+        yield 'data: ' + json.dumps({'status': f'Finished: {succeeded} saved, {skipped} already processed, {failed} failed, {len(unsupported)} not supported. Originals preserved.', 'done': True, 'failed_count': failed, **({'error': f'{failed} item(s) failed. Originals preserved.'} if failed else {}), 'output_path': batch_dir}) + '\n\n'
