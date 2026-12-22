@@ -166,3 +166,13 @@ class ReleaseRegressions(unittest.TestCase):
             width, height = struct.unpack('>II', data[16:24])
             self.assertGreaterEqual(width, 1920, f'{name} width too small: {width}')
             self.assertGreaterEqual(height, 1080, f'{name} height too small: {height}')
+
+    def test_workflow_commands_containing_colon_space_are_quoted(self):
+        # An unquoted ": " inside a one-line value is invalid YAML, and GitHub then runs no checks at all.
+        import re
+        root = Path(__file__).resolve().parents[1]
+        for workflow in (root / '.github' / 'workflows').glob('*.yml'):
+            for number, line in enumerate(workflow.read_text(encoding='utf-8').splitlines(), 1):
+                match = re.match(r'\s*(?:- )?(?:run|name): (?P<value>.+)$', line)
+                if match and match['value'][0] not in '\'"|>':
+                    self.assertNotIn(': ', match['value'], f'{workflow.name}:{number} needs quotes')
