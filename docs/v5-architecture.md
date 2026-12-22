@@ -1,5 +1,7 @@
 # v5.0.0 Architecture Contract
 
+> Historical. The Copilot, vision, face, ComfyUI, cloud and studio modules described here were removed later; see `HANDOFF.md` and the changelog.
+
 This document is the shared contract for the v5.0.0 work. Modules written in
 parallel must follow these interfaces exactly so they integrate without
 rework. The approved plan is the source of truth for scope; this file defines
