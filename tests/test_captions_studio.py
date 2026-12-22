@@ -291,44 +291,6 @@ class StoryboardBridgeTests(unittest.TestCase):
     j = test_captions.CaptionWorkflowTests.j
     karaoke_project = test_captions.CaptionWorkflowTests.karaoke_project
 
-    def test_bridge_registers_scene_assets_and_the_sequence_actually_schedules(self):
-        pid, data = self.karaoke_project()
-        stock = self.root / 'library' / 'Stock Media'
-        stock.mkdir(parents=True, exist_ok=True)
-        scenes = []
-        for index, color in enumerate(('red', 'green'), 1):
-            clip = stock / f'scene_{index}.mp4'
-            make_clip(clip, color=color)
-            scenes.append(dict(id=f's{index}', lyric=f'Scene {index}', start=index - 1, end=index, video_path=str(clip)))
-        saved = self.j(self.client.post(f'/api/captions/{pid}/storyboard', json={'storyboard': scenes}))
-        self.assertEqual(saved['revision'], data['revision'], 'Storyboard metadata must not bump the revision')
-        self.assertEqual(self.client.post(f'/api/captions/{pid}/bridge-storyboard', json={}).status_code, 409)
-        outside = [dict(id='x', video_path=str(self.source))]
-        response = self.client.post(f'/api/captions/{pid}/bridge-storyboard', json={'revision': data['revision'], 'storyboard': outside})
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('outside your library', response.json['error'])
-        response = self.client.post(f'/api/captions/{pid}/bridge-storyboard', json={'revision': data['revision']})
-        self.assertEqual(response.status_code, 202, response.data)
-        after = self.wait(pid)
-        self.assertEqual(after['revision'], data['revision'] + 1)
-        sequence = after['studio']['settings']['sequence']
-        self.assertEqual([item['name'] for item in sequence], ['Scene 1', 'Scene 2'])
-        folder = self.root / 'library' / 'Caption Projects' / pid
-        for item in sequence:
-            self.assertEqual(set(item), {'asset', 'name', 'duration', 'speed', 'source_start'})
-            asset = after['studio']['assets'][item['asset']]
-            self.assertTrue(item['asset'].startswith('clip_'))
-            self.assertEqual(asset['kind'], 'video')
-            self.assertTrue((folder / asset['file']).is_file())
-        clips = after['studio']['tracks'][0]['clips']
-        self.assertEqual([clip['asset'] for clip in clips], [item['asset'] for item in sequence])
-        total = after['studio']['settings']['end'] - after['studio']['settings']['start'] + after['studio']['settings']['offset']
-        scheduled = creator_composition.schedule_sequence(sequence, after['studio']['assets'], total, after['studio']['settings']['loop'])
-        self.assertEqual(len(scheduled), 2)
-        self.assertTrue(after['source'].startswith('composition_'))
-        self.assertTrue((folder / after['source']).is_file())
-        self.assertTrue((stock / 'scene_1.mp4').is_file(), 'Library media is copied, never moved')
-
     def test_multi_audio_composition_adds_music_track_without_replacing_primary_audio(self):
         pid, data = self.karaoke_project()
         orig_audio = data['studio']['assets']['audio']['file']

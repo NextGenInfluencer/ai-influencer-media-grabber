@@ -31,7 +31,6 @@ import imageio_ffmpeg
 from PIL import Image
 from flask import Flask, Response, abort, jsonify, render_template, request, session, send_file, send_from_directory
 from media_safety import MEDIA_EXTENSIONS, contained_path, safe_media_name, crop_filter
-from reference_prep import register_reference_prep
 import creator_composition
 import hwaccel
 
@@ -56,7 +55,6 @@ class MediaTests(unittest.TestCase):
         tree = ast.parse((ROOT / 'app_local.py').read_text(encoding='utf-8'))
         selected = ast.Module(body=[n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names], type_ignores=[])
         exec(compile(selected, str(ROOT / 'app_local.py'), 'exec'), cls.ns)
-        register_reference_prep(cls.app, str(cls.save), lambda: None, lambda: None, lambda: None)
 
     @classmethod
     def tearDownClass(cls):
@@ -262,132 +260,6 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(safe_media_name('C:\\folder\\hello.mp4'), 'hello.mp4')
         self.assertEqual(safe_media_name('CON.mp4'), 'media.mp4')
         self.assertEqual(safe_media_name('Εικόνα.png'), 'Εικόνα.png')
-
-    def prepare_reference(self, start='0'):
-        r = self.client.post('/api/reference/prepare', data={'video': (io.BytesIO(self.source.read_bytes()), 'reference.mp4'), 'start_seconds': start}, headers=self.headers)
-        self.assertEqual(r.status_code, 202, r.data)
-        project_id = r.json['id']
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            data = self.client.get('/api/reference/' + project_id).json
-            if data['state'] != 'processing':
-                self.assertEqual(data['state'], 'ready', data)
-                return data
-            time.sleep(0.05)
-        self.fail('Reference preparation did not finish')
-
-    def test_first_frame_reference_preserves_video(self):
-        data = self.prepare_reference()
-        folder = Path(data['folder'])
-        self.assertEqual((folder / data['video']).read_bytes(), self.source.read_bytes())
-        self.assertEqual(data['dimensions'], [160, 120])
-        expected = self.home / 'expected_frame.png'
-        subprocess.run([self.ffmpeg, '-y', '-i', str(self.source), '-frames:v', '1', str(expected)], check=True, capture_output=True)
-        self.assertEqual((folder / data['frame']).read_bytes(), expected.read_bytes())
-        r = self.client.get('/api/media/Kling%20References/' + data['id'] + '/first_frame.png')
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data, expected.read_bytes())
-        r.close()
-
-    def test_later_reference_frame_matches_exported_video(self):
-        data = self.prepare_reference('0.75')
-        folder = Path(data['folder'])
-        expected = self.home / 'expected_later.png'
-        subprocess.run([self.ffmpeg, '-y', '-i', str(folder / data['video']), '-frames:v', '1', str(expected)], check=True, capture_output=True)
-        self.assertEqual((folder / data['frame']).read_bytes(), expected.read_bytes())
-        self.assertEqual((folder / 'original_video.mp4').read_bytes(), self.source.read_bytes())
-
-    def test_edited_image_and_export(self):
-        data = self.prepare_reference()
-        url = '/api/reference/' + data['id']
-        wrong = io.BytesIO(); Image.new('RGB', (80, 60), 'red').save(wrong, 'PNG')
-        r = self.client.post(url + '/image', data={'image': (io.BytesIO(wrong.getvalue()), 'edited.png')}, headers=self.headers)
-        self.assertEqual(r.status_code, 400)
-        r = self.client.post(url + '/image', data={'image': (io.BytesIO(wrong.getvalue()), 'edited.png'), 'resize': 'true'}, headers=self.headers)
-        self.assertEqual(r.status_code, 200, r.data)
-        r = self.client.get(url + '/export')
-        self.assertEqual(r.status_code, 200)
-        with zipfile.ZipFile(io.BytesIO(r.data)) as z:
-            self.assertEqual(set(z.namelist()), {'reference_video.mp4', 'first_frame.png', 'influencer_image.png', 'README.txt'})
-            with Image.open(io.BytesIO(z.read('influencer_image.png'))) as im:
-                self.assertEqual(im.size, (160, 120))
-        r.close()
-
-    def test_reference_invalid_inputs(self):
-        for start in ['-1', 'nan', 'Infinity']:
-            r = self.client.post('/api/reference/prepare', data={'video': (io.BytesIO(b'fixture'), 'video.mp4'), 'start_seconds': start}, headers=self.headers)
-            self.assertEqual(r.status_code, 400)
-        self.assertEqual(self.client.get('/api/reference/not-a-project').status_code, 404)
-
-    def test_kling_contact_sheet_and_candidate_frame_selector(self):
-        data = self.prepare_reference()
-        folder = Path(data['folder'])
-        self.assertEqual(data['contact_sheet'], 'contact_sheet.png')
-        self.assertTrue((folder / 'contact_sheet.png').is_file())
-        self.assertGreaterEqual(len(data['candidates']), 2)
-
-        # Select a later candidate frame via /select-frame
-        r = self.client.post(f'/api/reference/{data["id"]}/select-frame', json={'start_seconds': 0.5}, headers=self.headers)
-        self.assertEqual(r.status_code, 202)
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline:
-            updated = self.client.get('/api/reference/' + data['id']).json
-            if updated['state'] != 'processing':
-                self.assertEqual(updated['state'], 'ready', updated)
-                break
-            time.sleep(0.05)
-        self.assertAlmostEqual(updated['start_seconds'], 0.5)
-        self.assertEqual((folder / 'original_video.mp4').read_bytes(), self.source.read_bytes())
-
-    def test_carousel_workspace_reorder_shared_styling_and_ordered_export(self):
-        slides_raw = []
-        for col in ('red', 'green', 'blue'):
-            buf = io.BytesIO()
-            Image.new('RGB', (200, 120), col).save(buf, format='PNG')
-            slides_raw.append(buf.getvalue())
-
-        r = self.client.post('/api/carousel/create', data={
-            'aspect': 'portrait',
-            'images': [
-                (io.BytesIO(slides_raw[0]), 'one.png'),
-                (io.BytesIO(slides_raw[1]), 'two.png'),
-                (io.BytesIO(slides_raw[2]), 'three.png'),
-            ]
-        }, headers=self.headers)
-        self.assertEqual(r.status_code, 201, r.data)
-        created = r.json
-        cid = created['id']
-        self.assertEqual(len(created['slides']), 3)
-        self.assertEqual(created['slides'][0]['dimensions'], [1080, 1350])
-
-        # Reorder slides (reverse), rotate slide 1, and apply shared square preset + Greek/Korean caption
-        ids = [s['id'] for s in created['slides']]
-        rev_order = list(reversed(ids))
-        u = self.client.post(f'/api/carousel/{cid}/update', json={
-            'order': rev_order,
-            'settings': {'aspect': 'square', 'fit': 'fit', 'filter': 'sepia', 'font': 'Lobster', 'font_size': 5.5, 'text_color': '#ffd166', 'margin': 5, 'shared_caption': 'Φταίω Εγώ · 사랑해'},
-            'slides': [{'id': rev_order[0], 'rotate': 90, 'caption': 'Slide 1 Custom'}]
-        }, headers=self.headers)
-        self.assertEqual(u.status_code, 200, u.data)
-        updated = u.json
-        self.assertEqual([s['id'] for s in updated['slides']], rev_order)
-        self.assertEqual(updated['slides'][0]['dimensions'], [1080, 1080])
-        self.assertEqual(updated['settings']['filter'], 'sepia')
-
-        # Verify originals remain untouched on disk
-        c_folder = self.save / 'Carousels' / cid
-        self.assertEqual((c_folder / 'orig_01.png').read_bytes(), slides_raw[0])
-        self.assertEqual((c_folder / 'orig_02.png').read_bytes(), slides_raw[1])
-        self.assertEqual((c_folder / 'orig_03.png').read_bytes(), slides_raw[2])
-
-        # Verify ordered export ZIP
-        exp = self.client.get(f'/api/carousel/{cid}/export')
-        self.assertEqual(exp.status_code, 200)
-        with zipfile.ZipFile(io.BytesIO(exp.data)) as z:
-            self.assertEqual(z.namelist(), ['01_slide_01.png', '02_slide_02.png', '03_slide_03.png'])
-            with Image.open(io.BytesIO(z.read('01_slide_01.png'))) as im:
-                self.assertEqual(im.size, (1080, 1080))
-        exp.close()
 
 
 if __name__ == '__main__':

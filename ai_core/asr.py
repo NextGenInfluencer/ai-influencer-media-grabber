@@ -289,8 +289,8 @@ def isolate_vocals(path):
     except ImportError as exc:
         raise AIUnavailable('Vocal isolation needs the GPU AI pack (audio-separator).', setup_hint='ai_pack') from exc
     try:
-        from . import face
-        face.select_providers()
+        from . import onnx_runtime
+        onnx_runtime.select_providers()
     except Exception:
         pass
     output_dir = paths.DATA_DIR / 'cache' / 'vocals' / uuid.uuid4().hex

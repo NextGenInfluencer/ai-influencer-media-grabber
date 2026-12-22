@@ -26,12 +26,9 @@
     <script src="/static/vendor/tailwind-3.4.17.js"></script>
     <link href="/static/vendor/css/fontawesome-6.4.0.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/app_shell.css?v=5.3.0">
-    <link rel="stylesheet" href="/static/copilot.css?v=5.3.0">
     <link rel="stylesheet" href="/static/ai_setup.css?v=5.0">
     <script src="/static/app_shell.js?v=5.1.1" defer></script>
     <script src="/static/ai_setup.js?v=5.0" defer></script>
-    <script src="/static/action_cards.js?v=5.3.0" defer></script>
-    <script src="/static/command_center.js?v=5.3.0" defer></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -258,46 +255,13 @@
                     <i class="fa-solid fa-closed-captioning text-blue-400"></i>
                     <span class="rail-label">Captions Studio</span>
                 </a>
-                <button type="button" onclick="openCarouselStudio()" class="rail-item" title="Carousel Studio">
-                    <i class="fa-solid fa-images text-sky-400"></i>
-                    <span class="rail-label">Carousel Studio</span>
-                </button>
-                <button type="button" onclick="openReferencePrep()" class="rail-item" title="Kling Reference Prep">
-                    <i class="fa-solid fa-film text-indigo-400"></i>
-                    <span class="rail-label">Kling Prep</span>
-                </button>
             </div>
 
-            <div class="rail-group" data-ai-ui>
-                <div class="rail-section-title">AI Studio</div>
-                <a href="/video-studio" class="rail-item" title="AI Video Studio (Wan 2.1 + FLUX)">
-                    <i class="fa-solid fa-clapperboard text-pink-400"></i>
-                    <span class="rail-label">AI Video Studio</span>
-                </a>
-                <button type="button" onclick="window.characterStudio &amp;&amp; window.characterStudio.open()" class="rail-item" title="Characters LoRA Studio">
-                    <i class="fa-solid fa-user-astronaut text-purple-400"></i>
-                    <span class="rail-label">Characters</span>
-                </button>
-                <button type="button" onclick="window.motionStudio &amp;&amp; window.motionStudio.open()" class="rail-item" title="Face Swap Video">
-                    <i class="fa-solid fa-wand-magic-sparkles text-pink-400"></i>
-                    <span class="rail-label">Face Swap Video</span>
-                </button>
-                <button type="button" onclick="window.copilot &amp;&amp; window.copilot.toggle()" class="rail-item" title="Open or close AI Copilot (Ctrl+K)">
-                    <span class="rail-ico">✨</span>
-                    <span class="rail-label">Copilot</span>
-                    <kbd class="rail-kbd mono-metric">Ctrl+K</kbd>
-                </button>
-            </div>
         </nav>
 
         <div class="rail-footer">
-            <div class="vram-guard-mount" data-ai-ui></div>
-            <button type="button" onclick="window.toggleZeroAIMode()" class="rail-mode-pill" title="Toggle Zero-AI / Laptop Mode (hides AI controls cleanly, 0 MB VRAM)">
-                <i class="fa-solid fa-laptop text-emerald-400 shrink-0"></i>
-                <span class="rail-label" data-zero-ai-label>Laptop Mode: Off</span>
-            </button>
             <div class="rail-footer-actions">
-                <button id="tab-settings" type="button" onclick="switchTab('settings')" class="rail-item" title="Settings, Laptop Mode &amp; VRAM Guard">
+                <button id="tab-settings" type="button" onclick="switchTab('settings')" class="rail-item" title="Settings">
                     <i class="fa-solid fa-gear"></i>
                     <span class="rail-label">Settings</span>
                 </button>
@@ -328,7 +292,6 @@
                     <span id="gpuStatusText">GPU Active</span>
                 </div>
 
-                <div id="aiEngineBadgeContainer" data-ai-ui></div>
                 <div id="appUpdateBadgeContainer"></div>
 
                 <div class="hidden xl:flex items-center space-x-2 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08]">
@@ -498,8 +461,8 @@ https://www.youtube.com/watch?v=..."></textarea>
                     <div class="space-y-3 pt-2">
                         <div class="flex items-center justify-between">
                             <div>
-                                <h3 class="text-xs font-semibold text-zinc-200">Processing &amp; AI Pipeline</h3>
-                                <p class="text-[11px] text-zinc-400">Toggle offline audio transcription, AI cleanup, and encoding rules</p>
+                                <h3 class="text-xs font-semibold text-zinc-200">Options</h3>
+                                <p class="text-[11px] text-zinc-400">Applied to every download</p>
                             </div>
                             <span class="text-[10px] text-zinc-500 font-medium">100% Local Processing</span>
                         </div>
@@ -514,7 +477,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="text-xs font-medium text-zinc-200 group-hover:text-white transition">Force H.264</div>
-                                    <div class="text-[10px] text-zinc-400 leading-tight">Universal Kling &amp; Premiere format</div>
+                                    <div class="text-[10px] text-zinc-400 leading-tight">Works in Premiere, CapCut and phones</div>
                                 </div>
                             </label>
 
@@ -555,7 +518,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                             </label>
 
                             <!-- Tile 5: Transcribe Audio -->
-                            <label data-ai-ui class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
+                            <label class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
                                 <input type="checkbox" id="transcribeAudio" class="sr-only peer">
                                 <div class="w-4 h-4 rounded-md border border-zinc-600 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center shrink-0 mt-0.5 transition-all text-white">
                                     <i class="fa-solid fa-check text-[9px] opacity-0 peer-checked:opacity-100 transition-opacity"></i>
@@ -567,7 +530,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                             </label>
 
                             <!-- Tile 6: Burn Subtitles -->
-                            <label data-ai-ui class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
+                            <label class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
                                 <input type="checkbox" id="burnSubtitles" name="burn_subtitles" class="sr-only peer">
                                 <div class="w-4 h-4 rounded-md border border-zinc-600 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center shrink-0 mt-0.5 transition-all text-white">
                                     <i class="fa-solid fa-check text-[9px] opacity-0 peer-checked:opacity-100 transition-opacity"></i>
@@ -579,7 +542,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                             </label>
 
                             <!-- Tile 7: Export Subtitles -->
-                            <label data-ai-ui class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
+                            <label class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
                                 <input type="checkbox" id="exportSubtitlesDownloader" class="sr-only peer">
                                 <div class="w-4 h-4 rounded-md border border-zinc-600 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center shrink-0 mt-0.5 transition-all text-white">
                                     <i class="fa-solid fa-check text-[9px] opacity-0 peer-checked:opacity-100 transition-opacity"></i>
@@ -590,42 +553,9 @@ https://www.youtube.com/watch?v=..."></textarea>
                                 </div>
                             </label>
 
-                            <!-- Tile 8: Scene Prompt -->
-                            <label data-ai-ui class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
-                                <input type="checkbox" id="autoExtractPrompt" class="sr-only peer">
-                                <div class="w-4 h-4 rounded-md border border-zinc-600 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center shrink-0 mt-0.5 transition-all text-white">
-                                    <i class="fa-solid fa-check text-[9px] opacity-0 peer-checked:opacity-100 transition-opacity"></i>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="text-xs font-medium text-zinc-200 group-hover:text-white transition">Scene Prompt</div>
-                                    <div class="text-[10px] text-zinc-400 leading-tight">AI visual breakdown (.txt)</div>
-                                </div>
-                            </label>
 
-                            <!-- Tile 9: Smart SEO -->
-                            <label data-ai-ui class="group relative p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-white/[0.14] cursor-pointer transition-all flex items-start space-x-2.5 select-none has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
-                                <input type="checkbox" id="aiSummarize" class="sr-only peer">
-                                <div class="w-4 h-4 rounded-md border border-zinc-600 peer-checked:border-blue-500 peer-checked:bg-blue-500 flex items-center justify-center shrink-0 mt-0.5 transition-all text-white">
-                                    <i class="fa-solid fa-check text-[9px] opacity-0 peer-checked:opacity-100 transition-opacity"></i>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="text-xs font-medium text-zinc-200 group-hover:text-white transition">Smart SEO &amp; Hooks</div>
-                                    <div class="text-[10px] text-zinc-400 leading-tight">Key takeaways &amp; viral tags (.txt)</div>
-                                </div>
-                            </label>
                         </div>
 
-                        <!-- Local AI model in use (read-only; change it in AI Engines) -->
-                        <div data-ai-ui class="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] mt-2">
-                            <div class="flex items-center space-x-2.5">
-                                <i class="fa-solid fa-microchip text-blue-400 text-xs"></i>
-                                <div>
-                                    <span class="text-xs text-zinc-200 font-medium block">Local AI</span>
-                                    <span class="text-[10px] text-zinc-500">Scene Prompt uses the vision model; Smart SEO uses the helper model</span>
-                                </div>
-                            </div>
-                            <button type="button" class="ai-model-chip" data-ai-chip="helper" onclick="window.openAIEngines()" title="Open AI Engines">AI: checking…</button>
-                        </div>
                     </div>
 
                     <input type="hidden" id="filename" name="filename" placeholder="%(title)s.%(ext)s">
@@ -991,11 +921,11 @@ https://www.youtube.com/watch?v=..."></textarea>
                         </div>
                     </div>
 
-                    <!-- Card 3: Subtitles & Local AI Intelligence (Full Width) -->
-                    <div data-ai-ui class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] space-y-3 shadow-inner">
+                    <!-- Card 3: Subtitles & translation (Full Width) -->
+                    <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] space-y-3 shadow-inner">
                         <label class="block text-xs font-semibold text-zinc-200 tracking-tight flex items-center gap-1.5">
                             <i class="fa-solid fa-closed-captioning text-emerald-400"></i>
-                            <span>Subtitles &amp; Local AI Intelligence</span>
+                            <span>Subtitles &amp; translation</span>
                         </label>
 
                         <div class="flex flex-wrap gap-4">
@@ -1140,23 +1070,6 @@ https://www.youtube.com/watch?v=..."></textarea>
             <div id="section-gallery" class="hidden flex-1 overflow-y-auto space-y-4">
                 <div class="sticky top-0 bg-[#0c0c0e]/95 backdrop-blur-xl z-10 py-2.5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center space-x-2">
-                        <div class="flex items-center p-0.5 rounded-xl bg-zinc-900 border border-white/10 shadow-inner">
-                            <button id="galleryTabDownloads" type="button" onclick="switchGallerySection('downloads')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 bg-white/10 text-white shadow-sm cursor-pointer">
-                                <i class="fa-solid fa-cloud-arrow-down text-xs text-blue-400"></i>
-                                <span>Media Downloads</span>
-                                <span id="galleryDownloadsBadge" class="px-1.5 py-0.2 rounded-md text-[10px] bg-white/10 text-zinc-300 font-mono">0</span>
-                            </button>
-                            <button id="galleryTabStudio" type="button" onclick="switchGallerySection('studio')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 text-zinc-400 hover:text-white cursor-pointer">
-                                <i class="fa-solid fa-clapperboard text-xs text-purple-400"></i>
-                                <span>AI Studio &amp; Storyboards</span>
-                                <span id="galleryStudioBadge" class="px-1.5 py-0.2 rounded-md text-[10px] bg-purple-500/20 text-purple-300 font-mono">0</span>
-                            </button>
-                            <button id="galleryTabLineage" type="button" onclick="switchGallerySection('lineage')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 text-zinc-400 hover:text-white cursor-pointer">
-                                <i class="fa-solid fa-diagram-project text-xs text-emerald-400"></i>
-                                <span>Media Lineage</span>
-                                <span id="galleryLineageBadge" class="px-1.5 py-0.2 rounded-md text-[10px] bg-emerald-500/20 text-emerald-300 font-mono">0</span>
-                            </button>
-                        </div>
                         <button id="galleryFavoritesBtn" onclick="toggleFavoritesFilter()" class="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 text-[11px] font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-sm" title="Show only liked / favorited media">
                             <i id="galleryFavoritesIcon" class="fa-regular fa-heart text-rose-400 text-xs"></i>
                             <span id="galleryFavoritesCount">Liked (0)</span>
@@ -1177,9 +1090,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                         </select>
                     </div>
                 </div>
-                <div id="galleryActionCards" class="proactive-cards-strip hidden"></div>
                 <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 p-1"></div>
-                <div id="lineageContainer" class="hidden space-y-3 p-1"></div>
             </div>
 
             <!-- SECTION 5: HISTORY -->
@@ -1194,152 +1105,24 @@ https://www.youtube.com/watch?v=..."></textarea>
                 <div id="historyList" class="flex flex-col space-y-2 pb-4"></div>
             </div>
 
-            <!-- SECTION 6: SPLIT-SCREEN TOOLING, AI CONFIGURATOR & LIVE JSON INSPECTOR -->
-            <div id="section-settings" class="hidden flex-1 overflow-y-auto pr-2 scroll-smooth space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-sm font-semibold text-white tracking-tight">Split-Screen Tooling &amp; AI Configurator</h2>
-                        <p class="text-xs text-zinc-400">Auto-detected binaries, Zero-AI Laptop Mode, VRAM Guard &amp; live pipeline configuration</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10.5px] font-semibold text-emerald-300 mono-metric">
-                        Zero-Wake Telemetry · 0 MB VRAM
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                    <!-- LEFT PANE: Interactive Config Controls & Binary Matrix -->
-                    <div class="xl:col-span-7 space-y-4">
-                        <!-- Card 1: Zero-AI / Laptop Mode -->
-                        <div class="obsidian-card p-5 space-y-4">
-                            <div class="flex items-start justify-between gap-4">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2">
-                                        <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xs">
-                                            <i class="fa-solid fa-laptop"></i>
-                                        </span>
-                                        <h3 class="text-xs font-semibold text-white">Zero-AI / Laptop Mode</h3>
-                                    </div>
-                                    <p class="text-xs text-zinc-400 leading-relaxed max-w-xl">
-                                        Hide all AI Studio, Copilot, Whisper, and VRAM controls cleanly with zero popups or disabled clutter. Downloading, Trim &amp; 9:16 CPU face-tracking crop, Metadata Cleaner, Gallery, History, and Captions Studio continue running at full speed with 0 MB VRAM.
-                                    </p>
-                                </div>
-                                <label class="obsidian-toggle" title="Toggle Zero-AI / Laptop Mode">
-                                    <input type="checkbox" data-zero-ai-switch onchange="window.setZeroAIMode(this.checked)">
-                                    <span class="obsidian-toggle-track"></span>
-                                </label>
-                            </div>
-                            <div data-only-hide-ai class="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
-                                <span class="text-[11px] text-emerald-300">Laptop Mode is active — AI controls are hidden and 0 MB GPU VRAM is reserved.</span>
-                                <button type="button" onclick="window.setZeroAIMode(false)" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-semibold transition cursor-pointer shrink-0">
-                                    Re-enable AI UI
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Card 2: Auto-Detected Binary & Engine Matrix -->
-                        <div class="obsidian-card p-5 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <h3 class="text-xs font-semibold text-white">Auto-Detected Binaries &amp; Engines</h3>
-                                <button type="button" onclick="openDownloadEnginesModal()" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-zinc-300 font-medium transition cursor-pointer">
-                                    Update yt-dlp / gallery-dl
-                                </button>
-                            </div>
-                            <div id="binaryDetectorGrid" class="binary-detector-grid">
-                                <div class="binary-tile"><span class="binary-tile-detail">Scanning local binaries…</span></div>
-                            </div>
-                        </div>
-
-                        <!-- Card 3: Default Downloader Pipeline Toggles -->
-                        <div class="obsidian-card p-5 space-y-3">
-                            <h3 class="text-xs font-semibold text-white">Default Grabber Pipeline Rules</h3>
-                            <p class="text-[11px] text-zinc-400">Synced live with Grabber tab tiles and reflected in the JSON inspector on the right.</p>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] cursor-pointer">
-                                    <span class="text-xs text-zinc-200">Force H.264 MP4</span>
-                                    <label class="obsidian-toggle"><input type="checkbox" data-pipeline-switch="forceH264"><span class="obsidian-toggle-track"></span></label>
-                                </label>
-                                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] cursor-pointer">
-                                    <span class="text-xs text-zinc-200">Extract First Frame</span>
-                                    <label class="obsidian-toggle"><input type="checkbox" data-pipeline-switch="extractFrame" checked><span class="obsidian-toggle-track"></span></label>
-                                </label>
-                                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] cursor-pointer">
-                                    <span class="text-xs text-zinc-200">Clean Metadata (AI Bypass)</span>
-                                    <label class="obsidian-toggle"><input type="checkbox" data-pipeline-switch="aiBypass"><span class="obsidian-toggle-track"></span></label>
-                                </label>
-                                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] cursor-pointer">
-                                    <span class="text-xs text-zinc-200">Shazam Song ID</span>
-                                    <label class="obsidian-toggle"><input type="checkbox" data-pipeline-switch="identifySong" checked><span class="obsidian-toggle-track"></span></label>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Card 4: GPU & VRAM Guard (hidden when Laptop Mode is on) -->
-                        <div data-ai-ui class="obsidian-card p-5 space-y-4">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2">
-                                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-xs">
-                                            <i class="fa-solid fa-microchip"></i>
-                                        </span>
-                                        <h3 class="text-xs font-semibold text-white">On-Demand GPU VRAM Guard</h3>
-                                    </div>
-                                    <p class="text-xs text-zinc-400">
-                                        Status polling never wakes Ollama, ComfyUI, or PyTorch. Idle GPU models automatically stay unloaded unless explicitly invoked.
-                                    </p>
-                                </div>
-                                <button id="settingsReleaseVramBtn" type="button" onclick="window.releaseGpuVram()" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 text-xs font-semibold transition cursor-pointer flex items-center gap-2 shrink-0">
-                                    <i class="fa-solid fa-broom text-[11px]"></i>
-                                    <span>Free All GPU VRAM Now</span>
-                                </button>
-                            </div>
-
-                            <div class="p-3 rounded-xl bg-white/[0.025] border border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
-                                <span id="settingsVramStatus" class="text-xs text-zinc-300 mono-metric">Idle · 0 MB allocated by Media Grabber</span>
-                                <div class="flex items-center gap-2">
-                                    <button type="button" onclick="window.openAIEngines()" class="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">
-                                        AI Engines
-                                    </button>
-                                    <button type="button" onclick="window.openAISetup()" class="px-3 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-xs text-blue-300 font-medium transition cursor-pointer">
-                                        Set up AI…
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Card 5: Downloads, Storage & Shortcuts -->
-                        <div class="obsidian-card p-5 space-y-3">
-                            <h3 class="text-xs font-semibold text-white">Downloads, Storage &amp; Shortcuts</h3>
-                            <p class="text-xs text-zinc-400">Manage save locations or view keyboard shortcuts.</p>
-                            <div class="flex flex-wrap gap-2.5 pt-1">
-                                <button type="button" onclick="window.openAIStorage()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer flex items-center gap-2">
-                                    <i class="fa-solid fa-hard-drive text-blue-400"></i>
-                                    <span>Downloads &amp; Storage</span>
-                                </button>
-                                <button type="button" onclick="document.getElementById('shortcutsDialog').showModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer flex items-center gap-2">
-                                    <i class="fa-solid fa-keyboard text-zinc-400"></i>
-                                    <span>Keyboard Shortcuts</span>
-                                </button>
-                            </div>
+            <!-- SECTION 6: SETTINGS -->
+            <div id="section-settings" class="hidden flex-1 overflow-y-auto pr-2 scroll-smooth">
+                <div class="max-w-2xl space-y-4">
+                    <div class="obsidian-card p-5 space-y-3">
+                        <h3 class="text-sm font-semibold text-white">Download tools</h3>
+                        <p class="text-xs text-zinc-400">TikTok, Instagram and YouTube change often. If downloads start failing, update these first.</p>
+                        <div class="flex flex-wrap gap-2.5">
+                            <button type="button" onclick="openDownloadEnginesModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">Update download tools</button>
+                            <button type="button" onclick="checkAppUpdates(false)" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">Check for app updates</button>
                         </div>
                     </div>
-
-                    <!-- RIGHT PANE: Sticky Live Pipeline JSON Inspector -->
-                    <div class="xl:col-span-5 xl:sticky xl:top-2">
-                        <div id="pipelineConfigInspector" class="pipeline-json-card">
-                            <div class="pipeline-json-bar">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500/70"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400/70"></span>
-                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80"></span>
-                                    <span class="mono-metric text-[11px] font-semibold text-zinc-200 truncate ml-1">pipeline.config.json</span>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <span id="pipelineModeBadge" class="binary-tile-status">0 MB VRAM</span>
-                                    <button id="refreshPipelineConfigBtn" type="button" class="lineage-mini-btn" title="Refresh live binary telemetry">↻ Refresh</button>
-                                    <button id="copyPipelineConfigBtn" type="button" class="lineage-mini-btn primary" title="Copy pipeline JSON to clipboard">📋 Copy JSON</button>
-                                </div>
-                            </div>
-                            <pre id="pipelineConfigJson" class="pipeline-json-pre mono-metric" tabindex="0" aria-label="Live JSON pipeline configuration">{ "loading": true }</pre>
+                    <div class="obsidian-card p-5 space-y-3">
+                        <h3 class="text-sm font-semibold text-white">Subtitles &amp; translation</h3>
+                        <p class="text-xs text-zinc-400">Optional. These run on your PC and need a one-time download. Everything else works without them.</p>
+                        <div class="flex flex-wrap gap-2.5">
+                            <button type="button" onclick="window.openAISetup()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">Set up</button>
+                            <button type="button" onclick="window.openAIEngines()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">Choose models</button>
+                            <button type="button" onclick="window.openAIStorage()" class="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-medium transition cursor-pointer">Manage storage</button>
                         </div>
                     </div>
                 </div>
@@ -1380,7 +1163,6 @@ https://www.youtube.com/watch?v=..."></textarea>
 
             <!-- Queue View Container -->
             <div id="queueView" class="flex-1 flex flex-col overflow-hidden">
-                <div id="grabberActionCards" class="proactive-cards-strip hidden mb-3"></div>
                 <div id="queueContainer" class="flex-1 overflow-y-auto space-y-3 pr-1 scroll-smooth">
                     <!-- Modern Apple Pro Queue Empty State -->
                     <div id="emptyQueueNotice" class="p-6 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-4 my-auto backdrop-blur-xl">
@@ -1409,11 +1191,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                             <i class="fa-regular fa-folder-open text-xs"></i>
                             <span>Folder</span>
                         </button>
-                        <span data-ai-ui class="text-zinc-700">|</span>
-                        <a data-ai-ui href="/video-studio" class="text-zinc-400 hover:text-pink-400 transition flex items-center space-x-1" title="Launch Autonomous AI Video Studio">
-                            <i class="fa-solid fa-clapperboard text-xs"></i>
-                            <span>Studio</span>
-                        </a>
                     </div>
                 </div>
             </div>
@@ -1538,17 +1315,13 @@ https://www.youtube.com/watch?v=..."></textarea>
                         <i class="fa-solid fa-arrow-up-right-from-square text-cyan-400"></i>
                         <span>Open File</span>
                     </button>
-                    <button id="previewModalSnapBtn" onclick="window.motionStudio&amp;&amp;window.motionStudio.snapFrame()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Grab Reference Frame for Google Flow &amp; Kling (S)">
+                    <button id="previewModalSnapBtn" onclick="grabPreviewFrame()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Grab Reference Frame for Google Flow &amp; Kling (S)">
                         <i class="fa-solid fa-camera text-purple-400"></i>
                         <span>Grab Frame</span>
                     </button>
                     <button id="previewModalPostBtn" class="px-3 py-1.5 rounded-lg bg-pink-600/90 hover:bg-pink-500 text-white text-xs font-bold transition flex items-center space-x-1.5 shadow" style="display:none;" title="Visit Source Post">
                         <i class="fa-solid fa-globe"></i>
                         <span>Visit Post</span>
-                    </button>
-                    <button data-ai-ui id="previewModalPromptBtn" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-emerald-500 text-zinc-200 hover:text-white border border-zinc-800 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Extract AI Prompt">
-                        <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
-                        <span>AI Prompt</span>
                     </button>
                     <button id="previewModalDeleteBtn" class="w-8 h-8 rounded-lg bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white flex items-center justify-center transition" title="Delete File">
                         <i class="fa-solid fa-trash text-xs"></i>
@@ -1770,7 +1543,7 @@ https://www.youtube.com/watch?v=..."></textarea>
             cleaner: ['Metadata Cleaner', 'Purge invisible SynthID, C2PA & platform tracking payloads locally'],
             gallery: ['Gallery', 'Browse, preview & organize downloaded media on disk'],
             history: ['History', 'Recent downloads and source URL archive'],
-            settings: ['Settings', 'Zero-AI Laptop Mode, GPU VRAM Guard & Storage controls'],
+            settings: ['Settings', 'Download tools, subtitles & translation, storage'],
         };
 
         function switchTab(tab) {
@@ -1805,10 +1578,6 @@ https://www.youtube.com/watch?v=..."></textarea>
 
             if (targetTab === 'gallery') loadGallery();
             if (targetTab === 'history') loadHistory();
-            if (targetTab === 'settings') {
-                if (window.refreshVramGuard) window.refreshVramGuard();
-                if (typeof window.refreshPipelineConfigurator === 'function') window.refreshPipelineConfigurator();
-            }
         }
         window.switchTab = switchTab;
         
@@ -1932,11 +1701,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                 postBtn.style.display = 'none';
             }
 
-            document.getElementById('previewModalPromptBtn').onclick = (e) => {
-                e.stopPropagation();
-                extractPromptForItem(item.full_path);
-            };
-
             document.getElementById('previewModalDeleteBtn').onclick = async (e) => {
                 e.stopPropagation();
                 if (await deleteGalleryItem(item.full_path)) {
@@ -1993,25 +1757,24 @@ https://www.youtube.com/watch?v=..."></textarea>
             }
         }
 
-        async function extractPromptForItem(safePath) {
-            showToast('AI Prompter', 'Describing the frame with your local vision model…');
+        async function grabPreviewFrame() {
+            const item = window.currentGalleryItems?.[window.currentPreviewIndex];
+            const video = document.getElementById('previewModalVideo');
+            if (!item || item.type !== 'video') {
+                showToast('Grab Frame', 'Open a video first, then grab a frame.');
+                return;
+            }
             try {
-                const res = await fetch('/api/extract_prompt', {
+                const res = await fetch('/api/grab_frame', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path: safePath })
+                    body: JSON.stringify({ path: item.full_path, timestamp: video?.currentTime || 0 })
                 });
-                const result = await res.json();
-                if (result.prompt) {
-                    promptModal(result.prompt);
-                } else if (res.status === 424) {
-                    showToast('Vision model needed', result.error || 'Install a local vision model first.');
-                    window.openAISetup(result.setup_hint);
-                } else {
-                    alert('Extraction failed: ' + (result.error || 'Unknown error'));
-                }
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'The frame could not be saved.');
+                showToast('Frame saved', data.path);
             } catch (e) {
-                alert('Extraction failed: ' + e.message);
+                showToast('Grab Frame', e.message);
             }
         }
 
@@ -2048,76 +1811,7 @@ https://www.youtube.com/watch?v=..."></textarea>
             }
         }
 
-        window.activeGallerySection = 'downloads';
-
-        function switchGallerySection(sec) {
-            window.activeGallerySection = sec;
-            const btnDown = document.getElementById('galleryTabDownloads');
-            const btnStud = document.getElementById('galleryTabStudio');
-            const btnLin = document.getElementById('galleryTabLineage');
-            const gridEl = document.getElementById('galleryGrid');
-            const linEl = document.getElementById('lineageContainer');
-            const search = document.getElementById('gallerySearch');
-            const filter = document.getElementById('galleryFilter');
-
-            const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 text-zinc-400 hover:text-white cursor-pointer';
-            if (btnDown) btnDown.className = sec === 'downloads'
-                ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 bg-white/10 text-white shadow-sm cursor-pointer'
-                : inactiveCls;
-            if (btnStud) btnStud.className = sec === 'studio'
-                ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 bg-gradient-to-r from-purple-600/30 to-pink-600/30 text-white border border-purple-500/40 shadow-sm cursor-pointer'
-                : inactiveCls;
-            if (btnLin) btnLin.className = sec === 'lineage'
-                ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center space-x-2 bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 shadow-sm cursor-pointer'
-                : inactiveCls;
-
-            if (sec === 'lineage') {
-                if (gridEl) gridEl.classList.add('hidden');
-                if (linEl) linEl.classList.remove('hidden');
-                if (search) search.placeholder = 'Filter lineage by filename, @creator, URL…';
-                if (typeof window.loadMediaLineage === 'function') window.loadMediaLineage();
-                return;
-            }
-
-            if (linEl) linEl.classList.add('hidden');
-            if (gridEl) gridEl.classList.remove('hidden');
-
-            if (sec === 'studio') {
-                if (search) search.placeholder = 'Search studio scenes, prompts...';
-                if (filter) {
-                    filter.innerHTML = `
-                        <option value="All">All Studio Creations</option>
-                        <option value="Favorites">❤️ Liked Only</option>
-                        <option value="keyframe">Keyframe Images</option>
-                        <option value="scene_video">Scene Videos</option>
-                        <option value="motion_swap">Motion Swaps</option>
-                    `;
-                }
-            } else {
-                if (search) search.placeholder = 'Search downloads...';
-                if (filter) {
-                    filter.innerHTML = `
-                        <option value="All">All Downloads</option>
-                        <option value="Favorites">❤️ Liked Only</option>
-                        <option value="Instagram">Instagram</option>
-                        <option value="TikTok">TikTok</option>
-                        <option value="YouTube">YouTube</option>
-                        <option value="Twitter">Twitter</option>
-                        <option value="Conversions">Conversions / Edits</option>
-                        <option value="AI Cleaned">AI Cleaned</option>
-                        <option value="Other">Other</option>
-                    `;
-                }
-            }
-            loadGallery();
-        }
-        window.switchGallerySection = switchGallerySection;
-
         async function loadGallery() {
-            if (window.activeGallerySection === 'lineage') {
-                if (typeof window.loadMediaLineage === 'function') window.loadMediaLineage();
-                return;
-            }
             const filter = document.getElementById('galleryFilter')?.value || 'All';
             const query = (document.getElementById('gallerySearch')?.value || '').toLowerCase();
             const grid = document.getElementById('galleryGrid');
@@ -2140,28 +1834,15 @@ https://www.youtube.com/watch?v=..."></textarea>
                 const res = await fetch('/api/gallery');
                 const data = await res.json();
                 
-                const sec = window.activeGallerySection || 'downloads';
-                const totalDownloads = data.filter(item => (item.section || 'downloads') !== 'studio').length;
-                const totalStudio = data.filter(item => (item.section || 'downloads') === 'studio').length;
                 const totalLiked = data.filter(item => item.liked).length;
 
-                const downBadge = document.getElementById('galleryDownloadsBadge');
-                const studBadge = document.getElementById('galleryStudioBadge');
                 const countEl = document.getElementById('galleryFavoritesCount');
 
-                if (downBadge) downBadge.textContent = totalDownloads;
-                if (studBadge) studBadge.textContent = totalStudio;
                 if (countEl) countEl.textContent = `Liked (${totalLiked})`;
 
                 const filtered = data.filter(item => {
-                    const itemSection = item.section || 'downloads';
-                    if (sec === 'studio' && itemSection !== 'studio') return false;
-                    if (sec === 'downloads' && itemSection === 'studio') return false;
-
                     if (filter === 'Favorites') {
                         if (!item.liked) return false;
-                    } else if (sec === 'studio') {
-                        if (filter !== 'All' && item.studio_type !== filter) return false;
                     } else {
                         if (filter !== 'All' && item.folder !== filter) return false;
                     }
@@ -2196,24 +1877,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                                 </div>
                                 <h4 class="text-xs font-bold text-zinc-300">No media matches "${escapeHtml(query)}"</h4>
                                 <button type="button" onclick="document.getElementById('gallerySearch').value=''; loadGallery();" class="text-xs text-pink-400 hover:text-pink-300 hover:underline">Clear Search Filter</button>
-                            </div>
-                        `;
-                    } else if (sec === 'studio') {
-                        grid.innerHTML = `
-                            <div class="col-span-full py-14 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-gradient-to-b from-purple-500/10 via-zinc-900/40 to-transparent border border-purple-500/20 my-2 shadow-2xl backdrop-blur-xl">
-                                <div class="w-14 h-14 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shadow-inner">
-                                    <i class="fa-solid fa-clapperboard text-2xl"></i>
-                                </div>
-                                <div class="max-w-md space-y-1">
-                                    <h4 class="text-sm font-bold text-zinc-200">AI Studio Library is Empty</h4>
-                                    <p class="text-xs text-zinc-400 leading-relaxed">Synthesize storyboard keyframes, generate Wan motion scenes, or render character swaps in the AI Video Studio to view and organize them here.</p>
-                                </div>
-                                <div class="pt-2">
-                                    <a href="/video-studio" class="px-4 py-2 rounded-xl apple-btn-primary text-xs font-semibold shadow-lg shadow-purple-500/25 transition inline-flex items-center space-x-1.5 cursor-pointer">
-                                        <i class="fa-solid fa-film text-xs"></i>
-                                        <span>Open AI Video Studio</span>
-                                    </a>
-                                </div>
                             </div>
                         `;
                     } else {
@@ -2292,30 +1955,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                     sizeBadge.textContent = formatBytes(item.size);
                     topBar.appendChild(sizeBadge);
                     
-                    if (item.section === 'studio') {
-                        const typeBadge = document.createElement('span');
-                        if (item.studio_type === 'keyframe') {
-                            typeBadge.className = 'bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider';
-                            typeBadge.textContent = 'Keyframe';
-                        } else if (item.studio_type === 'scene_video') {
-                            typeBadge.className = 'bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider';
-                            typeBadge.textContent = 'Scene Video';
-                        } else if (item.studio_type === 'motion_swap') {
-                            typeBadge.className = 'bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider';
-                            typeBadge.textContent = 'Motion Swap';
-                        } else {
-                            typeBadge.className = 'bg-zinc-800 text-zinc-300 border border-zinc-700 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider';
-                            typeBadge.textContent = 'Studio';
-                        }
-                        topBar.appendChild(typeBadge);
-
-                        if (item.scene_number) {
-                            const sceneBadge = document.createElement('span');
-                            sceneBadge.className = 'bg-white/10 text-zinc-200 border border-white/10 text-[9px] px-1.5 py-0.5 rounded font-bold';
-                            sceneBadge.textContent = `Scene ${item.scene_number}`;
-                            topBar.appendChild(sceneBadge);
-                        }
-                    } else if (item.uploader) {
+                    if (item.uploader) {
                         const authorBadge = document.createElement('span');
                         authorBadge.className = 'bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold truncate max-w-[100px]';
                         authorBadge.textContent = `@${item.uploader}`;
@@ -2413,7 +2053,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                     
                     grid.appendChild(el);
                 });
-                window.dispatchEvent(new CustomEvent('grabber:gallery-loaded', { detail: data }));
             } catch (err) {
                 console.error("Gallery loading failed:", err);
                 grid.innerHTML = '<div class="col-span-full py-8 text-center text-red-400 text-xs">Failed to load gallery items.</div>';
@@ -2570,31 +2209,6 @@ https://www.youtube.com/watch?v=..."></textarea>
         async function deleteHistoryItem(id) {
             await fetch('/api/history/' + id, { method: 'DELETE' });
             loadHistory();
-        }
-
-        // --- Extracted Prompt Modal ---
-        function promptModal(promptText) {
-            const modalId = 'promptModal_' + Date.now();
-            const modal = document.createElement('div');
-            modal.id = modalId;
-            modal.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.8); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center;';
-            modal.innerHTML = `
-                <div class="bg-[#111113] border border-zinc-800 rounded-2xl w-[min(500px,90vw)] p-6 shadow-2xl">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center space-x-2 text-emerald-400 font-extrabold text-xs uppercase tracking-wider">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                            <span>Extracted AI Prompt</span>
-                        </div>
-                        <button class="text-zinc-500 hover:text-zinc-300 transition p-1" onclick="document.getElementById('${modalId}').remove()"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <textarea id="${modalId}_text" class="w-full h-32 bg-[#080809] border border-zinc-800 rounded-xl p-3 text-xs text-zinc-300 font-mono focus:outline-none focus:border-emerald-500 transition mb-4" readonly></textarea>
-                    <div class="flex space-x-3">
-                        <button class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold uppercase text-[10px] tracking-wider rounded-xl transition" onclick="navigator.clipboard.writeText(document.getElementById('${modalId}_text').value); this.innerHTML='<i class=\\'fa-solid fa-check\\'></i> Copied!'; setTimeout(() => this.innerHTML='Copy Prompt', 2000);">Copy Prompt</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(modal);
-            document.getElementById(`${modalId}_text`).value = promptText;
         }
 
         // Form Submit for Downloader JS
@@ -3378,7 +2992,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                                 }
                                 if (typeof loadGallery === 'function') loadGallery();
                                 if (typeof loadHistory === 'function') loadHistory();
-                                window.dispatchEvent(new CustomEvent('grabber:download-complete', { detail: data }));
                                 finished = true;
                                 break;
                             }
@@ -3553,9 +3166,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                         identifySong: document.getElementById('identifySong').checked,
                         transcribeAudio: document.getElementById('transcribeAudio').checked,
                         burn_subtitles: document.getElementById('burnSubtitles').checked,
-                        export_subtitles: document.getElementById('exportSubtitlesDownloader').checked,
-                        autoExtractPrompt: document.getElementById('autoExtractPrompt').checked,
-                        aiSummarize: document.getElementById('aiSummarize').checked
+                        export_subtitles: document.getElementById('exportSubtitlesDownloader').checked
                     }
                 };
 
@@ -3993,17 +3604,19 @@ https://www.youtube.com/watch?v=..."></textarea>
 
         // --- Keyboard Shortcuts & Settings Persistence ---
         window.addEventListener('DOMContentLoaded', () => {
-            // Restore settings
+            // Restore settings (v5.3 kept the download options under one key)
+            let legacyDownloadOptions = {};
+            try { legacyDownloadOptions = JSON.parse(localStorage.getItem('agy.pipelineDefaults.v1')) || {}; } catch { /* unreadable: use defaults */ }
             const settingsIds = [
                 'convResize', 'convCompress', 'convFormat', 
                 'convAutoCrop', 'convTrackingMode', 'convBurnSubtitles', 'convExportSubtitles', 
                 'burnSubtitles', 'exportSubtitlesDownloader', 'injectExif',
-                'autoExtractPrompt', 'aiSummarize', 'convTranslateLang'
+                'forceH264', 'extractFrame', 'aiBypass', 'identifySong', 'convTranslateLang'
             ];
             settingsIds.forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
-                    const saved = localStorage.getItem('setting_' + id);
+                    const saved = localStorage.getItem('setting_' + id) ?? legacyDownloadOptions[id]?.toString() ?? null;
                     if (saved !== null) {
                         if (el.type === 'checkbox') el.checked = saved === 'true';
                         else el.value = saved;
@@ -4392,8 +4005,6 @@ https://www.youtube.com/watch?v=..."></textarea>
                 { id: 'transcribeAudio', name: 'Whisper Audio Transcription' },
                 { id: 'burnSubtitles', name: 'Whisper Subtitles' },
                 { id: 'exportSubtitlesDownloader', name: 'Subtitle (.srt) Export' },
-                { id: 'autoExtractPrompt', name: 'BLIP Scene Description' },
-                { id: 'aiSummarize', name: 'AI Smart Summarizer' },
                 { id: 'convBurnSubtitles', name: 'Burn Subtitles (Whisper AI)' }
             ];
 
@@ -4833,7 +4444,6 @@ https://www.youtube.com/watch?v=..."></textarea>
         window.addEventListener('focus', () => sendClientHeartbeat());
     </script>
 
-    {% include 'reference_prep.html' %}
 
     <!-- Keyboard Shortcuts reference -->
     <dialog id="shortcutsDialog" class="rounded-2xl p-0 bg-[#16171f]/90 backdrop-blur-3xl border border-white/10 text-zinc-200 shadow-2xl w-[min(420px,92vw)] backdrop:bg-black/50 backdrop:backdrop-blur-sm">
@@ -4842,7 +4452,6 @@ https://www.youtube.com/watch?v=..."></textarea>
             <button type="button" onclick="this.closest('dialog').close()" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-400 hover:text-white" aria-label="Close">×</button>
         </div>
         <dl class="px-5 py-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-xs">
-            <dt data-ai-ui><kbd class="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 font-mono">Ctrl+K</kbd></dt><dd data-ai-ui>Open or close the AI Copilot</dd>
             <dt><kbd class="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 font-mono">Ctrl+Enter</kbd></dt><dd>Start the form on the current tab</dd>
             <dt><kbd class="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 font-mono">Ctrl+V</kbd></dt><dd>Paste a link into the downloader</dd>
             <dt><kbd class="px-1.5 py-0.5 rounded-md bg-white/10 border border-white/15 font-mono">Esc</kbd></dt><dd>Close the open sheet or dialog</dd>
@@ -4992,8 +4601,5 @@ https://www.youtube.com/watch?v=..."></textarea>
     </div>
 
     <!-- AI Influencer Studio Suite Scripts -->
-    <script src="/static/copilot.js?v=5.3.0" defer></script>
-    <script src="/static/characters.js?v=5.0" defer></script>
-    <script src="/static/motion_studio.js?v=5.0" defer></script>
 </body>
 </html>

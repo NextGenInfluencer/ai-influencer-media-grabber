@@ -47,7 +47,6 @@ from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredE
                               update_download_engines, validate_engine_packages)
 from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
-from ai_core.errors import AIUnavailable
 import creator_composition
 from assets import hwaccel
 from typing import Any, Optional, cast
@@ -321,14 +320,6 @@ def resolve_source_url(file_path, history_index=None):
 
 # Ensure ffmpeg is in PATH for whisper
 os.environ["PATH"] += os.pathsep + os.path.dirname(imageio_ffmpeg.get_ffmpeg_exe())
-
-
-def helper_generate(prompt, system_prompt):
-    """One local chat turn on the helper role (Ollama or built-in engine). Raises AIUnavailable."""
-    from ai_core import llm
-    answer = llm.chat('helper', [{'role': 'system', 'content': system_prompt},
-                                 {'role': 'user', 'content': prompt}], temperature=0.4, max_tokens=1024)
-    return answer['content'].strip()
 
 
 # Cache the face detection cascade globally but initialize lazily and defensively
@@ -675,7 +666,7 @@ def protect_local_service():
             abort(403)
         if request.method not in {'GET', 'HEAD'} and request.headers.get('X-Media-Token') != session.get('api_token'):
             abort(403)
-    if request.method == 'POST' and (request.path.startswith('/api/captions') or request.path in {'/api/download', '/api/convert', '/api/batch_clean', '/api/batch_clean_upload', '/api/extract_prompt', '/api/reference/prepare'}):
+    if request.method == 'POST' and (request.path.startswith('/api/captions') or request.path in {'/api/download', '/api/convert', '/api/batch_clean', '/api/batch_clean_upload'}):
         if globals().get('ai_installer_state', {}).get('is_installing') or globals().get('app_updater_state', {}).get('is_updating'):
             return jsonify(error='Wait for installation or update preparation to finish.'), 409
 
@@ -1575,26 +1566,12 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
     base, _ = os.path.splitext(final_path)
     frame_path = None
     # Extract first frame (a convenience: failure is a warning, never a failed download)
-    if is_video and (processing_options.get('extractFrame', True) or processing_options.get('autoExtractPrompt')):
+    if is_video and processing_options.get('extractFrame', True):
         report({"status": f"{prefix}Extracting frame..."})
         frame_path = base + "_first_frame.png"
         if not extract_first_frame(final_path, frame_path):
             frame_path = None
             report({"status": f"{prefix}Warning: could not extract the first frame; the video itself was saved."})
-
-    if processing_options.get('autoExtractPrompt'):
-        report({"status": f"{prefix}Describing the first frame with the local vision model..."})
-        try:
-            from ai_prompter import extract_prompt_from_image
-            target_image = frame_path if frame_path and os.path.exists(frame_path) else final_path
-            if os.path.exists(target_image):
-                prompt_text = extract_prompt_from_image(target_image)
-                prompt_txt_path = base + "_prompt.txt"
-                with open(prompt_txt_path, "w", encoding="utf-8") as f:
-                    f.write(prompt_text)
-        except Exception as e:
-            problems.append(f"{prefix}Prompt extraction failed: {e}")
-            report({"status": f"{prefix}Prompt Extraction Error: {str(e)}"})
 
     # Audio Recognition & Metadata
     if processing_options.get('identifySong', True) and has_audio_media:
@@ -1650,13 +1627,12 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
             with open(caption_txt_path, "w", encoding="utf-8") as f:
                 f.write(yt_desc)
 
-    # Transcribe Video (Whisper) if transcript, summary, or subtitles are requested
+    # Transcribe Video (Whisper) if a transcript or subtitles are requested
     want_transcribe = processing_options.get('transcribeAudio')
-    want_summarize = processing_options.get('aiSummarize')
     want_burn = processing_options.get('burn_subtitles')
     want_export = processing_options.get('export_subtitles')
 
-    if has_audio_media and (want_transcribe or want_summarize or want_burn or want_export):
+    if has_audio_media and (want_transcribe or want_burn or want_export):
         report({"status": f"{prefix}Transcribing speech..."})
         transcript_path = base + "_transcript.txt"
         full_audio = base + "_full_audio.mp3"
@@ -1671,18 +1647,6 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
             if want_transcribe and transcript_text:
                 with open(transcript_path, "w", encoding="utf-8") as f:
                     f.write(transcript_text)
-
-            if want_summarize and transcript_text:
-                report({"status": f"{prefix}Generating AI Summary & SEO Tags (local helper model)..."})
-                sys_p = "You are an expert social media manager. Read the video transcript and output: 1) A clean, bulleted summary of key points. 2) 3 viral TikTok/Reels captions. 3) SEO-optimized hashtags."
-                try:
-                    summary_text = helper_generate(transcript_text[:12000], sys_p)
-                    summary_path = base + "_AI_Summary.txt"
-                    with open(summary_path, "w", encoding="utf-8") as sf:
-                        sf.write(summary_text)
-                except AIUnavailable as e:
-                    problems.append(f"{prefix}AI summary skipped: {e.message}")
-                    report({"status": f"{prefix}AI summary skipped: {e.message}"})
 
             if (want_burn or want_export) and final_path.endswith(('.mp4', '.mkv', '.mov')) and result:
                 srt_path = base + "_subtitles.srt"
@@ -1825,28 +1789,6 @@ def list_gallery():
             source_url, uploader = resolve_source_url(file_path, history_index)
             norm_fp = os.path.normpath(file_path).lower()
 
-            is_studio = (
-                folder in ['Storyboard Images', 'Storyboard Videos', 'Motion Outputs', 'AI Creations'] or
-                file.startswith(('keyframe_scene_', 'video_scene_', 'motion_')) or
-                'storyboard' in folder.lower()
-            )
-            section = "studio" if is_studio else "downloads"
-            studio_type = "other"
-            scene_num = None
-            if is_studio:
-                if folder == 'Storyboard Images' or file.startswith('keyframe_scene_'):
-                    studio_type = "keyframe"
-                elif folder == 'Storyboard Videos' or file.startswith('video_scene_'):
-                    studio_type = "scene_video"
-                elif folder == 'Motion Outputs' or file.startswith('motion_'):
-                    studio_type = "motion_swap"
-                else:
-                    studio_type = "studio_asset"
-
-                scene_match = re.search(r'scene_(\d+)', file, re.IGNORECASE)
-                if scene_match:
-                    scene_num = int(scene_match.group(1))
-
             media.append({
                 "name": file,
                 "url": '/api/preview_file?path=' + quote(file_path),
@@ -1854,9 +1796,6 @@ def list_gallery():
                 "path": f"{folder}/{item_path}",
                 "full_path": file_path,
                 "type": "video" if ext in ['.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v'] else "audio" if ext in ['.mp3', '.wav', '.m4a', '.flac', '.ogg'] else "image",
-                "section": section,
-                "studio_type": studio_type,
-                "scene_number": scene_num,
                 "timestamp": stat.st_mtime,
                 "size": stat.st_size,
                 "source_url": source_url,
@@ -1967,53 +1906,30 @@ def api_hwaccel():
             "error": str(exc)
         })
 
-@app.route('/api/extract_prompt', methods=['POST'])
-def extract_prompt():
+@app.route('/api/grab_frame', methods=['POST'])
+def grab_frame():
+    """Save the frame at ``timestamp`` seconds of a library video as a PNG in the References folder."""
     data = request.get_json(silent=True) or {}
     path = data.get('path')
-    if not path or not os.path.exists(path) or not is_safe_path(path):
+    if not isinstance(path, str) or not os.path.isfile(path) or not is_safe_path(path):
         return jsonify({"error": "File not found or forbidden"}), 404
-
-    ext = os.path.splitext(path)[1].lower()
-    is_video = ext in ['.mp4', '.mov', '.mkv', '.webm', '.avi']
-
-    target_image = path
-    temp_frame = None
-
-    if is_video:
-        temp_frame = os.path.join(tempfile.gettempdir(), f"{uuid.uuid4().hex}.jpg")
-        try:
-            # Extract middle frame
-            subprocess.run([
-                imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", path,
-                "-vf", "select=eq(n\\,0)", "-vframes", "1", temp_frame
-            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-            if os.path.exists(temp_frame):
-                target_image = temp_frame
-            else:
-                return jsonify({"error": "Failed to extract frame from video"}), 500
-        except Exception as e:
-            return jsonify({"error": f"Video extraction error: {str(e)}"}), 500
-
     try:
-        from ai_prompter import extract_prompt_from_image
-        increment_active_job()
-        try:
-            prompt = extract_prompt_from_image(target_image)
-        finally:
-            decrement_active_job()
-        return jsonify({"prompt": prompt})
-    except AIUnavailable as e:
-        return jsonify({"error": e.message, "setup_hint": e.setup_hint}), 424
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-    finally:
-        if temp_frame and os.path.exists(temp_frame):
-            try:
-                os.remove(temp_frame)
-            except Exception:
-                pass
+        timestamp = float(data.get('timestamp') or 0)
+    except (TypeError, ValueError):
+        timestamp = -1
+    if not math.isfinite(timestamp) or timestamp < 0:
+        return jsonify({"error": "Choose a valid time in the video."}), 400
+    folder = os.path.join(DEFAULT_SAVE_DIR, 'References')
+    os.makedirs(folder, exist_ok=True)
+    stem = re.sub(r'[^\w\-]', '_', os.path.splitext(os.path.basename(path))[0])[:80]
+    target = os.path.join(folder, f'{stem}_{int(timestamp * 100)}_{uuid.uuid4().hex[:6]}.png')
+    result = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-y', '-ss', f'{timestamp:.3f}', '-i', path,
+                             '-frames:v', '1', target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode or not os.path.isfile(target):
+        return jsonify({"error": "The frame could not be saved."}), 500
+    invalidate_gallery_cache()
+    return jsonify({"path": target})
+
 
 @app.route('/api/preview_file')
 def preview_file():
@@ -2652,224 +2568,6 @@ def open_desktop_window(url="http://127.0.0.1:5000"):
     import webbrowser
     webbrowser.open(url)
 
-def _safe_read_project_json(proj_json_path):
-    try:
-        with open(proj_json_path, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, dict) else None
-    except Exception:
-        return None
-
-
-@app.route('/api/lineage', methods=['GET'])
-def api_media_lineage():
-    """Return read-only connected media lineage chains (Source -> Raw -> Derived -> Studio Exports)."""
-    base_dir = DEFAULT_SAVE_DIR
-    gallery_resp = list_gallery()
-    gallery_items = gallery_resp.get_json() if hasattr(gallery_resp, "get_json") else []
-    if not isinstance(gallery_items, list):
-        gallery_items = []
-
-    caption_root = os.path.join(base_dir, "Caption Projects")
-    projects_list = []
-    if os.path.isdir(caption_root):
-        for entry in sorted(os.listdir(caption_root)):
-            proj_dir = os.path.join(caption_root, entry)
-            proj_file = os.path.join(proj_dir, "project.json")
-            if not os.path.isfile(proj_file):
-                continue
-            proj = _safe_read_project_json(proj_file)
-            if not proj or not proj.get("id"):
-                continue
-            assets = ((proj.get("studio") or {}).get("assets") or {})
-            has_music = bool(assets.get("music") or os.path.isfile(os.path.join(proj_dir, "music.mp3")))
-            export_files = [str(x) for x in (proj.get("exports") or []) if x]
-            projects_list.append({
-                "project_id": str(proj["id"]),
-                "project_name": str(proj.get("name") or entry),
-                "origin_path": str(proj.get("origin_path") or ""),
-                "cue_count": len(proj.get("cues") or []),
-                "has_music": has_music,
-                "export_files": export_files,
-                "studio_url": f"/captions?project={urllib.parse.quote(str(proj['id']))}",
-                "updated_ts": os.path.getmtime(proj_file),
-            })
-
-    derived_by_stem = {}
-    raw_items = []
-    for item in gallery_items:
-        if (item.get("section") or "downloads") == "studio":
-            continue
-        name = item.get("name") or ""
-        folder = item.get("folder") or ""
-        stem_lower = os.path.splitext(name)[0].lower()
-        is_derived = (
-            folder in ("Conversions", "AI Cleaned")
-            or any(tag in stem_lower for tag in ("_first_frame", "_subbed", "_normalized", "_clean"))
-        )
-        key = _source_stem(name)
-        if is_derived:
-            derived_by_stem.setdefault(key, []).append(item)
-        else:
-            raw_items.append(item)
-
-    matched_pids = set()
-    chains = []
-    for item in raw_items[:60]:
-        raw_path = item.get("full_path") or ""
-        stem_key = _source_stem(item.get("name") or raw_path)
-        derived = []
-        seen_paths = set()
-        for d_item in derived_by_stem.get(stem_key, []):
-            fp = os.path.normcase(d_item.get("full_path") or "")
-            if fp and fp not in seen_paths:
-                seen_paths.add(fp)
-                kind = "cover_frame" if "_first_frame" in (d_item.get("name") or "").lower() else (
-                    "cleaned" if d_item.get("folder") == "AI Cleaned" else "conversion"
-                )
-                derived.append({**d_item, "kind": kind})
-
-        # Also check adjacent _first_frame image if present on disk
-        if raw_path:
-            base_no_ext = os.path.splitext(raw_path)[0]
-            for img_ext in (".jpg", ".jpeg", ".png", ".webp"):
-                frame_path = base_no_ext + "_first_frame" + img_ext
-                norm_frame = os.path.normcase(frame_path)
-                if norm_frame not in seen_paths and os.path.isfile(frame_path):
-                    seen_paths.add(norm_frame)
-                    derived.append({
-                        "kind": "cover_frame",
-                        "name": os.path.basename(frame_path),
-                        "full_path": frame_path,
-                        "folder": item.get("folder") or "",
-                        "type": "image",
-                        "size": os.path.getsize(frame_path),
-                        "url": "/api/preview_file?path=" + urllib.parse.quote(frame_path),
-                    })
-
-        raw_norm = os.path.normcase(os.path.normpath(raw_path)) if raw_path else ""
-        linked_exports = []
-        for proj in projects_list:
-            orig_norm = os.path.normcase(os.path.normpath(proj["origin_path"])) if proj["origin_path"] else ""
-            if (orig_norm and raw_norm and orig_norm == raw_norm) or (_source_stem(proj["project_name"]) == stem_key):
-                matched_pids.add(proj["project_id"])
-                linked_exports.append({
-                    **proj,
-                    "kind": "rendered_export" if proj["export_files"] else "caption_project",
-                })
-
-        chains.append({
-            "id": f"chain_{abs(hash(raw_path or item.get('name'))):x}",
-            "source": {
-                "url": item.get("source_url") or "",
-                "uploader": item.get("uploader") or "",
-                "platform": item.get("folder") or "Local",
-            },
-            "raw": item,
-            "derived": derived,
-            "exports": linked_exports,
-        })
-
-    for proj in sorted(projects_list, key=lambda p: p["updated_ts"], reverse=True):
-        if proj["project_id"] in matched_pids:
-            continue
-        chains.append({
-            "id": f"proj_{proj['project_id']}",
-            "source": {"url": "", "uploader": "", "platform": "Creator Studio"},
-            "raw": None,
-            "derived": [],
-            "exports": [{
-                **proj,
-                "kind": "rendered_export" if proj["export_files"] else "caption_project",
-            }],
-        })
-
-    return jsonify({
-        "ok": True,
-        "summary": {
-            "total_chains": len(chains),
-            "with_source_url": sum(1 for c in chains if c["source"].get("url")),
-            "derived_count": sum(len(c["derived"]) for c in chains),
-            "studio_projects": len(projects_list),
-            "rendered_exports": sum(len(p["export_files"]) for p in projects_list),
-        },
-        "chains": chains[:60],
-    })
-
-
-@app.route('/api/pipeline/config', methods=['GET'])
-def api_pipeline_config():
-    """Return read-only live pipeline, binary, and GPU VRAM telemetry (0 MB VRAM wakeups)."""
-    import importlib.util
-    from ai_core import engines as ai_engines, gpu as ai_gpu, hardware as ai_hardware, settings as ai_settings
-
-    disk_target = DEFAULT_SAVE_DIR if os.path.exists(DEFAULT_SAVE_DIR) else os.path.expanduser("~")
-    try:
-        disk_free_gb = round(shutil.disk_usage(disk_target).free / (1024 ** 3), 2)
-    except OSError:
-        disk_free_gb = 0.0
-
-    dl_status = download_engines_status()
-    pkgs = dl_status.get("packages") or {}
-    yt_ver = str((pkgs.get("yt-dlp") or {}).get("current_version") or "")
-    gdl_ver = str((pkgs.get("gallery-dl") or {}).get("current_version") or "")
-    enc_info = hwaccel.detect_best_encoder()
-    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-    ai_feat = get_ai_status()
-    hw_info = ai_hardware.detect()
-    eng_info = ai_engines.status()
-    gpu_leases = ai_gpu.status()
-    with _active_jobs_lock:
-        active_jobs_now = _active_jobs_count
-
-    return jsonify({
-        "ok": True,
-        "app": {
-            "name": "AI Influencer Media Grabber",
-            "version": APP_VERSION,
-            "save_dir": DEFAULT_SAVE_DIR,
-            "disk_free_gb": disk_free_gb,
-            "active_jobs": active_jobs_now,
-        },
-        "binaries": {
-            "yt_dlp": {
-                "installed": bool(yt_ver and yt_ver != "unknown"),
-                "version": "" if yt_ver == "unknown" else yt_ver,
-                "has_update": bool((pkgs.get("yt-dlp") or {}).get("has_update")),
-            },
-            "gallery_dl": {
-                "installed": bool(gdl_ver and gdl_ver != "unknown"),
-                "version": "" if gdl_ver == "unknown" else gdl_ver,
-                "has_update": bool((pkgs.get("gallery-dl") or {}).get("has_update")),
-            },
-            "ffmpeg": {
-                "installed": bool(ffmpeg_exe and os.path.exists(ffmpeg_exe)),
-                "encoder": enc_info.get("encoder") or "libx264",
-                "display_name": enc_info.get("display_name") or "CPU Software Encoder (libx264)",
-                "hardware_accelerated": bool(enc_info.get("hardware_accelerated")),
-            },
-            "whisper": {
-                "installed": bool(ai_feat.get("whisper", ai_feat.get("all_installed", False))),
-            },
-            "kokoro_tts": {
-                "installed": importlib.util.find_spec("kokoro_onnx") is not None,
-            },
-        },
-        "ai": {
-            "profile": ai_hardware.current_profile(),
-            "hardware": hw_info,
-            "engines": eng_info,
-            "vram_guard": {
-                "resident": gpu_leases,
-                "allocated_gb": round(sum(float(v.get("vram_gb") or 0) for v in gpu_leases.values()), 2),
-                "idle_timeout_sec": ai_settings.idle_release_seconds(),
-            },
-        },
-    })
-
-
-from reference_prep import register_reference_prep
-register_reference_prep(app, DEFAULT_SAVE_DIR, increment_active_job, decrement_active_job, invalidate_gallery_cache)
 try:
     from captions import register_captions
 except ModuleNotFoundError as exc:
@@ -2877,11 +2575,6 @@ except ModuleNotFoundError as exc:
         raise
     raise RuntimeError('Captions & Lyrics requires the new application component. Upgrade from v2.4.x using the Windows installer on the GitHub release page.') from None
 register_captions(app, DEFAULT_SAVE_DIR, increment_active_job, decrement_active_job, invalidate_gallery_cache, is_safe_path)
-from routes_studio import register_studio_routes
-register_studio_routes(app, save_dir=DEFAULT_SAVE_DIR, allowed_path=is_safe_path, app_version=APP_VERSION,
-                       job_started=increment_active_job, job_finished=decrement_active_job)
-from copilot import register_copilot_routes
-register_copilot_routes(app, gallery=lambda: list_gallery().get_json(), allowed_path=is_safe_path)
 
 
 if __name__ == '__main__':
