@@ -9,7 +9,6 @@ import logging
 import sys
 import threading
 import uuid
-from collections import Counter
 from pathlib import Path
 
 from job_process import check_cancelled
@@ -216,19 +215,16 @@ def detect_main_language(samples):
     window = WINDOW_SECONDS * SAMPLE_RATE
     clips = [samples[start:start + window] for start in range(0, max(1, samples.size - window // 2), window)]
     levels = [float(np.sqrt(np.mean(clip ** 2))) if clip.size else 0.0 for clip in clips]
-    votes = Counter()
-    for clip, level in zip(clips, levels):
-        if level < max(levels) * 0.1 or not level:
-            continue
-        probabilities = _language_probabilities(clip)
-        code = max(probabilities, key=probabilities.get)
-        if probabilities[code] >= 0.5:
-            votes[code] += 1
-    if not votes:
+    heard = [_language_probabilities(clip) for clip, level in zip(clips, levels) if level and level >= max(levels) * 0.1]
+    if not heard:
         return None
-    needed = 1 if sum(votes.values()) < 4 else 2
-    own_alphabet = [(count, code) for code, count in votes.items() if code in OWN_ALPHABET and count >= needed]
-    return max(own_alphabet)[1] if own_alphabet else votes.most_common(1)[0][0]
+    # Averages, not a vote for each part: the parts of a mixed song are often close to a tie.
+    average = {code: sum(part.get(code, 0) for part in heard) / len(heard) for code in set().union(*heard)}
+    own_alphabet = max(OWN_ALPHABET, key=lambda code: average.get(code, 0))
+    if average.get(own_alphabet, 0) >= 0.25:
+        return own_alphabet
+    best = max(average, key=average.get)
+    return best if average[best] >= 0.3 else None
 
 
 def _alignment(function_name):

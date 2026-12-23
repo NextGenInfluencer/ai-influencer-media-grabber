@@ -125,20 +125,22 @@ class SpeechTests(IsolatedAIMixin, unittest.TestCase):
         stable.load_model.assert_called_once_with('large-v3-turbo', device='cpu', download_root=str(local.parent))
 
     def heard(self, *windows, levels=None):
-        """Language chosen when each 30 s of a recording sounds like the given (code, probability)."""
+        """Language chosen when each 30 s of a recording sounds like the given {code: probability}."""
         size = asr.WINDOW_SECONDS * asr.SAMPLE_RATE
         samples = np.concatenate([np.full(size, level, dtype=np.float32) for level in levels or [0.5] * len(windows)])
-        answers = iter(windows)
-        with patch.object(asr, '_language_probabilities', side_effect=lambda clip: dict([next(answers), ('xx', 0.01)])):
+        with patch.object(asr, '_language_probabilities', side_effect=windows):
             return asr.detect_main_language(samples)
 
     def test_main_language_comes_from_the_whole_song(self):
-        self.assertEqual(self.heard(('en', 0.49), ('el', 1.0), ('el', 1.0), ('el', 0.9)), 'el')  # instrumental intro
-        self.assertEqual(self.heard(('ko', 0.66), ('en', 0.6), ('en', 0.6), ('en', 0.6), ('ko', 0.69)), 'ko')  # mixed song
-        self.assertEqual(self.heard(('en', 0.9), ('ja', 0.6), ('en', 0.9), ('en', 0.9), ('en', 0.9)), 'en')  # one misheard part
-        self.assertEqual(self.heard(('el', 0.9)), 'el')
-        self.assertIsNone(self.heard(('en', 0.3), ('ko', 0.2)))
-        self.assertEqual(self.heard(('en', 0.9), levels=[0.0, 0.5]), 'en')  # silence is not asked about
+        greek, english = {'el': 0.99, 'en': 0.01}, {'en': 0.95, 'el': 0.02}
+        self.assertEqual(self.heard({'en': 0.55, 'ru': 0.12}, greek, greek, greek), 'el')  # instrumental intro
+        # Real numbers from a song that is half Greek, half English.
+        self.assertEqual(self.heard({'el': .47, 'en': .43}, {'en': .56, 'el': .4}, {'en': .45, 'el': .42},
+                                    {'el': .49, 'en': .46}, {'en': .86, 'el': .11}, {'en': .55, 'el': .39}), 'el')
+        self.assertEqual(self.heard(english, {'ja': 0.6, 'en': 0.2}, english, english), 'en')  # one misheard part
+        self.assertEqual(self.heard(greek), 'el')
+        self.assertIsNone(self.heard({'en': 0.2, 'fr': 0.15}))
+        self.assertEqual(self.heard(english, levels=[0.0, 0.5]), 'en')  # silence is not asked about
 
     def test_transcribe_detects_the_language_only_on_auto(self):
         model = MagicMock()
