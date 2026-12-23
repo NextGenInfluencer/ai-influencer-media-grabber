@@ -1,5 +1,16 @@
 # Changelog
 
+## [v1.1.0] - Unreleased
+
+### The app has its own window
+- Media Grabber no longer opens in a Chrome or Edge window. It looks the same, and has its own place and icon in the taskbar.
+- Clicking X asks while the window stays open. **Cancel** changes nothing, so your links, text and unsaved captions are still there.
+- **Keep running** only hides the window. Links that wait in the download list go on, and the window comes back as you left it.
+- **Exit** also tells you when captions are not saved or links are still waiting.
+- The window opens at its last size and place.
+- Choices such as quality, extras and caption style are taken over once from version 1.0.2.
+- The window uses Microsoft Edge WebView2, which is part of Windows 11. On a PC without it, the app still opens in the browser as before, and Settings shows where to get it.
+
 ## [v1.0.2] - 2026-12-23
 
 ### Fixed

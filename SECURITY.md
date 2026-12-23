@@ -9,7 +9,7 @@ Media Grabber is a **100% open-source, local-first Windows desktop application**
 Every release has a `SHA256SUMS` file next to the installer. Open PowerShell in your `Downloads` folder and run:
 
 ```powershell
-Get-FileHash .\Media-Grabber-v1.0.2-Setup.exe -Algorithm SHA256
+Get-FileHash .\Media-Grabber-v1.1.0-Setup.exe -Algorithm SHA256
 ```
 
 The result must match the value in that file.

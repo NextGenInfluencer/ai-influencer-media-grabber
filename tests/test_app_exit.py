@@ -137,7 +137,7 @@ class ExitControlTests(unittest.TestCase):
         self.answer(False)
         self.control.window_closed()
         self.ended.assert_not_called()
-        _, text, checkbox, cancel = self.control.question.ask.call_args.args
+        _, text, checkbox, cancel, _ = self.control.question.ask.call_args.args
         self.assertIn('Still running: a download. Exiting stops it.', text)
         self.assertIsNone(checkbox)
         self.assertTrue(cancel)

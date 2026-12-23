@@ -2960,7 +2960,11 @@ def own_window():
         print('No Microsoft Edge WebView2 on this PC: the app opens in the browser.', flush=True)
         return None
     launcher = os.path.join(app.root_path, 'launch-silent.vbs')
-    window = OwnWindow(APP_TITLE, f'http://127.0.0.1:{PORT}', os.path.join(DEFAULT_SAVE_DIR, 'Window data'), loader,
+    # Browser caches do not belong in Documents, where they would be backed up or synced.
+    local = os.environ.get('LOCALAPPDATA')
+    data = os.path.join(DEFAULT_SAVE_DIR, 'Window data') if os.environ.get('MEDIA_GRABBER_DATA_DIR') or not local \
+        else os.path.join(local, 'MediaGrabberWindow')
+    window = OwnWindow(APP_TITLE, f'http://127.0.0.1:{PORT}', data, loader,
                        os.path.join(app.root_path, 'assets', 'app_icon.ico'), exit_control.close_clicked,
                        exit_control.use_browser, load_settings(APP_SETTINGS_FILE).get('window'),
                        lambda placement: save_setting(APP_SETTINGS_FILE, 'window', placement),

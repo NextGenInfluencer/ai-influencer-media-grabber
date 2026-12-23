@@ -321,6 +321,8 @@ class ExitControl:
 
     def close_clicked(self):
         """X on the app's own window. It stays open behind the question."""
+        if self.ending:
+            return
         choice = load_choice(self.settings_path)
         if choice == 'keep':
             self.own.hide()

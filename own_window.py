@@ -238,7 +238,7 @@ class OwnWindow:
     def hide(self):
         self._later(self._hide)
 
-    def run_script(self, script, timeout=2):
+    def run_script(self, script, timeout=1):
         """Result of ``script`` in the page, or None when there is no answer in time."""
         answer, done = [], threading.Event()
 
