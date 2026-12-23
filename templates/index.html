@@ -992,8 +992,27 @@ https://www.youtube.com/watch?v=..."></textarea>
                     <p class="text-xs text-zinc-400">Purge invisible SynthID, C2PA, EXIF, and platform metadata tracking from generated media</p>
                 </div>
 
+                <!-- Cleaning mode -->
+                <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <legend class="block text-xs font-medium text-zinc-300 mb-2">Cleaning mode</legend>
+                    <label class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] cursor-pointer transition-all flex items-start space-x-2.5 has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
+                        <input type="radio" name="cleaner_mode" value="privacy" class="mt-0.5 accent-blue-500" checked>
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-zinc-200">Privacy only</span>
+                            <span class="block text-[10px] text-zinc-400">Removes location, device, name, dates and editing history. Keeps full quality and AI labels.</span>
+                        </span>
+                    </label>
+                    <label class="p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] cursor-pointer transition-all flex items-start space-x-2.5 has-[:checked]:bg-blue-500/[0.08] has-[:checked]:border-blue-500/40">
+                        <input type="radio" name="cleaner_mode" value="full" class="mt-0.5 accent-blue-500">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-zinc-200">Original clean</span>
+                            <span class="block text-[10px] text-zinc-400">Crops, filters and re-encodes every file.</span>
+                        </span>
+                    </label>
+                </fieldset>
+
                 <!-- Cleansing Summary Card -->
-                <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] backdrop-blur-xl space-y-3">
+                <div id="cleanerFullOptions" class="hidden p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] backdrop-blur-xl space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-300">
                         <div class="flex items-center space-x-2"><i class="fa-solid fa-check text-emerald-400 text-xs"></i><span>Strips SynthID, C2PA &amp; tracking payloads</span></div>
                         <div class="flex items-center space-x-2"><i class="fa-solid fa-check text-emerald-400 text-xs"></i><span>Applies microscopic pixel jitter &amp; edge crop</span></div>
@@ -3519,6 +3538,9 @@ https://www.youtube.com/watch?v=..."></textarea>
         }, false);
 
         // AI Cleaner Form JS
+        document.querySelectorAll('input[name="cleaner_mode"]').forEach(input => input.addEventListener('change', () => {
+            document.getElementById('cleanerFullOptions').classList.toggle('hidden', input.value !== 'full');
+        }));
         document.getElementById('cleanerForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const dir = document.getElementById('cleaner_dir').value;
@@ -3535,7 +3557,8 @@ https://www.youtube.com/watch?v=..."></textarea>
 
             try {
                 let response;
-                const injectExif = document.getElementById('injectExif').checked;
+                const privacyOnly = document.querySelector('input[name="cleaner_mode"]:checked').value === 'privacy';
+                const injectExif = !privacyOnly && document.getElementById('injectExif').checked;
                 
                 if (files.length > 0) {
                     const formData = new FormData();
@@ -3543,6 +3566,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                         formData.append('files', files[i]);
                     }
                     formData.append('inject_exif', injectExif);
+                    formData.append('privacy_only', privacyOnly);
                     response = await fetch('/api/batch_clean_upload', {
                         method: 'POST',
                         body: formData
@@ -3551,7 +3575,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                     response = await fetch('/api/batch_clean', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ target_dirs: [dir], inject_exif: injectExif })
+                        body: JSON.stringify({ target_dirs: [dir], inject_exif: injectExif, privacy_only: privacyOnly })
                     });
                 }
 
