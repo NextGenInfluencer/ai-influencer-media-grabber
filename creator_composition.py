@@ -834,7 +834,7 @@ def search_stock(provider: str, query: str, kind: str = 'video', orientation: st
         raise ValueError(f'Enter your free {provider.capitalize()} API key to search {provider.capitalize()} inside the app. Local uploads and library backgrounds work without a key.')
 
     q_enc = urllib.parse.quote(query)
-    headers = {'User-Agent': 'AI-Influencer-Media-Grabber/2.5'}
+    headers = {'User-Agent': 'Media-Grabber/1.0'}
     if provider == 'pexels':
         headers['Authorization'] = api_key
         orient_param = f'&orientation={orientation}' if orientation != 'all' else ''
@@ -1014,7 +1014,7 @@ def download_stock_asset(url: str, provider: str, kind: str, destination: Path,
     validate_stock_url(url, provider)
     if kind not in {'video', 'image'}:
         raise ValueError('Invalid stock media kind.')
-    req = urllib.request.Request(url, headers={'User-Agent': 'AI-Influencer-Media-Grabber/2.5'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Media-Grabber/1.0'})
     client = _stock_opener(provider, opener)
     temp_path = destination.with_suffix(destination.suffix + '.part')
     try:

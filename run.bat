@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ==============================================
-echo AI Influencer Media Grabber - Startup Script
+echo Media Grabber - Startup Script
 echo ==============================================
 
 if not exist ".venv" (

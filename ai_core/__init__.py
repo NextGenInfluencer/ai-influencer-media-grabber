@@ -1,4 +1,4 @@
-"""Local AI layer for AI Influencer Media Grabber (v5).
+"""Local AI layer for Media Grabber.
 
 Modules are imported lazily by callers; importing ``ai_core`` itself is cheap and
 never loads torch, onnxruntime or llama.cpp.

@@ -1,5 +1,5 @@
 ' ====================================================================
-' AI Influencer Media Grabber - Native Silent Desktop Launcher
+' Media Grabber - Native Silent Desktop Launcher
 ' Boots the local engine silently (0 console windows) and opens
 ' the app in an independent, frameless Desktop Window.
 ' ====================================================================

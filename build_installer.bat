@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 echo ========================================================
-echo  AI Influencer Media Grabber - Setup Builder (Inno Setup)
+echo  Media Grabber - Setup Builder (Inno Setup)
 echo ========================================================
 echo.
 

@@ -24,24 +24,17 @@ MODULES = {
     'whisper': 'whisper',
     'lyric_alignment': 'stable_whisper',
     'torch': 'torch',
-    'transformers': 'transformers',
     'llama': 'llama_cpp',
-    'insightface': 'insightface',
     'onnxruntime': 'onnxruntime',
-    'keyring': 'keyring',
 }
-# Opt-in cloud clients (GPU pack only); reported, never required.
+# GPU pack only; reported, never required.
 OPTIONAL_MODULES = {
     'audio_separator': 'audio_separator',
-    'fal_client': 'fal_client',
-    'google_genai': 'google.genai',
 }
 _REQUIRED_ATTRIBUTES = {
     'llama': ('Llama',),
     'whisper': ('load_model',),
-    'transformers': ('BlipProcessor', 'BlipForConditionalGeneration'),
     'onnxruntime': ('InferenceSession', 'get_available_providers'),
-    'keyring': ('get_password', 'set_password'),
 }
 _GPU_VENDORS = (('nvidia', 'nvidia'), ('geforce', 'nvidia'), ('quadro', 'nvidia'), ('amd', 'amd'),
                 ('radeon', 'amd'), ('intel', 'intel'))
@@ -143,10 +136,10 @@ def choose_pack(gpu=None, *, platform=sys.platform, min_vram_gb=6):
         reason = (f"{label} has {vram:g} GB of video memory; "
                   f"the GPU pack needs at least {min_vram_gb} GB.")
         if platform == 'win32':
-            return 'directml', reason + ' Face tools will use DirectML.'
+            return 'directml', reason + ' The DirectML pack fits this PC.'
         return 'cpu', reason
     if gpu and gpu.get('vendor') in ('amd', 'intel') and platform == 'win32':
-        return 'directml', f"{gpu.get('name') or 'Intel/AMD graphics'} detected: face tools can use DirectML."
+        return 'directml', f"{gpu.get('name') or 'Intel/AMD graphics'} detected: the DirectML pack fits this PC."
     return 'cpu', 'No NVIDIA GPU with at least %d GB of video memory was found.' % min_vram_gb
 
 
@@ -236,9 +229,6 @@ def inspect_runtime(pack=None, root=ROOT):
                 alignment = importlib.import_module('stable_whisper.alignment')
                 getattr(alignment, 'align')
                 getattr(alignment, 'align_words')
-            if feature == 'insightface':
-                getattr(importlib.import_module('insightface.app'), 'FaceAnalysis')
-                getattr(importlib.import_module('insightface.model_zoo'), 'get_model')
             if feature == 'onnxruntime' and expected_provider:
                 providers = list(loaded.get_available_providers())
                 if expected_provider not in providers:

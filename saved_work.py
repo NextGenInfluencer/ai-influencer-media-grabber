@@ -30,7 +30,7 @@ EXPORT_FOLDERS = {
     'cleaned': 'Cleaned files',
     'frames': 'Frames',
 }
-# Folders used for the same purpose before version 5.4.
+# Folders used for the same purpose by the old 5.x versions.
 LEGACY_EXPORT_FOLDERS = {'Conversions': 'tools', 'AI Cleaned': 'cleaned', 'References': 'frames'}
 ORIGINALS = 'Originals before cleaning'
 # Results of tools that were removed; the files stay and still belong to the user's own work.
@@ -40,7 +40,7 @@ PROJECTS = 'Caption Projects'
 STOCK = 'Stock Media'
 POST_TYPES = {'Reels': 'reel', 'Photos': 'photo', 'Carousels': 'carousel'}
 # App data that is never the user's media.
-INTERNAL_FOLDERS = frozenset({'cookies', 'models', 'engines', 'cache', 'Fonts'})
+INTERNAL_FOLDERS = frozenset({'cookies', 'models', 'engines', 'cache', 'creators', 'Fonts'})
 
 _MAX_STEM = 100
 _name_lock = threading.Lock()

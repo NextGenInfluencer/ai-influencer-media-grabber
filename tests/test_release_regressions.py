@@ -155,10 +155,10 @@ class ReleaseRegressions(unittest.TestCase):
         self.assertIn('py -3.13 -m venv .venv', run_bat)
         self.assertIn("Install Python 3.13 from python.org and tick 'Add python.exe to PATH'", run_bat)
 
-    def test_readme_screenshots_are_v5_retina_pngs(self):
+    def test_readme_screenshots_are_retina_pngs(self):
         import struct
         root = Path(__file__).resolve().parents[1]
-        for name in ('ui_downloader.png', 'ui_converter.png', 'ui_cleaner.png', 'ui_gallery_preview.png', 'ui_gallery.png', 'ui_captions.png'):
+        for name in ('ui_downloader.png', 'ui_converter.png', 'ui_cleaner.png', 'ui_gallery_preview.png', 'ui_gallery.png', 'ui_captions.png', 'ui_profile.png'):
             path = root / 'assets' / name
             self.assertTrue(path.is_file(), f'Missing screenshot: {name}')
             data = path.read_bytes()

@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import shutil
 import urllib.request
@@ -15,12 +16,21 @@ STAGING_DIR = os.path.abspath(os.environ.get("MEDIA_GRABBER_STAGING_DIR") or os.
 OUTPUT_DIR = os.path.abspath(os.environ.get("MEDIA_GRABBER_OUTPUT_DIR") or DIST_DIR)
 PYTHON_DIR = os.path.join(STAGING_DIR, "python_runtime")
 
+def read_app_version():
+    """The version has one home: APP_VERSION in app_local.py."""
+    with open(os.path.join(ROOT_DIR, "app_local.py"), encoding="utf-8") as handle:
+        return re.search(r'^APP_VERSION = "(\d+\.\d+\.\d+)"', handle.read(), re.MULTILINE).group(1)
+
+APP_VERSION = read_app_version()
+INSTALLER_NAME = f"Media-Grabber-v{APP_VERSION}-Setup"
+
 EMBED_URL = "https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip"
-GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
+# A released pip wheel never changes, unlike get-pip.py, which is replaced with every pip release.
+PIP_URL = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl"
 
 DOWNLOAD_HASHES = {
     EMBED_URL: '97dae5274cc54867065e8d5a3226e48c35017ed332a0fdb0e27d5b5821961297',
-    GET_PIP_URL: 'fb24e693bab954209a063d90953621412ccad4a500905a726286e038f508ddf6',
+    PIP_URL: '5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb',
     'https://nodejs.org/dist/v26.9.0/win-x64/node.exe': '8490398f5e0082772dfb0ae5a6ebdff98a97696a20cb9778b4f82eec79b6d0a1',
 }
 
@@ -78,7 +88,7 @@ def clean_directory(dir_path):
 
 def main():
     print("\n=======================================================")
-    print(" AI Influencer Media Grabber - Staging Builder v5.3.2")
+    print(f" Media Grabber - Staging Builder v{APP_VERSION}")
     print("=======================================================\n")
 
     os.makedirs(CACHE_DIR, exist_ok=True)
@@ -90,11 +100,11 @@ def main():
     os.makedirs(STAGING_DIR, exist_ok=True)
     os.makedirs(PYTHON_DIR, exist_ok=True)
 
-    # 2. Download embedded Python & get-pip
+    # 2. Download embedded Python & pip
     embed_zip = os.path.join(CACHE_DIR, "python-3.13.16-embed-amd64.zip")
-    get_pip_py = os.path.join(CACHE_DIR, "get-pip.py")
+    pip_wheel = os.path.join(CACHE_DIR, PIP_URL.rsplit("/", 1)[1])
     download_file(EMBED_URL, embed_zip, "Python 3.13 Embed")
-    download_file(GET_PIP_URL, get_pip_py, "get-pip.py")
+    download_file(PIP_URL, pip_wheel, "pip")
 
     # 3. Extract Python Embed
     print("Extracting Python Embed to staging...")
@@ -118,12 +128,12 @@ def main():
     # 5. Install pip into Python Embed
     python_exe = os.path.join(PYTHON_DIR, "python.exe")
     print("Installing pip into portable Python...")
-    shutil.copy2(get_pip_py, os.path.join(PYTHON_DIR, "get-pip.py"))
-    res = subprocess.run([python_exe, "get-pip.py", "--no-warn-script-location", "-q"], cwd=PYTHON_DIR)
+    # Run pip from inside its own wheel. On Windows pip refuses this when it is started under the name "pip".
+    run_pip = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('pip', run_name='__main__')"
+    res = subprocess.run([python_exe, "-c", run_pip, pip_wheel, "install", "--no-index", "--no-warn-script-location", "-q", pip_wheel], cwd=PYTHON_DIR)
     if res.returncode != 0:
         print("ERROR: Failed to install pip in embedded python!")
         sys.exit(1)
-    os.remove(os.path.join(PYTHON_DIR, "get-pip.py"))
 
     # 6. Install Core Requirements into Python Embed
     req_file = os.path.join(ROOT_DIR, "requirements.txt")
@@ -199,15 +209,20 @@ def compile_installer():
 
     iss_file = os.path.join(ROOT_DIR, "installer.iss")
     print(f"Compiler: {iscc}")
-    print("Building dist\\AI-Influencer-Media-Grabber-v5.3.2-Setup.exe ...")
+    print(f"Building {INSTALLER_NAME}.exe ...")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    res = subprocess.run([iscc, "/Q", f"/DMyStagingDir={STAGING_DIR}", f"/DMyOutputDir={OUTPUT_DIR}", iss_file], cwd=ROOT_DIR)
+    res = subprocess.run([iscc, "/Q", f"/DMyStagingDir={STAGING_DIR}", f"/DMyOutputDir={OUTPUT_DIR}",
+                          f"/DMyAppVersion={APP_VERSION}", iss_file], cwd=ROOT_DIR)
     if res.returncode != 0:
         print("[ERROR] Inno Setup compilation failed!")
         return False
 
-    output_exe = os.path.join(OUTPUT_DIR, "AI-Influencer-Media-Grabber-v5.3.2-Setup.exe")
+    output_exe = os.path.join(OUTPUT_DIR, INSTALLER_NAME + ".exe")
     if os.path.exists(output_exe):
+        with open(output_exe, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        with open(os.path.join(OUTPUT_DIR, f"SHA256SUMS-v{APP_VERSION}.txt"), "w", encoding="ascii", newline="\n") as out:
+            out.write(f"{digest}  {INSTALLER_NAME}.exe\n")
         size_mb = os.path.getsize(output_exe) / (1024 * 1024)
         print("\n=======================================================")
         print(" [SUCCESS] Windows Installer (.exe) Created Successfully!")

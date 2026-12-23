@@ -1,254 +1,162 @@
-# AI Influencer Media Grabber & Creator Studio
+# Media Grabber
 
-![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows)
-![100% Local](https://img.shields.io/badge/Processing-100%25%20Local-0a84ff?style=for-the-badge)
-![GPU Accelerated](https://img.shields.io/badge/GPU-NVENC%20%2F%20QSV%20%2F%20AMF%20%2F%20CPU-30d158?style=for-the-badge)
-![AI Engine](https://img.shields.io/badge/Local%20AI-Opt--in%20%C2%B7%20Every%20PC-a855f7?style=for-the-badge)
+**Download YouTube videos, Instagram reels, TikToks, photos, carousels and whole profiles, then edit, caption, translate and organize them. A free Windows app that does the work on your own PC.**
 
-**A complete Windows desktop suite for downloading high-quality social media videos, MP3 audio, and photo carousels; converting, trimming, and face-tracking clips offline; cleaning AI metadata; and editing multi-clip music & lyric videos.**
+[**Download for Windows**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) · [What's new](CHANGELOG.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md)
 
-Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop interface — with no monthly cloud subscriptions, no upload size limits, and full hardware GPU acceleration.
+![The Download screen with Instagram, YouTube and TikTok links, saved creators and the choices for a whole Instagram profile](assets/ui_downloader.png)
 
-[📥 Download Latest Windows Installer (`Setup.exe`)](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) · [🛡️ Security & Verification](SECURITY.md) · [📋 Release Notes](RELEASE_NOTES.md) · [🕓 Changelog](CHANGELOG.md) · [🎤 Lyrics & Translation Guide](docs/creator-lyrics-guide.md)
+- **[Download](#download)** from YouTube, Instagram, TikTok, X, Pinterest and Vimeo, one post or a whole profile at a time.
+- **[Media Tools](#media-tools)** to trim, reshape, shrink and convert videos, sound and pictures.
+- **[Captions Studio](#captions-studio)** for captions, lyrics and translations, including songs that mix languages.
+- **[Library](#library)** with everything you downloaded or made, and where each file is.
+- **[Metadata Cleaner](#metadata-cleaner)** to remove location, device and other private details.
 
----
+There is no account and no subscription. The pictures on this page show sample files.
 
-## 📸 Visual Tour
+## Download
 
-<div align="center">
-  <img src="assets/ui_downloader.png" width="49%" alt="Download: links, previews and progress in one list" />
-  <img src="assets/ui_converter.png" width="49%" alt="Media Tools: preview, trim bar and settings side by side" />
-  <br>
-  <img src="assets/ui_gallery.png" width="49%" alt="Library: everything you downloaded or made" />
-  <img src="assets/ui_cleaner.png" width="49%" alt="Metadata Cleaner: remove private details from files" />
-</div>
+Paste one link or many. You see each one before you download it.
 
----
+- **YouTube videos, Shorts, playlists and channels,** as video or as MP3 when you only want the sound. A [whole playlist](#a-youtube-playlist-as-mp3) can become a music folder.
+- **A post link gets that post, and a profile link gets everything.** For less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts**.
+- **Instagram profiles are sorted for you** into Reels, Photos and Carousels, with one folder for each carousel.
+- **Save the creators you follow.** **Get new posts** downloads only what you don't have yet, and **Check all** does it for everyone on your list. Nothing is checked until you press a button.
+- **Pick the quality,** up to 4K where the site offers it.
+- **Extras** can save a cover image, find the song's name, convert to H.264 for editing apps, or write a transcript and subtitles.
+- **Private or age-restricted posts** that your own account can see work with your Firefox login or an imported `cookies.txt` file.
 
-## 🧭 Complete Feature Guide (Tab by Tab)
+![Picking posts from an Instagram profile, with filters for reels, photos and carousels](assets/ui_profile.png)
 
-The menu on the left has five places: **Download**, **Media Tools**, **Captions Studio**, **Metadata Cleaner** and **Library**. **Settings** is at the bottom.
+### A YouTube playlist as MP3
 
----
+1. Paste the link of a playlist and set **Quality** to **Sound only (MP3)**.
+2. Keep the playlist's name for the folder, or type your own.
+3. Press **Download**.
 
-### 1. ⬇️ Download (Social Video, Carousel & YouTube-to-MP3 Grabber)
+The songs are saved in `Music\<name>`, numbered in playlist order, with the title, artist, album and cover picture in each file. The album is the folder's name. Download the playlist again later and you get only the songs you don't have yet. Private and deleted videos are left out.
 
-Download reference videos, music/audio tracks, photos, and multi-slide carousels from major platforms in one click.
+A playlist downloaded as video goes to `YouTube\<name>` instead.
 
-- **Supported Platforms**:
-  - **YouTube & YouTube Shorts**: Full videos, Shorts, playlists, or **direct MP3 audio extraction**.
-  - **TikTok**: Grab reference videos using the best available unwatermarked source stream.
-  - **Instagram**: Download Reels, single photos, and multi-slide photo/video carousels (with automatic `gallery-dl` fallback).
-  - **X (Twitter), Pinterest, Vimeo & More**: Powered by an isolated, up-to-date `yt-dlp` and `gallery-dl` engine.
-- **Batch Multi-Link Queueing**:
-  - Paste one or dozens of URLs at once (one per line) or click **`Paste`**. Each link shows a preview under the box before you download it.
-- **Whole Profiles**:
-  - A post link downloads that post, a reel link downloads that reel, and a profile link downloads everything. To get less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts…** on the profile before you press **Download**.
-  - Platform badges (**TikTok**, **Instagram**, **YouTube**, **X**, **Pinterest**, **Vimeo**) light up automatically as links are detected.
-- **Creators**:
-  - Press **Save creator** on a profile to keep it on the Download screen, with its picture, your latest downloads from it and a note of your own.
-  - **Get new posts** downloads only what you haven't downloaded before. If that is more than 30 posts, it asks first. Creators are only checked when you press the button.
-- **Resolution & Audio-Only (`MP3`) Selector**:
-  - Choose **`Best available`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.
-- **Browser Cookie Authentication**:
-  - Use **`No login`** by default. For login-only, private or age-restricted posts (often Instagram) choose **`Firefox`** or click **`Import cookies.txt…`** (stored locally in your user-data folder, never logged).
-  - On Windows, Chrome and Edge cookies cannot be read by download tools because of App-Bound Encryption; export a `cookies.txt` with the *Get cookies.txt LOCALLY* extension and import it. On macOS/Linux, Chrome, Edge and Safari profiles remain available.
-- **Custom Save Destination**:
-  - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive with the folder button.
-- **7 Extras** *(under **Extras**, optional toggles that run automatically on every download and are remembered)*:
-  1. **Force H.264**: Re-encodes downloaded streams into universal H.264/AAC `.mp4` so files import cleanly into Premiere Pro, DaVinci Resolve and CapCut.
-  2. **Extract First Frame**: Automatically saves a high-resolution cover/reference image (`first_frame`) alongside the video.
-  3. **Clean Metadata**: Strips source container tracking metadata and saves a sanitized copy while keeping a backup.
-  4. **Identify Song (Shazam)**: Fingerprints the audio track to identify the song title and artist automatically, displaying the result in the queue and saving it to your History.
-  5. **Transcribe Audio**: Runs offline **Whisper AI** speech-to-text on the downloaded media.
-  6. **Burn Subtitles**: Hardcodes styled captions directly onto the downloaded video.
-  7. **Export `.SRT` File**: Saves a standalone `.srt` subtitle timing file next to the video.
+If the link is for one video in a playlist, choose **Only this video** or **Whole playlist**.
 
----
+Sites change often, so a download that worked yesterday can fail today. When newer download tools are out, the app shows an **Update** button.
 
-### 2. 🎛️ Media Tools Tab (Offline Converter, Trimmer, Face-Tracking Crop & FX)
+## Media Tools
 
-Edit, convert, compress, and re-frame any local video, audio, or image file completely offline — no download required.
+Open any video, song or picture from your PC. Your original file isn't changed.
 
-- **Interactive Video Trimmer**:
-  - Drag and drop any file, preview it in the built-in player, and drag the ends of the bar under the video. You can also type the times or click **`Set to here`** to use the current position.
-- **Aspect Ratio Cropping, Padding & Blurred Canvas**:
-  - Convert between **Vertical (`9:16`)** for TikTok/Reels/Shorts (`Crop to 9:16 Fill`, `Pad to 9:16 Letterbox`, or **`Pad 16:9 to 9:16 with Blurred Background Canvas`**), **Horizontal (`16:9`)**, **Square (`1:1`)**, and **Vertical Feed (`4:5`)**.
-- **Dynamic OpenCV Face-Tracking Crop (`16:9` → `9:16`) & Podcast Split-Screen**:
-  - Automatically follows human faces to keep the speaker centered in vertical `9:16` video:
-    - **`👑 Dominant Subject (Largest Face)`**: Tracks the main person on screen.
-    - **`🎯 Interactive Click-to-Track`**: Click directly on any person's face in the video preview to lock a glowing purple tracking reticle onto that specific subject.
-    - **`👈 Left Person (Speaker 1)`** / **`👉 Right Person (Speaker 2)`** / **`👥 Center (Both Subjects)`**.
-    - **`🎙️ Podcast Split-Screen (Stacked 9:16)`**: Automatically crops two speakers and stacks them top-and-bottom in a vertical `9:16` layout.
-- **File Size (MB) Compression & Resolution Downscaling**:
-  - Choose **`💎 High Quality`**, **`👑 Maximum Encoder Quality (Lossless)`**, **`Standard Web`**, or dedicated MB-reduction presets (**`Higher`**, **`Web`**, **`80%`**, **`85%`**, **`Extreme`**), or downscale dimensions to `1080p`, `720p`, `480p`, or `50%`.
-- **Offline Subtitles & Local AI Translation**:
-  - Transcribe any local video with **Whisper AI**, burn subtitles into the video or export an `.srt` file, and optionally translate subtitles offline with your installed local Translator model (cue numbers and timings never reach the model).
-- **CapCut-Style Video Filters & Audio Effects**:
-  - **Video Filters**: *Black & White*, *Sepia*, *Vintage Film*, *Cyberpunk Neon*, *Warm Golden Hour*, *Cool Cinema*, *Dramatic Contrast*, *Dreamy Soft Glow*, plus **Film Grain (`0–30`)**, **Sharpen (`0–2`)**, **RGB Glitch (`0–10`)**, and **Cinematic Vignette**.
-  - **Audio Effects**: *Slowed + Reverb (TikTok)*, *Nightcore / High Pitch*, *Vocal Remover (Karaoke)*, *Echo*, *Concert Hall Reverb*, *Studio Vocal Polish*, *Lo-Fi / Vintage Radio*, *Bass Boost*, *Vocal Chorus*, **AI/FFT Noise Cancellation**, and **Voice Isolation & Clarity**.
-- **Output Formats**:
-  - **Video**: `MP4 (Universal H.264)`, `MP4 (4K / H.265 HEVC Master)`, `MOV (Apple ProRes 422 Studio)`, `MKV`, `GIF Animation`.
-  - **Audio**: `MP3`, `WAV (Lossless PCM)` — convert any local video into an MP3 or WAV audio file in seconds.
-  - **Images**: `PNG (Lossless)`, `JPG`.
+- **Trim** by dragging the ends of the bar, or type the times.
+- **Change the shape** to 9:16, 16:9, 1:1 or 4:5, and cut the edges off or add black or blurred bars.
+- **Follow a face** when you turn a wide video into a vertical one. Choose who to follow, or stack two people.
+- **Make it smaller,** or export as MP4, MOV, MKV, GIF, MP3, WAV, PNG or JPG.
+- **Add a look or a sound effect,** such as vintage film, slowed and reverb, or less background noise.
+- **Add subtitles** to the video, or save them as a file.
 
----
+![Media Tools with a video, the trim bar and the settings for shape and file](assets/ui_converter.png)
 
-### 3. 🛡️ Metadata Cleaner Tab (Metadata Sanitizer & Camera EXIF Simulator)
+## Captions Studio
 
-Cleanse AI-generated images, videos, and audio files in batch or folder mode while keeping your original files untouched.
+Make captioned reels, shorts and lyric videos. Your lines are on the left, the video is in the middle, and the timeline is below.
 
-- **Privacy Only (default)**:
-  - Removes location, device, author, dates and editing history without re-encoding, HEIC photos included. AI labels and Content Credentials stay in place.
-- **Strip Embedded AI & Tracking Signatures** (Original clean):
-  - Purges embedded `SynthID`, `C2PA` manifests, `EXIF`/`XMP` tags, encoder strings, and container tracking payloads.
-- **Visual & Bitstream Fingerprint Reset**:
-  - Applies imperceptible microscopic pixel jitter, subtle edge cropping, and fresh bitstream encoding to neutralize platform re-compression flags.
-- **Optional iPhone 15 Pro Hardware EXIF Injection**:
-  - Enable **`Inject iPhone 15 Pro Hardware EXIF Metadata`** to write realistic mobile camera sensor tags (`Apple iPhone 15 Pro`, lens focal length, exposure metadata) into the output file.
-- **100% Non-Destructive**:
-  - Drag & drop multiple files or select an entire folder; sanitized copies are written to `Documents/Media Grabber/Exports/Cleaned files/` with a live terminal log.
+- **Get the words** by letting the app listen, by pasting the lyrics so it matches them to the singing, or from an SRT or LRC file.
+- **Translate every line on your PC.** The translation sits under each line, and you can show the original, the translation or both on the video.
+- **Mixed languages are fine.** A song can switch between Korean, Greek and English, even in the middle of a line.
+- **Sing along.** One switch adds Korean and Greek lyrics in English letters, such as "saranghae" for 사랑해, under each line. It works on any PC.
+- **You stay in charge.** Translations you wrote yourself are never replaced, and lines the app is unsure about are marked for you to check.
+- **Not happy with a line?** With two translation models installed, **Another version** shows how the other one puts it.
+- **Choose a look,** light up each word as it is sung, and drag captions on the video or the timeline.
+- **Add** clips, music, titles, stickers and pictures.
+- **Export** the video, or save the captions as SRT or ASS.
 
-*(Note: Metadata cleaning removes container tags and re-encodes media; it cannot remove visible burned-in watermarks or guarantee bypass of all third-party classifiers.)*
+![Captions Studio with a sample song in English, Korean and Greek, and an English translation under each line](assets/ui_captions.png)
 
----
+Automatic captions, timing and translations can be wrong, so listen through once before you post.
 
-### 4. 🎬 Captions Studio (captions, lyrics and translation)
+## Library
 
-![Captions Studio with Korean lyrics and an English translation](assets/ui_captions.png)
+Everything you downloaded or made is in one place. Browse by creator, search, like files, reopen projects and look back through your history. Every file shows where it is saved, with a button that opens its folder.
 
-One screen for captioned Reels, Shorts and lyric videos. Captions are on the left, the video is in the middle, the settings for whatever you click are on the right, and the timeline is at the bottom.
+![The Library with downloads and exports from today](assets/ui_gallery.png)
 
-- **Start** from a video, one of your downloads, or a song (`MP3`, `WAV`, `M4A`, `FLAC`, `OGG`), in 9:16, 16:9 or 1:1.
-- **Get captions** by letting the app listen (Whisper), by pasting lyrics that it matches to the singing (`stable-ts`), or from an `SRT` or `LRC` file. Lines it is unsure about are marked for you to check.
-- **Edit in place:** click a line and type. The translation sits right under it. Press Enter for the next line.
-- **Translate** on your own PC. Results go straight under each line, translations you wrote yourself are never replaced, and lines the translator is unsure about stay marked **Check** until you keep them. Lyrics are never sent to the cloud.
-- **Timeline:** drag a caption to move it, drag its ends to make it shorter or longer, and zoom with the slider or `Ctrl` + mouse wheel. On the video, drag the caption to move it or its corner dot to change the text size.
-- **Looks:** ready-made caption styles, word-by-word highlight, animations, fonts (**Montserrat**, **Roboto**, **Noto Sans KR**, **Oswald**, **Lobster**, **Bangers**, or your own), colors, outline and box.
-- **+ Add** puts in a video clip (your files, your downloads, a TikTok, Instagram or YouTube link, or free stock video), music, a title, a sticker or a picture on top. Up to 30 clips, with transitions, speed and cuts on the beat. Press **Update video** to put these changes in.
-- **Export** the video with the original, the translation or both, or save subtitle files (`SRT`, `ASS`). **Try 5 seconds first** shows a quick sample.
+Your files are in `Documents\Media Grabber`:
 
----
-
-### 5. 🗂️ Library (Everything You Downloaded or Made)
-
-One screen shows everything the app has saved, and says which folder it is in.
-
-- **Views**: Everything, Downloads, Made here, Projects (Captions Studio), Liked and History.
-- **Filters**: Downloads by site, creator and file type, and Instagram by reels, photos or carousels once posts are saved in those folders. A carousel is shown as one item. Search looks at names and creators.
-- **Open folder** opens the folder of what you are looking at. **Show in folder** selects one file.
-- Click a file to play it, copy its location, add captions, save a frame, open the original post, or move it to the Recycle Bin.
-- **History** lists every download and export, and marks files that were moved or deleted since.
-
-#### Where files are saved
-
-| What | Folder inside `Documents/Media Grabber` |
+| What | Folder |
 | --- | --- |
-| Downloads | `<site>/<creator>/` |
-| Link, song, post text and first frame of a download | `Details/` next to the download |
-| Finished Captions Studio videos | `Exports/Captions Studio/` |
-| Media Tools results | `Exports/Media Tools/` |
-| Cleaned files | `Exports/Cleaned files/` |
-| Saved frames | `Exports/Frames/` |
-| Untouched copies of downloads cleaned in place | `Exports/Originals before cleaning/` |
+| Instagram downloads | `Instagram\<creator>\Reels`, `Photos` or `Carousels\<post>` |
+| YouTube playlists as MP3 | `Music\<playlist name>` |
+| Other downloads | `<site>\<creator>` |
+| Captions Studio videos | `Exports\Captions Studio` |
+| Media Tools results | `Exports\Media Tools` |
+| Cleaned files | `Exports\Cleaned files` |
+| Saved frames | `Exports\Frames` |
 
-Files from earlier versions stay in their old folders (`Conversions`, `AI Cleaned`, `References`) and still appear in Library.
+The link, song name, post text and cover image of a download are in a `Details` folder next to it.
 
----
+## Metadata Cleaner
 
-### 7. 📊 Progress and Activity Log
+Photos and videos can carry your location, your device, your name and the date. **Privacy only** removes these without lowering the quality, and works with iPhone HEIC photos too. It keeps labels that say a file was made with AI.
 
-- **Your downloads**, under the link box, shows progress, the song that was found, and **Play**, **Show in folder**, **Add captions**, **Copy path** or **Try again** for each download.
-- **Settings** shows the version, the graphics card in use, the update check and an **Activity log** with the live output of the download and conversion tools.
+**Original clean** is the older mode. It crops, filters and re-encodes the file, so the picture changes slightly.
 
----
+Clean one file, many or a whole folder. The cleaned copies are saved separately.
 
-## 🚀 How to Install & Set Up Dependencies
+![Metadata Cleaner with Privacy only selected](assets/ui_cleaner.png)
 
-### Option 1: 1-Click Windows Installer (Recommended for Most Users)
+## Install
 
-You do **not** need to install Python, Node.js, or FFmpeg manually when using the Windows installer — they are bundled inside.
+You need Windows 10 or 11 (64-bit). Everything else is included.
 
-1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**.
-2. Run the installer. It installs into `%LOCALAPPDATA%\AI Influencer Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`AI Influencer Media Grabber`).
-3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Library, and Captions Studio video editing) work immediately out of the box.
+1. Download **`Media-Grabber-v1.0.0-Setup.exe`** from the [latest release](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and run it. It doesn't need administrator rights.
+2. Open **Media Grabber** from your desktop or the Start menu.
 
-> **🛡️ Download Verification & Windows SmartScreen (`v5.3.1`)**
-> - **SHA-256 (`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`)**: `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` ([`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt))
-> - **Defender & Security**: **0 threats found** by Microsoft Defender Antivirus (`MpCmdRun.exe`).
-> - **No Admin Rights Needed**: The installer runs at standard user privilege (`PrivilegesRequired=lowest`) and installs into `%LOCALAPPDATA%\AI Influencer Media Grabber`. If Windows SmartScreen displays *"Windows protected your PC"* (standard for free open-source apps without a commercial EV certificate), verify the SHA-256 hash with `Get-FileHash .\AI-Influencer-Media-Grabber-v5.3.1-Setup.exe -Algorithm SHA256` and click **More info → Run anyway**. See [SECURITY.md](SECURITY.md).
+**Windows may say "Windows protected your PC"** because the installer isn't signed with a paid certificate. To check your download, run `Get-FileHash .\Media-Grabber-v1.0.0-Setup.exe` in PowerShell and compare the result with the `SHA256SUMS` file on the release page. Then choose **More info** and **Run anyway**. [More about security](SECURITY.md).
 
----
+**Already have an earlier version?** Install over it without uninstalling first. Your downloads, projects and history stay. Versions before 1.0.0 can't offer this one by themselves, because its number is lower.
 
-### Option 2: Optional Subtitles & Translation
+### Subtitles and translation
 
-The installer contains **no AI models**, and nothing downloads until you approve it. The setup opens the first time you use subtitles or translation, or from **Settings → Subtitles & translation → Set up**:
+These need extra files that aren't in the installer. The first time you use them, the app suggests what suits your PC and shows the size and license of each item. Nothing is downloaded until you agree. You can remove it again in **Settings**.
 
-1. **AI Engine Pack** – the app detects your hardware and picks a pack: **CPU** (~0.3 GB), **DirectML** for Intel/AMD graphics (~0.3 GB) or **NVIDIA GPU** (~2.9 GB). An itemized notice lists every package, its size and license before you press Install.
-2. **Models** – a checklist for your PC with the live download size, RAM/VRAM need, publisher and license of each item.
-3. **Manage** – **Manage storage** lists everything installed with size and location, with Remove and *Reclaim space*. Models left over from tools that no longer exist are listed too, so you can delete them. **Choose models** sets which model does each job.
+They work on any PC, but are faster and more accurate with an NVIDIA graphics card. Whisper writes down the words. Gemma 4 translates on PCs with a strong graphics card, and other PCs get a lighter model.
 
-| Profile (auto-detected) | Helper (mixed-language lines) | Translator | Speech |
-|---|---|---|---|
-| Essentials (no AI) | — | manual editing | — |
-| Laptop / CPU | Built-in Qwen3 1.7B / 4B | same | Whisper base / small |
-| GPU 6–10 GB | Qwen3 8B (Ollama) | TranslateGemma 4B | Whisper large-v3-turbo |
-| GPU 12–16 GB | Qwen3 14B | TranslateGemma 12B | large-v3-turbo |
-| GPU 24 GB+ | Qwen3 32B | TranslateGemma 27B | large-v3 |
+## Your privacy
 
-**Honest limits:** Translation on a laptop is slower and less capable. Lyric timing still needs a listening review. Preview and export are closely matched but not pixel-identical. See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/RESPONSIBLE_USE.md](docs/RESPONSIBLE_USE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Your files, captions and lyrics stay on your PC. The app goes online to download what you ask for, to check for updates, and for features that need it, such as finding a song's name or searching for free stock video. [The full list](docs/PRIVACY.md).
 
----
+Only download and share what you have the right to use. See [Responsible use](docs/RESPONSIBLE_USE.md).
 
-### Option 3: Running from Source (For Developers)
+<details>
+<summary><h2>For developers</h2></summary>
 
-If you are cloning the repository and running from source on Windows:
+You need Windows, Python 3.13 (64-bit), Node.js 26 or newer, and Git.
 
-#### Prerequisites
-- **Python 3.13** (64-bit)
-- **Node.js 26+** (used for media stream helpers and frontend tests)
-- **Git**
-
-#### 1. Clone & Install Core Dependencies
 ```powershell
 git clone https://github.com/NextGenInfluencer/ai-influencer-media-grabber.git
 cd ai-influencer-media-grabber
-
 python -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
-```
-*(Note: `requirements.txt` includes `imageio-ffmpeg`, which provides a self-contained FFmpeg binary automatically.)*
-
-#### 2. Install Optional AI Dependencies
-```powershell
-# Prints an itemized notice and asks for confirmation; --pack cpu | directml | gpu (auto-detected when omitted)
-python -m assets.ai_setup --install
-```
-Models are then installed from inside the app (**Settings → Subtitles & translation**).
-
-#### 3. Launch the Application
-```powershell
 python app_local.py
 ```
-Or double-click **`run.bat`** (or **`launch-silent.vbs`** for background windowless launch).
 
-#### 4. Run Automated Test Suites & Build the Windows Installer
+FFmpeg comes with the Python packages. Subtitles and translation can be set up inside the app, or with `python -m assets.ai_setup --install`, which lists every package and asks before it installs.
+
+Run the checks:
+
 ```powershell
 python -m unittest discover -s tests -v
 node tests/test_stream.js
 node tests/test_caption_timing.js
-node --check static/captions.js
-npm ci; npm run lint:inline   # ESLint no-undef on inline template scripts
+npm ci; npm run lint:inline
+```
 
-# Build portable staging directory + Inno Setup 6 installer (dist/AI-Influencer-Media-Grabber-v5.3.1-Setup.exe)
+Build the installer with Inno Setup 6 installed:
+
+```powershell
 python build_staging.py
 ```
 
----
+More: [handoff notes](docs/HANDOFF.md), [architecture](docs/v5-architecture.md), [checks on GitHub](docs/ci.md), [third-party notices](THIRD_PARTY_NOTICES.md).
 
-## 🔄 Updating & Data Safety
-
-- **User Data Location**: Your downloaded media, history (`history.json`), liked items, custom fonts (`static/fonts/custom/`), and Creator Studio projects (`Caption Projects/`) live in `Documents/Media Grabber` and are **never overwritten or deleted** during updates.
-- **In-App Updater**: The header badge automatically checks GitHub Releases for new versions. Code-only updates can be applied in 1 click; releases that update Python/AI dependencies will safely prompt you to download and run the latest `Setup.exe` installer.
-- **Version History**: See [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md).
+</details>

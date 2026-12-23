@@ -2,5 +2,5 @@
 # requirements-ai.txt: it installs the CPU AI Engine Pack libraries.
 # The in-app installer and install_ai.bat (python -m assets.ai_setup --install) instead
 # choose requirements-ai-cpu.txt, -directml.txt or -gpu.txt for this PC and then add
-# requirements-ai-nodeps.txt (InsightFace) - see ai_packs.json.
+# requirements-ai-nodeps.txt (audio-separator) - see ai_packs.json.
 -r requirements-ai-cpu.txt

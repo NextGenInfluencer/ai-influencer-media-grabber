@@ -1,6 +1,6 @@
 # Responsible Use
 
-AI Influencer Media Grabber is a local tool. You decide what it downloads, edits and
+Media Grabber is a local tool. You decide what it downloads, edits and
 generates, and you are responsible for how you use the results. This page explains the
 rules that apply and the notices the app shows.
 

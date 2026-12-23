@@ -1,6 +1,6 @@
 # Privacy
 
-AI Influencer Media Grabber is **local-first**. It runs on your PC, has no account and
+Media Grabber is **local-first**. It runs on your PC, has no account and
 sends no analytics or telemetry. This page lists exactly what leaves your computer and
 when.
 
@@ -23,6 +23,7 @@ when.
 |---|---|---|
 | You download a link | The site of that link (and its media servers) | The link, normal browser-like requests and, if you chose them, your cookies for that site |
 | Song recognition (Shazam) | Shazam | A short audio fingerprint of the downloaded track |
+| You search for free stock video in Captions Studio | Pexels or Pixabay | Your search words and the free key you added for that site |
 | Checking for updates | GitHub (`api.github.com`) | A request for the latest release; no personal data |
 | You accept an AI Engine Pack, model or engine download | PyPI, PyTorch, Hugging Face, Ollama or GitHub (shown in the notice) | Normal download requests |
 

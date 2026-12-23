@@ -1,7 +1,7 @@
-# Create Desktop Shortcut for AI Influencer Media Grabber
+# Create Desktop Shortcut for Media Grabber
 $WshShell = New-Object -ComObject WScript.Shell
 $DesktopPath = [System.Environment]::GetFolderPath('Desktop')
-$ShortcutPath = Join-Path -Path $DesktopPath -ChildPath "AI Influencer Media Grabber.lnk"
+$ShortcutPath = Join-Path -Path $DesktopPath -ChildPath "Media Grabber.lnk"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $ScriptDir) { $ScriptDir = (Get-Location).Path }
@@ -12,7 +12,7 @@ $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
 $Shortcut.TargetPath = $TargetVBS
 $Shortcut.Arguments = ""
 $Shortcut.WorkingDirectory = $ScriptDir
-$Shortcut.Description = "AI Influencer Media Grabber (Native Desktop App)"
+$Shortcut.Description = "Media Grabber (Native Desktop App)"
 
 if (Test-Path $IconPath) {
     $Shortcut.IconLocation = "$IconPath,0"
