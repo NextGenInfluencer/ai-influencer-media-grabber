@@ -171,6 +171,17 @@ class CaptionDataTests(unittest.TestCase):
         self.assertLess(matched[5]['end'] - matched[5]['start'], 5)
         self.assertTrue(all(w['end'] > w['start'] for c in matched for w in c['words']))
 
+    def test_last_word_does_not_fill_the_pause_after_the_line(self):
+        def heard(*words):
+            return dict(start=words[0][1], end=words[-1][2], text=' '.join(w[0] for w in words),
+                        words=[dict(text=t, start=a, end=b) for t, a, b in words])
+        cues = [heard(('Everything', 158.8, 159.2), ('is', 159.2, 159.4), ('feeling', 159.4, 159.9), ('right', 159.9, 180.5)),
+                heard(('stay', 181, 181.4), ('with', 181.4, 181.7), ('me', 181.7, 182.2))]
+        matched = match_lyrics_to_transcription(cues, ['Everything is feeling right', 'stay with me'], 200)
+        self.assertEqual(matched[0]['end'], 163.9)
+        self.assertEqual([c['karaoke']['state'] for c in matched], ['review', 'aligned'])
+        self.assertEqual(matched[1]['start'], 181)
+
     def test_unheard_lines_stay_short_without_word_timings(self):
         cues = [dict(start=20, end=23, text='first line of the song', words=[]), dict(start=40, end=43, text='second line of the song', words=[])]
         matched = match_lyrics_to_transcription(cues, ['(Yeah)', 'first line of the song', 'something else entirely', 'second line of the song'], 60)

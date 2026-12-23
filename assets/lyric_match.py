@@ -228,6 +228,14 @@ def match(cues, lyrics, duration):
     lines = [[] for _ in lyrics]
     for word in words:
         lines[word.line].append(word)
+    # Recognition can stretch the last word of a line over the pause after it. That is cut before the
+    # pace is measured, or it would make the whole song look slower.
+    stretched = set()
+    for own in lines:
+        last = own[-1]
+        if last.heard and last.end - last.start > LONG_WORD:
+            stretched.add(last.line)
+            last.end = last.start + LONG_WORD
     paces = [(own[-1].end - own[0].start) / sum(w.size for w in own) for own in lines if all(w.heard for w in own)]
     pace = min(.4, max(.03, statistics.median(paces))) if paces else .1
     guessed = _place_unheard(words, unused, pace, duration)
@@ -252,7 +260,7 @@ def match(cues, lyrics, duration):
         reason = ''
         if number in guessed:
             reason = 'The app did not hear this line, so its place is a guess. Listen and check the timing.'
-        elif any(w.end - w.start > LONG_WORD for w in own) or any(b.start - a.end > LONG_WORD for a, b in zip(own, own[1:])):
+        elif number in stretched or any(w.end - w.start > LONG_WORD for w in own) or any(b.start - a.end > LONG_WORD for a, b in zip(own, own[1:])):
             reason = 'There is a very long word or pause in this line. Listen and check the timing.'
         elif lead > 1.5:
             reason = 'The app did not hear how this line starts. Listen and check the timing.'

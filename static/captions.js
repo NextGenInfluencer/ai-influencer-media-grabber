@@ -3113,6 +3113,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             }
             return;
         }
+        const menu=e.key==='Escape'&&document.querySelector('details.menu[open]');
+        if(menu) {e.preventDefault();menu.open=false;menu.querySelector('summary').focus();return;}
         if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
         if(!project||document.body.classList.contains('no-project'))return;
         if(e.code==='Space'){if(/BUTTON|SUMMARY/.test(e.target.tagName))e.target.blur();e.preventDefault();$('play').click();}
