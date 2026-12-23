@@ -48,6 +48,7 @@ from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredE
 from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
 import creator_composition
+import saved_work
 from assets import hwaccel
 from typing import Any, Optional, cast
 
@@ -118,8 +119,10 @@ cancel_flags = {}
 # Ensure the Documents/Media Grabber folder exists immediately on startup
 DEFAULT_SAVE_DIR = os.environ.get("MEDIA_GRABBER_DATA_DIR") or os.path.join(os.path.expanduser("~"), "Documents", "Media Grabber")
 os.makedirs(DEFAULT_SAVE_DIR, exist_ok=True)
-for sub in ['YouTube', 'Instagram', 'TikTok', 'Twitter', 'Other', 'Conversions', 'AI Cleaned']:
+for sub in ['YouTube', 'Instagram', 'TikTok', 'Twitter', 'Other']:
     os.makedirs(os.path.join(DEFAULT_SAVE_DIR, sub), exist_ok=True)
+for _export_kind in saved_work.EXPORT_FOLDERS:
+    saved_work.export_dir(DEFAULT_SAVE_DIR, _export_kind)
 
 _gallery_cache: dict[str, Any] = {"time": 0.0, "data": []}
 
@@ -177,20 +180,19 @@ def save_history(data):
 
 
 def save_url_shortcut(file_path, url):
-    """Write a Windows .url internet shortcut alongside the downloaded media."""
+    """Write a Windows .url internet shortcut into the Details folder of the downloaded media."""
     try:
         if not file_path or not url:
             return
-        base, _ = os.path.splitext(file_path)
-        url_file = base + ".url"
+        url_file = saved_work.details_path(file_path, ".url")
         with open(url_file, "w", encoding="utf-8") as f:
             f.write("[InternetShortcut]\n")
             f.write(f"URL={url}\n")
     except Exception as e:
         print(f"Failed to save .url shortcut: {e}")
 
-def add_history_entry(url, title, uploader, file_path, platform):
-    """Record a finished download; a history problem never fails the download itself."""
+def add_history_entry(url, title, uploader, file_path, platform, kind='download'):
+    """Record a saved file (``kind``: download or export); a history problem never fails the job itself."""
     with history_lock:
         try:
             h = load_history()
@@ -201,11 +203,19 @@ def add_history_entry(url, title, uploader, file_path, platform):
                 "uploader": uploader,
                 "file_path": file_path,
                 "platform": platform,
+                "kind": kind,
                 "timestamp": time.time()
             })
             save_history(h)
         except Exception as e:
             print(f"Could not update download history: {e}")
+
+
+def record_export(file_path, kind):
+    """List a file made in the app in History, next to the downloads."""
+    title = os.path.splitext(os.path.basename(file_path))[0]
+    add_history_entry('', title, '', file_path, saved_work.EXPORT_FOLDERS[kind], kind='export')
+    invalidate_gallery_cache()
 
 
 _DERIVED_SUFFIXES = ("_first_frame", "_subbed", "_h264_temp", "_normalized", "_prompt", "_song", "_caption", "_transcript")
@@ -225,7 +235,7 @@ def build_history_index(history_data):
     index = {"path": {}, "dir": {}, "stem": {}}
     for item in history_data or []:
         item_path = item.get("file_path") if isinstance(item, dict) else None
-        if not item_path:
+        if not item_path or not item.get("url"):
             continue
         value = (item.get("url"), item.get("uploader"))
         norm = os.path.normpath(item_path).lower()
@@ -263,10 +273,10 @@ def resolve_source_url(file_path, history_index=None):
         return None, None
 
     base, _ = os.path.splitext(file_path)
-    url_candidates = [base + ".url"]
+    url_candidates = saved_work.helper_candidates(file_path, ".url")
     for suffix in ("_first_frame", "_subbed", "_h264_temp"):
         if base.endswith(suffix):
-            url_candidates.append(base[:-len(suffix)] + ".url")
+            url_candidates.extend(saved_work.helper_candidates(base[:-len(suffix)] + ".mp4", ".url"))
 
     for candidate in url_candidates:
         if os.path.exists(candidate):
@@ -892,8 +902,7 @@ def convert_media():
     if not files or files[0].filename == '':
         return jsonify({"error": "No selected file"}), 400
 
-    output_dir = os.path.join(DEFAULT_SAVE_DIR, "Conversions")
-    os.makedirs(output_dir, exist_ok=True)
+    output_dir = saved_work.export_dir(DEFAULT_SAVE_DIR, 'tools')
 
     # Save files synchronously before background thread
     saved_files = []
@@ -943,19 +952,11 @@ def convert_media():
                     "webp": "webp"
                 }
                 target_ext = ext_map.get(format_opt, format_opt or "mp4")
-                output_name = f"{base_name}_converted_{uuid.uuid4().hex[:10]}.{target_ext}"
-                output_path = os.path.join(output_dir, output_name)
                 working_output = os.path.join(shared_temp_dir, f'{uuid.uuid4().hex}.{target_ext}')
-
-                # Prevent overwriting existing files in bulk directory
-                counter = 1
-                while os.path.exists(output_path):
-                    output_name = f"{base_name}_converted_{counter}.{target_ext}"
-                    output_path = os.path.join(output_dir, output_name)
-                    counter += 1
 
                 ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
 
+                temp_srt = None
                 try:
                     # 0. Check for 100% Automatic Lossless Stream-Copy
                     start_s = parse_time_seconds(trim_start) if (total == 1 and (trim_start or trim_end)) else None
@@ -1072,9 +1073,7 @@ def convert_media():
                             q.put({"status": f"{prefix}Generating Subtitles..."})
                             temp_audio = os.path.join(shared_temp_dir, f"{uuid.uuid4().hex}.mp3")
 
-                            # For export, we should place the SRT next to the output video
-                            final_srt_path = os.path.splitext(output_path)[0] + "_subtitles.srt"
-                            temp_srt = final_srt_path if export_subtitles else os.path.join(shared_temp_dir, f"{uuid.uuid4().hex}.srt")
+                            temp_srt = os.path.join(shared_temp_dir, f"{uuid.uuid4().hex}.srt")
 
                             audio_cmd = [ffmpeg_exe, "-y", "-i", input_path, "-vn", "-acodec", "libmp3lame", temp_audio]
                             subprocess.run(audio_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1142,7 +1141,11 @@ def convert_media():
                         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
                         if not os.path.exists(working_output) or os.path.getsize(working_output) == 0:
                             raise RuntimeError('Encoder produced no output.')
-                        shutil.move(working_output, output_path)
+                        output_path = saved_work.move_into(working_output, output_dir, f'{base_name} (edited)', f'.{target_ext}')
+                        if export_subtitles and temp_srt and os.path.isfile(temp_srt):
+                            # Subtitles sit next to the video they belong to.
+                            shutil.move(temp_srt, os.path.splitext(output_path)[0] + "_subtitles.srt")
+                        record_export(output_path, 'tools')
                     except subprocess.CalledProcessError as e:
                         print(f"FFmpeg Error:\n{e.stderr}")
                         raise e
@@ -1163,7 +1166,7 @@ def convert_media():
             invalidate_gallery_cache()
             if failed_count == 0:
                 last_path = output_path if output_path and os.path.exists(output_path) else output_dir
-                q.put({"status": f"Successfully saved to {output_dir}", "done": True, "file_path": last_path, "output_path": output_dir})
+                q.put({"status": "Saved to Exports > Media Tools", "done": True, "file_path": last_path, "output_path": output_dir})
             else:
                 q.put({"error": f"{failed_count} file(s) failed. " + '; '.join(failure_messages)})
 
@@ -1568,7 +1571,7 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
     # Extract first frame (a convenience: failure is a warning, never a failed download)
     if is_video and processing_options.get('extractFrame', True):
         report({"status": f"{prefix}Extracting frame..."})
-        frame_path = base + "_first_frame.png"
+        frame_path = saved_work.details_path(final_path, "_first_frame.png")
         if not extract_first_frame(final_path, frame_path):
             frame_path = None
             report({"status": f"{prefix}Warning: could not extract the first frame; the video itself was saved."})
@@ -1576,7 +1579,7 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
     # Audio Recognition & Metadata
     if processing_options.get('identifySong', True) and has_audio_media:
         report({"status": f"{prefix}Identifying song & metadata..."})
-        song_txt_path = base + "_song.txt"
+        song_txt_path = saved_work.details_path(final_path, "_song.txt")
         temp_audio = base + "_temp_audio.mp3"
 
         # Extract 15 seconds of audio
@@ -1623,7 +1626,7 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
             f.write(f"Artist/Creator: {yt_artist or 'Unknown'}\n")
 
         if yt_desc:
-            caption_txt_path = base + "_caption.txt"
+            caption_txt_path = saved_work.details_path(final_path, "_caption.txt")
             with open(caption_txt_path, "w", encoding="utf-8") as f:
                 f.write(yt_desc)
 
@@ -1634,7 +1637,7 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
 
     if has_audio_media and (want_transcribe or want_burn or want_export):
         report({"status": f"{prefix}Transcribing speech..."})
-        transcript_path = base + "_transcript.txt"
+        transcript_path = saved_work.details_path(final_path, "_transcript.txt")
         full_audio = base + "_full_audio.mp3"
         try:
             ffmpeg_full_audio = [
@@ -1715,7 +1718,7 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
 
 
 GALLERY_EXTENSIONS = {'.mp4', '.mov', '.mkv', '.webm', '.avi', '.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp3'}
-GALLERY_SKIP_FOLDERS = {'cookies'}
+GALLERY_SKIP_FOLDERS = saved_work.INTERNAL_FOLDERS
 
 
 def iter_gallery_files(folder_path, budget, max_depth=GALLERY_MAX_DEPTH):
@@ -1738,6 +1741,15 @@ def iter_gallery_files(folder_path, budget, max_depth=GALLERY_MAX_DEPTH):
                 yield root, file
 
 
+def caption_project_name(project_folder):
+    """Readable name of the Captions Studio project that owns ``project_folder``."""
+    try:
+        with open(os.path.join(project_folder, 'project.json'), encoding='utf-8') as project_file:
+            return os.path.splitext(str(json.load(project_file).get('name') or ''))[0] or None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 @app.route('/api/gallery', methods=['GET'])
 def list_gallery():
     global _gallery_cache
@@ -1745,7 +1757,7 @@ def list_gallery():
         return jsonify(_gallery_cache["data"])
 
     base_dir = DEFAULT_SAVE_DIR
-    known_order = ['YouTube', 'Instagram', 'TikTok', 'Twitter', 'Conversions', 'AI Cleaned', 'Other']
+    known_order = ['YouTube', 'Instagram', 'TikTok', 'Twitter', saved_work.EXPORTS, 'Conversions', 'AI Cleaned', 'Other']
 
     # Dynamically find all subfolders in Media Grabber
     existing_dirs = []
@@ -1768,7 +1780,7 @@ def list_gallery():
     quote = urllib.parse.quote
 
     locations = [(folder, os.path.join(base_dir, folder)) for folder in folders]
-    locations.extend(('Other', root) for root in sorted(_approved_media_roots)
+    locations.extend((os.path.basename(root) or 'Other', root) for root in sorted(_approved_media_roots)
                      if not contained_path(root, base_dir) and not _is_filesystem_root(root))
     for folder, folder_path in locations:
         if not os.path.isdir(folder_path):
@@ -1786,13 +1798,30 @@ def list_gallery():
             else:
                 item_path = f"{rel_dir}/{file}".replace('\\', '/')
 
+            placed = saved_work.classify(folder, item_path)
+            if placed is None:
+                continue
+            category, place = placed
+            title = os.path.splitext(file)[0]
+            if folder == saved_work.PROJECTS:
+                title = caption_project_name(root) or title
             source_url, uploader = resolve_source_url(file_path, history_index)
+            if not uploader and category in ('download', 'frame'):
+                # Downloads live in <site>/<creator>/, so the folder names the creator.
+                parent = item_path.split('/')[0] if '/' in item_path else ''
+                uploader = parent if parent not in ('', saved_work.DETAILS) and not parent.startswith('Gallery-') else None
             norm_fp = os.path.normpath(file_path).lower()
+            post_type, group = saved_work.post_type(item_path) if place == 'Instagram' else (None, None)
 
             media.append({
                 "name": file,
                 "url": '/api/preview_file?path=' + quote(file_path),
                 "folder": folder,
+                "category": category,
+                "place": place,
+                "title": title,
+                "post_type": post_type,
+                "group": group,
                 "path": f"{folder}/{item_path}",
                 "full_path": file_path,
                 "type": "video" if ext in ['.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v'] else "audio" if ext in ['.mp3', '.wav', '.m4a', '.flac', '.ogg'] else "image",
@@ -1836,7 +1865,8 @@ def open_folder():
         return jsonify({"error": "Path not found or forbidden"}), 403
 
     abs_path = os.path.abspath(path)
-    if not os.path.exists(abs_path):
+    missing = not os.path.exists(abs_path)
+    if missing:
         # Fall back to parent folder if available
         parent = os.path.dirname(abs_path)
         if os.path.exists(parent):
@@ -1859,7 +1889,7 @@ def open_folder():
             # Linux
             dir_to_open = os.path.dirname(abs_path) if os.path.isfile(abs_path) else abs_path
             subprocess.Popen(['xdg-open', dir_to_open])
-        return jsonify({"success": True})
+        return jsonify({"success": True, "missing": missing})
     except Exception as e:
         print(f"Error opening folder: {e}")
         return jsonify({"error": str(e)}), 500
@@ -1908,7 +1938,7 @@ def api_hwaccel():
 
 @app.route('/api/grab_frame', methods=['POST'])
 def grab_frame():
-    """Save the frame at ``timestamp`` seconds of a library video as a PNG in the References folder."""
+    """Save the frame at ``timestamp`` seconds of a library video as a PNG in Exports/Frames."""
     data = request.get_json(silent=True) or {}
     path = data.get('path')
     if not isinstance(path, str) or not os.path.isfile(path) or not is_safe_path(path):
@@ -1919,15 +1949,15 @@ def grab_frame():
         timestamp = -1
     if not math.isfinite(timestamp) or timestamp < 0:
         return jsonify({"error": "Choose a valid time in the video."}), 400
-    folder = os.path.join(DEFAULT_SAVE_DIR, 'References')
-    os.makedirs(folder, exist_ok=True)
-    stem = re.sub(r'[^\w\-]', '_', os.path.splitext(os.path.basename(path))[0])[:80]
-    target = os.path.join(folder, f'{stem}_{int(timestamp * 100)}_{uuid.uuid4().hex[:6]}.png')
-    result = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-y', '-ss', f'{timestamp:.3f}', '-i', path,
-                             '-frames:v', '1', target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if result.returncode or not os.path.isfile(target):
-        return jsonify({"error": "The frame could not be saved."}), 500
-    invalidate_gallery_cache()
+    with tempfile.TemporaryDirectory(prefix='.frame-', dir=DEFAULT_SAVE_DIR) as working:
+        still = os.path.join(working, 'frame.png')
+        result = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-y', '-ss', f'{timestamp:.3f}', '-i', path,
+                                 '-frames:v', '1', still], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode or not os.path.isfile(still):
+            return jsonify({"error": "The frame could not be saved."}), 500
+        target = saved_work.move_into(still, saved_work.export_dir(DEFAULT_SAVE_DIR, 'frames'),
+                                      saved_work.readable_stem(os.path.basename(path)), '.png')
+    record_export(target, 'frames')
     return jsonify({"path": target})
 
 
@@ -1944,15 +1974,10 @@ def tracked_cleaner(targets, output_dir, **options):
     from cleaner import run_batch_cleaner
     increment_active_job()
     try:
-        yield from run_batch_cleaner(targets, output_dir, **options)
+        yield from run_batch_cleaner(targets, output_dir, on_saved=lambda path: record_export(path, 'cleaned'),
+                                     skip_dirs=[os.path.join(DEFAULT_SAVE_DIR, 'AI Cleaned'),
+                                                os.path.join(DEFAULT_SAVE_DIR, saved_work.EXPORTS, saved_work.ORIGINALS)], **options)
     finally:
-        if options.get('is_upload'):
-            # Uploaded copies still hold their private metadata; never leave them beside the cleaned files.
-            for path in targets:
-                try:
-                    os.remove(path)
-                except OSError as e:
-                    print(f"[Cleaner] Could not remove uploaded copy: {e}")
         invalidate_gallery_cache()
         decrement_active_job()
 
@@ -1963,7 +1988,7 @@ def batch_clean():
     inject_exif = data.get('inject_exif', False)
     privacy_only = data.get('privacy_only') is True
 
-    output_dir = os.path.join(DEFAULT_SAVE_DIR, "AI Cleaned")
+    output_dir = saved_work.export_dir(DEFAULT_SAVE_DIR, 'cleaned')
 
     try:
         from cleaner import run_batch_cleaner
@@ -1983,27 +2008,36 @@ def batch_clean_upload():
     inject_exif = request.form.get('inject_exif', 'false').lower() == 'true'
     privacy_only = request.form.get('privacy_only', 'false').lower() == 'true'
 
+    output_dir = saved_work.export_dir(DEFAULT_SAVE_DIR, 'cleaned')
+    # Uploaded copies still hold their private metadata, so they never sit beside the cleaned files.
+    upload_folder = tempfile.mkdtemp(prefix='.uploads-', dir=DEFAULT_SAVE_DIR)
 
-    upload_folder = os.path.join(DEFAULT_SAVE_DIR, "AI Cleaned", f"Uploaded_{uuid.uuid4().hex}")
-    os.makedirs(upload_folder, exist_ok=True)
-
-    uploaded_paths = []
-    for file in files:
-        if file and file.filename:
-            filename = uuid.uuid4().hex[:10] + '_' + safe_media_name(file.filename)
-            file_path = os.path.join(upload_folder, filename)
-            file.save(file_path)
-            uploaded_paths.append(file_path)
+    def discard_uploads():
+        shutil.rmtree(upload_folder, ignore_errors=True)
 
     try:
-        from cleaner import run_batch_cleaner
-        return Response(tracked_cleaner(uploaded_paths, upload_folder, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
+        uploaded_paths = []
+        for number, file in enumerate(files):
+            if file and file.filename:
+                # One folder per file keeps the original name without collisions.
+                file_folder = os.path.join(upload_folder, str(number))
+                os.makedirs(file_folder)
+                file_path = os.path.join(file_folder, safe_media_name(file.filename))
+                file.save(file_path)
+                uploaded_paths.append(file_path)
+        response = Response(tracked_cleaner(uploaded_paths, output_dir, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
+        response.call_on_close(discard_uploads)
+        return response
     except Exception as e:
+        discard_uploads()
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/history', methods=['GET'])
 def get_history():
-    return jsonify(load_history())
+    """Everything saved, newest first; ``exists`` is False when the file was moved or deleted since."""
+    return jsonify([{**item, 'kind': item.get('kind') or 'download',
+                     'exists': bool(item.get('file_path')) and os.path.exists(item['file_path'])}
+                    for item in load_history()])
 
 @app.route('/api/history', methods=['DELETE'])
 def clear_history():
@@ -2583,7 +2617,8 @@ except ModuleNotFoundError as exc:
     if exc.name != 'captions':
         raise
     raise RuntimeError('Captions & Lyrics requires the new application component. Upgrade from v2.4.x using the Windows installer on the GitHub release page.') from None
-register_captions(app, DEFAULT_SAVE_DIR, increment_active_job, decrement_active_job, invalidate_gallery_cache, is_safe_path)
+register_captions(app, DEFAULT_SAVE_DIR, increment_active_job, decrement_active_job, invalidate_gallery_cache, is_safe_path,
+                  export_saved=lambda path: record_export(path, 'captions'))
 
 
 if __name__ == '__main__':

@@ -27,7 +27,7 @@ Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop i
 
 ## 🧭 Complete Feature Guide (Tab by Tab)
 
-The app has five main tabs in the left sidebar (**Downloader**, **Media Tools**, **Metadata Cleaner**, **Gallery**, **History**), the **Captions Studio** editor, and one short **Settings** page. **Tasks** in the top bar opens the queue and live console.
+The app has four main tabs in the left sidebar (**Downloader**, **Media Tools**, **Metadata Cleaner**, **Library**), the **Captions Studio** editor, and one short **Settings** page. **Tasks** in the top bar opens the queue and live console.
 
 ---
 
@@ -102,7 +102,7 @@ Cleanse AI-generated images, videos, and audio files in batch or folder mode whi
 - **Optional iPhone 15 Pro Hardware EXIF Injection**:
   - Enable **`Inject iPhone 15 Pro Hardware EXIF Metadata`** to write realistic mobile camera sensor tags (`Apple iPhone 15 Pro`, lens focal length, exposure metadata) into the output file.
 - **100% Non-Destructive**:
-  - Drag & drop multiple files or select an entire folder; sanitized copies are written to `Documents/Media Grabber/AI Cleaned/` with a live terminal log.
+  - Drag & drop multiple files or select an entire folder; sanitized copies are written to `Documents/Media Grabber/Exports/Cleaned files/` with a live terminal log.
 
 *(Note: Metadata cleaning removes container tags and re-encodes media; it cannot remove visible burned-in watermarks or guarantee bypass of all third-party classifiers.)*
 
@@ -134,29 +134,29 @@ A dedicated 4-zone desktop video editor for building music videos, lyric videos,
 
 ---
 
-### 5. 🖼️ Gallery Tab (Media Library, Favorites & Lightbox Inspector)
+### 5. 🗂️ Library (Everything You Downloaded or Made)
 
-Browse, preview, and manage all your downloaded, converted, and cleaned files in one visual library.
+One screen shows everything the app has saved, and says which folder it is in.
 
-- **Instant Search & Category Filters**:
-  - Filter by **`All Media`**, **`❤️ Liked Only`**, **`YouTube`**, **`Instagram`**, **`TikTok`**, **`Twitter`**, **`Conversions / Edits`**, **`AI Cleaned`**.
-- **Full-Screen Lightbox Preview Modal**:
-  - Click any video, image, or audio file to open the lightbox player with keyboard arrow navigation (`←` / `→`) and 1-click actions:
-    - **`❤️ Like / Favorite`**: Save your best reference clips to the `Liked Only` filter.
-    - **`📂 Folder`**: Reveal the exact file inside Windows Explorer.
-    - **`↗️ Open File`**: Launch the file in your default Windows media player.
-    - **`🌐 Visit Post`**: Jump directly back to the original TikTok, Instagram, or YouTube post URL in your browser.
-    - **`📷 Grab Frame`**: Save the frame on screen as a PNG in `Documents/Media Grabber/References/`.
-    - **`🗑️ Delete`**: Safely send unwanted files to the Windows Recycle Bin.
+- **Views**: Everything, Downloads, Made here, Projects (Captions Studio), Liked and History.
+- **Filters**: Downloads by site, creator and file type, and Instagram by reels, photos or carousels once posts are saved in those folders. A carousel is shown as one item. Search looks at names and creators.
+- **Open folder** opens the folder of what you are looking at. **Show in folder** selects one file.
+- Click a file to play it, copy its location, add captions, save a frame, open the original post, or move it to the Recycle Bin.
+- **History** lists every download and export, and marks files that were moved or deleted since.
 
----
+#### Where files are saved
 
-### 6. 🕓 History Tab (Searchable Download Log & Song Recognition Archive)
+| What | Folder inside `Documents/Media Grabber` |
+| --- | --- |
+| Downloads | `<site>/<creator>/` |
+| Link, song, post text and first frame of a download | `Details/` next to the download |
+| Finished Captions Studio videos | `Exports/Captions Studio/` |
+| Media Tools results | `Exports/Media Tools/` |
+| Cleaned files | `Exports/Cleaned files/` |
+| Saved frames | `Exports/Frames/` |
+| Untouched copies of downloads cleaned in place | `Exports/Originals before cleaning/` |
 
-Keep a permanent, searchable record of every link you have processed.
-
-- **Complete Metadata Log**: Displays each download's title, platform icon, date/time, original source URL, and any **Shazam-identified song title & artist**.
-- **Search & Quick Actions**: Filter history by title or URL, copy the original link, revisit the source post in your browser, re-queue a link with 1 click, or clear history.
+Files from earlier versions stay in their old folders (`Conversions`, `AI Cleaned`, `References`) and still appear in Library.
 
 ---
 
@@ -178,7 +178,7 @@ You do **not** need to install Python, Node.js, or FFmpeg manually when using th
 
 1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**.
 2. Run the installer. It installs into `%LOCALAPPDATA%\AI Influencer Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`AI Influencer Media Grabber`).
-3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Gallery, History, and Captions Studio video editing) work immediately out of the box.
+3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Library, and Captions Studio video editing) work immediately out of the box.
 
 > **🛡️ Download Verification & Windows SmartScreen (`v5.3.1`)**
 > - **SHA-256 (`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`)**: `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` ([`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt))

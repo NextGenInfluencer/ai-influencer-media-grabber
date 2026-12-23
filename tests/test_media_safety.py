@@ -32,6 +32,7 @@ from PIL import Image
 from flask import Flask, Response, abort, jsonify, render_template, request, session, send_file, send_from_directory
 from media_safety import MEDIA_EXTENSIONS, contained_path, safe_media_name, crop_filter
 import creator_composition
+import saved_work
 import hwaccel
 
 
@@ -48,7 +49,7 @@ class MediaTests(unittest.TestCase):
         subprocess.run([cls.ffmpeg, '-y', '-f', 'lavfi', '-i', 'testsrc2=size=160x120:rate=24', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '2', '-c:v', 'libx264', '-c:a', 'aac', str(cls.source)], check=True, capture_output=True)
         cls.app = Flask('regression', template_folder=str(ROOT / 'templates'), static_folder=str(ROOT / 'static'))
         cls.app.secret_key = 'test-key-only'
-        cls.ns = dict(globals(), app=cls.app, DEFAULT_SAVE_DIR=str(cls.save), APP_VERSION='test', _approved_media_roots=set(), _approved_preview_files=set(), invalidate_gallery_cache=lambda: None, increment_active_job=lambda: None, decrement_active_job=lambda: None)
+        cls.ns = dict(globals(), app=cls.app, DEFAULT_SAVE_DIR=str(cls.save), record_export=lambda path, kind: None, APP_VERSION='test', _approved_media_roots=set(), _approved_preview_files=set(), invalidate_gallery_cache=lambda: None, increment_active_job=lambda: None, decrement_active_job=lambda: None)
         cls.ns['asr'] = SimpleNamespace(transcribe=lambda *args, **kwargs: {
             'segments': [{'start': 0, 'end': 0.5, 'text': 'test caption'}]})
         names = {'tracked_cleaner', 'batch_clean_upload', 'parse_time_seconds', 'format_srt_timestamp', 'convert_media', 'is_safe_path', 'preview_file', 'serve_media', 'delete_gallery_item', 'protect_local_service', 'secure_local_response', 'index'}
@@ -86,7 +87,8 @@ class MediaTests(unittest.TestCase):
     def test_conversion_filename_stays_in_library(self):
         r, events = self.convert(filename='../outside.mp4', format='mp4', trimStart='0.2', trimEnd='0.7')
         self.assertEqual(r.status_code, 200)
-        self.assertTrue(contained_path(events[-1]['file_path'], self.save / 'Conversions'))
+        self.assertTrue(contained_path(events[-1]['file_path'], self.save / 'Exports' / 'Media Tools'))
+        self.assertEqual(Path(events[-1]['file_path']).name, 'outside (edited).mp4')
 
     def test_invalid_trim_rejected(self):
         for start, end in [('2', '1'), ('nan', '2'), ('-1', '2'), ('bad', '2')]:
@@ -264,7 +266,9 @@ class MediaTests(unittest.TestCase):
                                  data={'files': [(photo, 'private.jpg'), (io.BytesIO(b'PrivateArtist'), 'song.mp3')]})
             body = r.get_data(as_text=True)
         self.assertIn('song.mp3: this file type is not supported', body)
-        folder = Path(json.loads(body.strip().splitlines()[-1][6:])['output_path']).parent
+        cleaned = Path(json.loads(body.strip().splitlines()[-1][6:])['output_path'])
+        self.assertEqual(cleaned.name, 'private.jpg')
+        folder = self.save
         self.assertEqual(len(list(folder.rglob('*.jpg'))), 1)
         for left in folder.rglob('*'):
             if left.is_file():
