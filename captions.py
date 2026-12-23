@@ -1,4 +1,4 @@
-from assets import lyric_tracks, lyric_layout, lyric_fonts
+from assets import lyric_tracks, lyric_layout, lyric_fonts, lyric_match
 """Local caption projects, validated subtitle data and non-destructive rendering."""
 import io
 import hashlib
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import statistics
 import struct
 import threading
 import time
@@ -1168,98 +1169,21 @@ def distribute_words_in_cue(words_text: list[str], cue_start: float, cue_end: fl
 
 
 def match_lyrics_to_heard_words(cues, lyrics, duration):
-    """Give supplied lyric lines the times of the transcribed words they match.
-
-    Works word by word, so lyric lines may break in other places than the transcription did.
-    Returns None when there are too few word times, or the texts differ too much, to trust the result.
-    """
-    heard = [(normalize_lyric_text(w['text']), w['start'], w['end']) for c in cues for w in c.get('words') or []]
-    if not heard or sum(bool(c.get('words')) for c in cues) < len(cues) * .8:
+    """Supplied lines timed from the words the app heard, or None when too little of them matches."""
+    lines = lyric_match.match(cues, lyrics, duration)
+    if not lines:
         return None
-    lines = [line.split() for line in lyrics]
-    if not all(lines):
-        return None
-    supplied = [(i, normalize_lyric_text(word)) for i, words in enumerate(lines) for word in words]
-    rows, columns = len(supplied), len(heard)
-    if rows * columns > 1_500_000:
-        return None
-
-    cache: dict[tuple[str, str], float] = {}
-    def similarity(a, b):
-        if a == b:
-            return 1.0
-        key = (a, b)
-        if key not in cache:
-            cache[key] = SequenceMatcher(None, a, b).ratio() if a and b else 0.0
-        return cache[key]
-
-    # Global alignment: a supplied word takes a heard word's time, or either one is skipped.
-    skip_supplied, skip_heard = .15, .10
-    previous = [-skip_heard * j for j in range(columns + 1)]
-    moves = [bytearray([2] * (columns + 1))]
-    for i in range(1, rows + 1):
-        word, current, move = supplied[i-1][1], [previous[0] - skip_supplied], bytearray(columns + 1)
-        move[0] = 1
-        for j in range(1, columns + 1):
-            pair = previous[j-1] + similarity(word, heard[j-1][0]) * 2 - .5
-            up, left = previous[j] - skip_supplied, current[j-1] - skip_heard
-            best = max(pair, up, left)
-            current.append(best)
-            move[j] = 0 if best == pair else 1 if best == up else 2
-        moves.append(move)
-        previous = current
-    times: list[Any] = [None] * rows
-    i, j = rows, columns
-    while i or j:
-        step = moves[i][j]
-        if step == 0:
-            i, j = i - 1, j - 1
-            times[i] = (heard[j][1], heard[j][2], similarity(supplied[i][1], heard[j][0]))
-        elif step == 1:
-            i -= 1
-        else:
-            j -= 1
-    if sum(t[2] for t in times if t) / rows < .4:
-        return None
-
-    # Words that were not heard share the silence around them, at a normal singing pace.
-    k = 0
-    while k < rows:
-        if times[k]:
-            k += 1
-            continue
-        first = k
-        while k < rows and not times[k]:
-            k += 1
-        left, right = (times[first-1][1] if first else 0.0), (times[k][0] if k < rows else duration)
-        count = k - first
-        pace = min(.45, (right - left) / count)
-        if pace < .08:
-            return None
-        # Keep the words next to the line they belong to.
-        joins_next = k < rows and supplied[k][0] == supplied[k-1][0] and (not first or supplied[first-1][0] != supplied[first][0])
-        base = right - pace * count if joins_next else left
-        for n in range(count):
-            times[first+n] = (base + pace * n, base + pace * (n + 1), 0.0)
-
-    result, position = [], 0
-    originals = {normalize_lyric_text(c['text']): c for c in cues}
-    for text, words in zip(lyrics, lines):
-        own = times[position:position+len(words)]
-        position += len(words)
-        confidence = sum(t[2] for t in own) / len(own)
-        info = dict(state='aligned', note='Timed from the words the app heard.')
-        if confidence < .55:
-            info = dict(state='review', note='The app heard something different here. Listen and check the timing.')
-        elif any(t[1] - t[0] > 4 for t in own):
-            info = dict(state='review', note='One word is very long. Listen and check the timing.')
-        same = originals.get(normalize_lyric_text(text))
-        if same and same.get('karaoke') and confidence > .99 and abs(same['start'] - own[0][0]) < .05:
-            info = copy.deepcopy(same['karaoke'])
-        result.append(dict(start=own[0][0], end=own[-1][1], text=text,
-                           words=[dict(text=w, start=t[0], end=t[1]) for w, t in zip(words, own)], karaoke=info))
+    originals = {}
+    for cue in cues:
+        originals.setdefault((normalize_lyric_text(cue['text']), round(cue['start'], 1)), cue)
+    for line in lines:
+        reason = line.pop('reason')
+        line['karaoke'] = dict(state='review', note=reason) if reason else dict(state='aligned', note='Timed from the words the app heard.')
+        same = originals.get((normalize_lyric_text(line['text']), round(line['start'], 1)))
+        if same and same.get('karaoke'):
+            line['karaoke'] = copy.deepcopy(same['karaoke'])
     try:
-        return validate_edit(dict(cues=result), duration)['cues']
+        return validate_edit(dict(cues=lines), duration)['cues']
     except ValueError:
         return None
 
@@ -1370,6 +1294,7 @@ def match_lyrics_to_transcription(cues, lyrics, duration):
                 'matched': False
             })
 
+    usual_length = min(6.0, max(0.5, statistics.median(c['end'] - c['start'] for c in cues)))
     # Step 1: Assign valid line timing windows to all items
     k = 0
     while k < len(items):
@@ -1390,10 +1315,12 @@ def match_lyrics_to_transcription(cues, lyrics, duration):
 
         gap = next_start - prev_end
         if gap >= 0.5 * run_len:
-            step = gap / run_len
+            # A line that was not heard is as long as the others, not as long as the pause it falls in.
+            step = min(gap / run_len, usual_length)
+            first_start = prev_end if prev_idx is not None or next_idx is None else next_start - step * run_len
             for r_i in range(k_start, k_end):
-                items[r_i]['start'] = prev_end + (r_i - k_start) * step
-                items[r_i]['end'] = prev_end + (r_i - k_start + 1) * step
+                items[r_i]['start'] = first_start + (r_i - k_start) * step
+                items[r_i]['end'] = first_start + (r_i - k_start + 1) * step
         elif prev_idx is not None and (items[prev_idx]['end'] - items[prev_idx]['start']) >= 1.5 * (run_len + 1):
             span_start = items[prev_idx]['start']
             span_end = next_start
@@ -1468,7 +1395,7 @@ def match_lyrics_to_transcription(cues, lyrics, duration):
         elif it['score'] < 0.45:
             karaoke = dict(state='review', note=f'Low confidence match ({int(it["score"]*100)}%). Verify line timing.')
         else:
-            karaoke = dict(state='review', note='Lyrics matched to transcription. Listen and adjust word timings if needed.')
+            karaoke = dict(state='estimated', note='The line keeps its time. The time of each word in it is an estimate.')
 
         original = it.get('original')
         if original and original['text'] == it['text'] and original['start'] == it['start'] and original['end'] == it['end'] and original.get('words'):

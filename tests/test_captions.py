@@ -151,6 +151,32 @@ class CaptionDataTests(unittest.TestCase):
         self.assertTrue(4.8 <= matched[1]['start'] < matched[1]['end'] <= 9)
         self.assertEqual(matched[2]['start'], 9)
 
+    def test_pasted_lyrics_survive_real_transcription_faults(self):
+        def heard(start, text):
+            timed = [dict(text=w, start=round(start + n * .4, 2), end=round(start + n * .4 + .4, 2)) for n, w in enumerate(text.split())]
+            return dict(start=start, end=timed[-1]['end'], text=text, words=timed)
+        # Words follow each other without a pause, Korean is spaced differently, and the first line was not heard.
+        cues = [heard(18.6, 'I keep running to the place we started'), heard(22, '너를사랑해 이밤에'),
+                heard(24, 'nevr lat the mornin tak you'), heard(40, 'we fall under silver rain')]
+        lyrics = ['(Yeah)', 'I keep on running back to the place', 'we started', '너를 사랑해 이 밤에', 'never let the morning take you',
+                  'nobody heard this line at all', 'we fall under silver rain']
+        matched = match_lyrics_to_transcription(cues, lyrics, 50)
+        self.assertEqual([c['text'] for c in matched], lyrics)
+        starts = [c['start'] for c in matched]
+        for index, expected in {1: 18.6, 2: 21, 3: 22, 4: 24, 6: 40}.items():
+            self.assertAlmostEqual(starts[index], expected, delta=.3)
+        self.assertEqual([i for i, c in enumerate(matched) if c['karaoke']['state'] == 'review'], [0, 5])
+        self.assertLess(matched[0]['end'] - matched[0]['start'], 1.5)
+        self.assertGreater(matched[0]['start'], 16)
+        self.assertLess(matched[5]['end'] - matched[5]['start'], 5)
+        self.assertTrue(all(w['end'] > w['start'] for c in matched for w in c['words']))
+
+    def test_unheard_lines_stay_short_without_word_timings(self):
+        cues = [dict(start=20, end=23, text='first line of the song', words=[]), dict(start=40, end=43, text='second line of the song', words=[])]
+        matched = match_lyrics_to_transcription(cues, ['(Yeah)', 'first line of the song', 'something else entirely', 'second line of the song'], 60)
+        self.assertEqual([(c['start'], c['end']) for c in matched], [(17, 20), (20, 23), (23, 26), (40, 43)])
+        self.assertEqual([c['karaoke']['state'] for c in matched], ['review', 'estimated', 'review', 'estimated'])
+
     def test_match_lyrics_to_transcription_unmatched_lines(self):
         transcribed = [
             dict(start=1.0, end=4.0, text='Πρώτη γραμμή τραγουδιού', words=[]),

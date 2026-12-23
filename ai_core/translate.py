@@ -180,6 +180,16 @@ SYSTEM_MIXED = (
     'Return exactly one item per requested ID. Leave note empty unless meaning is ambiguous (max 80 characters).')
 
 
+_JSON_LEFTOVER = re.compile(r"""\s*['"]?\s*,?\s*(?:['"](?:note|id|text)['"]\s*:|[{}\[\]]).*$""", re.DOTALL)
+
+
+def _strip_json(text, original):
+    """Cut pieces of the answer format, such as ``'}, {``, that a model left behind a translation."""
+    if any(c in original for c in '{}[]'):
+        return text
+    return _JSON_LEFTOVER.sub('', text).strip() or text
+
+
 def _batch_schema(ids):
     return {'type': 'object', 'properties': {'lines': {'type': 'array', 'minItems': len(ids), 'maxItems': len(ids),
             'items': {'type': 'object', 'properties': {'id': {'type': 'string', 'enum': ids}, 'text': {'type': 'string'},
@@ -203,6 +213,7 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
         items = json.loads(answer['content'])['lines']
     except (KeyError, TypeError, ValueError) as exc:
         raise AIUnavailable('The model returned incomplete translation data. Saved lyrics were kept.') from exc
+    originals = {line['id']: str(line['text']) for line in lines}
     cleaned = {}
     for entry in items if isinstance(items, list) else []:
         caller_id = id_map.get(entry.get('id')) if isinstance(entry, dict) else None
@@ -211,7 +222,7 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
             raise AIUnavailable('The model returned an unknown or duplicate lyric line. Saved lyrics were kept.')
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
             raise AIUnavailable('The model returned an empty or oversized translation. Saved lyrics were kept.')
-        cleaned[caller_id] = {'text': text.strip(), 'note': str(entry.get('note', ''))[:500]}
+        cleaned[caller_id] = {'text': _strip_json(text.strip(), originals[caller_id]), 'note': str(entry.get('note', ''))[:500]}
     if len(cleaned) != len(lines):
         if len(lines) == 1:
             raise AIUnavailable('The model omitted a lyric line. Retry this section.')
