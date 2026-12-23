@@ -5,6 +5,9 @@ import re
 from pathlib import Path
 from PIL import ImageFont
 from .lyric_tracks import clean_translations, shows_duplicate
+from .romanize import line_for
+
+ROMANIZED_SIZE = .72  # of the original line
 
 
 def font_file(name, bundled, custom_dir, custom):
@@ -58,6 +61,8 @@ def rows(cue, style, width, height, font_path, resolve_runs=None, locate_font=No
         raise ValueError('Approve a translation for this line before using translation-only display.')
     groups=[]
     if mode!='translation': groups.append(('original',cue['text'],style['size'],style['color']))
+    romanized=line_for(cue) if style.get('romanize') and mode!='translation' else ''
+    if romanized: groups.append(('romanized',romanized,style['size']*ROMANIZED_SIZE,style['color']))
     if mode!='original' and translation and (mode=='translation' or shows_duplicate(cue,translation,style['hide_duplicate_translation'])):
         groups.append(('translation',translation,style['translation_size'],style['translation_color']))
     result=[]
@@ -83,7 +88,7 @@ def rows(cue, style, width, height, font_path, resolve_runs=None, locate_font=No
             row=dict(text=line,track=kind,size=percent*factor,color=color,
                      letter_spacing=style['letter_spacing']*factor,fitted=factor<1,
                      advance=size*factor*style['line_spacing'],
-                     gap=height*style['translation_gap']/100 if index and line_index==0 else 0)
+                     gap=height*style['translation_gap']/100*(.4 if kind=='romanized' else 1) if index and line_index==0 else 0)
             if kind=='translation' and pending:
                 row.update(pending=True,status=entry['status'])
             result.append(row)
@@ -98,18 +103,22 @@ def rows(cue, style, width, height, font_path, resolve_runs=None, locate_font=No
         size=height*row['size']/100
         row['width']=measure(row['text'],size,height*row['letter_spacing']/100)
         row['height']=size
-    words=iter(cue.get('words',[]))
+    # The romanized line lights up with the original, as long as both have the same number of words.
+    timed=cue.get('words') or []
+    sung=romanized.split()
+    words={'original':iter(timed),
+           'romanized':iter([{**w,'text':t} for w,t in zip(timed,sung)] if len(timed)==len(sung) else [])}
     for row in result:
         row['words']=[]
         row['word_boxes']=[]
-        if row['track']=='original':
+        if row['track'] in words:
             size_px=height*row['size']/100
             spacing_px=height*row['letter_spacing']/100
             anchor={'left':0,'center':0.5,'right':1}[row['alignment']]
             row_left=row['x']-row['width']*anchor
             for match in re.finditer(r'\S+',row['text']):
                 token=match.group(0)
-                word=next(words,None)
+                word=next(words[row['track']],None)
                 if word is not None:
                     if word['text']!=token: raise ValueError('Word timing text differs from layout text.')
                     row['words'].append(copy.deepcopy(word))

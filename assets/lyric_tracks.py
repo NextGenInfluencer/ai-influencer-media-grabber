@@ -188,7 +188,7 @@ def carry_identity(old_cues, new_cues):
     Lines whose text changed keep their translation records too; the source hash no
     longer matches, so they surface as stale for review instead of disappearing.
     """
-    carried = ('id', 'translations', 'style_override', 'show_duplicate_translation')
+    carried = ('id', 'translations', 'style_override', 'show_duplicate_translation', 'romanized')
     old_keys = [normalize_ws(c['text']) for c in old_cues]
     new_keys = [normalize_ws(c['text']) for c in new_cues]
     used = {c.get('id') for c in new_cues if c.get('id')}
