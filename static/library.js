@@ -10,7 +10,10 @@
   const POST_TYPES = [['', 'All posts'], ['reel', 'Reels'], ['photo', 'Photos'], ['carousel', 'Carousels']];
   const FILE_TYPES = [['', 'All types'], ['video', 'Videos'], ['image', 'Photos'], ['audio', 'Audio'], ['frame', 'First frames']];
 
-  const state = { view: 'all', query: '', place: '', creator: '', post: '', type: '' };
+  const SITE_ICONS = { Instagram: 'instagram', TikTok: 'tiktok', YouTube: 'youtube', Twitter: 'x-twitter', Pinterest: 'pinterest', Vimeo: 'vimeo-v' };
+  const CREATORS_SHOWN = 8;
+
+  const state = { view: 'all', query: '', place: '', creator: '', post: '', type: '', allCreators: false };
   let root, files = [], projects = [], entries = [], posters = new Map();
   let tiles = [], shown = PAGE, open = null, loadToken = 0;
 
@@ -51,12 +54,19 @@
   function day(timestamp) {
     const date = new Date(timestamp * 1000), today = new Date();
     const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
-    if (days <= 0) return 'Today';
-    if (days === 1) return 'Yesterday';
-    if (days < 7) return 'Earlier this week';
+    if (days < 1) return 'Today';
+    if (days < 7) return 'Last 7 days';
     return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   }
   const when = timestamp => new Date(timestamp * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+  /** File names end in the post's id, which only the computer needs. */
+  function cleanTitle(item) {
+    const cut = item.title.lastIndexOf('_'), id = item.title.slice(cut + 1);
+    if (cut < 1 || id.length < 4 || !(item.source_url || '').includes(id)) return item.title;
+    return item.title.slice(0, cut).trim() || item.title;
+  }
+  const siteIcon = place => (SITE_ICONS[place] ? el('i', { class: `fa-brands fa-${SITE_ICONS[place]}`, title: place, role: 'img', 'aria-label': place }) : null);
 
   const separator = path => (path.includes('\\') ? '\\' : '/');
   const folderOf = path => path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')));
@@ -100,7 +110,7 @@
 
   // ─── Filtering ───
   function reset(view) {
-    Object.assign(state, { view, place: '', creator: '', post: '', type: '' });
+    Object.assign(state, { view, place: '', creator: '', post: '', type: '', allCreators: false });
     shown = PAGE;
   }
 
@@ -145,13 +155,14 @@
     if (!root || root.childElementCount) return !!root;
     root.append(
       el('div', { class: 'lib-top' },
-        el('div', { class: 'mg-choices', id: 'libraryViewChoices', role: 'group', 'aria-label': 'What to show' },
-          ...VIEWS.map(([key, label]) => el('button', { type: 'button', class: 'mg-choice', 'data-view': key,
+        el('div', { class: 'lib-tabs', role: 'group', 'aria-label': 'What to show' },
+          ...VIEWS.map(([key, label]) => el('button', { type: 'button', class: 'lib-tab', 'data-view': key,
             onclick: () => { reset(key); render(); } }, label))),
-        el('input', { type: 'search', class: 'mg-input lib-search', id: 'librarySearch', placeholder: 'Search by name or creator',
-          'aria-label': 'Search the library', oninput: event => { state.query = event.target.value.trim(); shown = PAGE; render(); } })),
-      el('div', { class: 'lib-filters', id: 'libraryFilters' }),
-      el('div', { class: 'lib-where', id: 'libraryWhere' }),
+        el('label', { class: 'lib-search' }, icon('fa-magnifying-glass'),
+          el('input', { type: 'search', class: 'mg-input', id: 'librarySearch', placeholder: 'Search by name or creator',
+            'aria-label': 'Search the library', oninput: event => { state.query = event.target.value.trim(); shown = PAGE; render(); } }))),
+      el('div', { id: 'libraryCreators' }),
+      el('div', { class: 'lib-bar' }, el('div', { class: 'lib-filters', id: 'libraryFilters' }), el('div', { class: 'lib-where', id: 'libraryWhere' })),
       el('div', { id: 'libraryResults' }));
     return true;
   }
@@ -160,7 +171,7 @@
     const node = el('select', { class: 'mg-select', 'aria-label': label,
       onchange: event => {
         state[key] = event.target.value;
-        if (key === 'place') { state.creator = ''; state.post = ''; }
+        if (key === 'place') { state.post = ''; state.type = ''; }
         shown = PAGE; render();
       } }, ...options.map(([value, text]) => el('option', { value }, text)));
     node.value = state[key];
@@ -179,24 +190,68 @@
     box.replaceChildren();
     if (state.view === 'projects' || state.view === 'history') return;
     if (state.view === 'downloads') {
-      const places = counted(files.filter(item => matches(item, 'place')), 'place');
-      box.append(select('Site', 'place', [['', 'All sites'], ...places.map(([name]) => [name, name])]));
-      const creators = counted(files.filter(item => matches(item, 'creator')), 'uploader');
-      if (creators.length || state.creator) {
-        const names = state.creator && !creators.some(([name]) => name === state.creator) ? [[state.creator, 0], ...creators] : creators;
-        box.append(select('Creator', 'creator', [['', 'All creators'], ...names.map(([name, count]) => [name, `${name} (${count})`])]));
+      if (!state.creator) {
+        const places = counted(files.filter(item => matches(item, 'place')), 'place');
+        box.append(select('Site', 'place', [['', 'All sites'], ...places.map(([name]) => [name, name])]));
       }
-      if (state.place === 'Instagram' && (state.post || files.some(item => item.post_type))) {
-        box.append(el('div', { class: 'mg-choices', role: 'group', 'aria-label': 'Kind of post' },
-          ...POST_TYPES.map(([key, label]) => el('button', { type: 'button', class: 'mg-choice', 'aria-pressed': String(state.post === key),
+      if (state.place === 'Instagram' && (state.post || files.some(item => item.post_type && matches(item)))) {
+        box.append(el('div', { class: 'lib-segment', role: 'group', 'aria-label': 'Kind of post' },
+          ...POST_TYPES.map(([key, label]) => el('button', { type: 'button', 'aria-pressed': String(state.post === key),
             onclick: () => { state.post = key; shown = PAGE; render(); } }, label))));
       }
     } else if (state.view === 'made') {
       const places = counted(files.filter(item => matches(item, 'place')), 'place');
       box.append(select('Made with', 'place', [['', 'All tools'], ...places.map(([name]) => [name, name])]));
     }
-    box.append(select('File type', 'type', state.view === 'made' ? FILE_TYPES.slice(0, 4) : FILE_TYPES));
+    if (!box.querySelector('.lib-segment')) box.append(select('File type', 'type', state.view === 'made' ? FILE_TYPES.slice(0, 4) : FILE_TYPES));
     if (focused) [...box.children].find(node => node.getAttribute('aria-label') === focused)?.focus();
+  }
+
+  // ─── Creators ───
+  function creatorList() {
+    const found = new Map();
+    for (const item of files) {
+      if (item.category !== 'download' || !item.uploader || (state.place && item.place !== state.place)) continue;
+      const key = `${item.place}/${item.uploader}`;
+      const creator = found.get(key) || { name: item.uploader, place: item.place, items: [] };
+      creator.items.push(item);
+      found.set(key, creator);
+    }
+    return [...found.values()]; // Files arrive newest first, so creators do too.
+  }
+
+  const face = creator => el('span', { class: 'lib-face' }, picture(creator.items.find(item => item.type === 'image' || posters.has(item.full_path)) || creator.items[0]));
+  const posts = items => { const count = toTiles(items).length; return count === 1 ? '1 post' : `${count} posts`; };
+
+  function renderCreators() {
+    const box = document.getElementById('libraryCreators');
+    box.replaceChildren();
+    if (state.view !== 'downloads') return;
+    if (state.creator) {
+      const creator = creatorList().find(entry => entry.name === state.creator);
+      if (!creator) return;
+      const kinds = POST_TYPES.slice(1).map(([key, label]) => {
+        const count = toTiles(creator.items.filter(item => item.post_type === key)).length;
+        return count ? `${count} ${count === 1 ? label.slice(0, -1).toLowerCase() : label.toLowerCase()}` : '';
+      }).filter(Boolean);
+      box.append(el('div', { class: 'lib-creator' }, face(creator),
+        el('div', { class: 'lib-creator-text' }, el('h2', {}, creator.name),
+          el('p', {}, siteIcon(creator.place), [creator.place, ...(kinds.length ? kinds : [posts(creator.items)])].join(' · '))),
+        button('All creators', () => { reset('downloads'); render(); }, 'is-quiet', 'fa-arrow-left')));
+      return;
+    }
+    if (state.query || state.type) return;
+    const creators = creatorList();
+    if (creators.length < 2) return;
+    const visible = state.allCreators ? creators : creators.slice(0, CREATORS_SHOWN);
+    box.append(el('div', { class: 'lib-creators' }, ...visible.map(creator => el('button', { type: 'button', class: 'lib-creator-card',
+      onclick: () => { Object.assign(state, { creator: creator.name, place: creator.place, post: '' }); shown = PAGE; render();
+        document.getElementById('section-gallery').scrollTop = 0; } },
+      face(creator), el('span', { class: 'lib-creator-text' }, el('strong', { title: creator.name }, creator.name),
+        el('span', {}, siteIcon(creator.place), posts(creator.items)))))));
+    if (creators.length > visible.length) {
+      box.append(button(`Show all ${creators.length} creators`, () => { state.allCreators = true; render(); }, 'is-quiet is-small'));
+    }
   }
 
   function renderWhere(items) {
@@ -212,8 +267,8 @@
       return;
     }
     const folder = commonFolder(items.map(item => item.full_path));
-    const count = items.length === 1 ? '1 file' : `${items.length} files`;
-    where.append(el('span', {}, folder ? `${count} in ` : count, folder ? el('strong', { title: folder }, trail(folder)) : null),
+    if (!items.length) return;
+    where.append(el('span', { title: folder }, folder ? trail(folder, 3) : ''),
       button('Open folder', () => showInFolder(folder), 'is-small', 'fa-folder-open'));
   }
 
@@ -227,19 +282,20 @@
 
   function fileTile(tile) {
     const item = tile[0], slides = tile.length > 1 ? tile.length : 0;
-    const title = slides || item.post_type === 'carousel' ? `Carousel by ${item.uploader || 'unknown'}` : item.title;
-    const from = item.uploader && isDownload(item) ? (state.place ? item.uploader : `${item.uploader} · ${item.place}`) : item.place;
+    const title = slides || item.post_type === 'carousel' ? 'Carousel' : cleanTitle(item);
+    const from = item.uploader && isDownload(item) ? item.uploader : item.place;
     return el('div', { class: 'lib-tile' },
       el('button', { type: 'button', class: 'lib-thumb', 'aria-label': `Open ${title}`, onclick: () => openDetails(tile, 0) },
         picture(item),
         item.type === 'video' && !slides ? el('span', { class: 'lib-mark' }, icon('fa-play')) : null,
         slides ? el('span', { class: 'lib-mark' }, icon('fa-images'), String(slides)) : null),
-      el('div', { class: 'lib-name', title: item.name }, title),
-      el('div', { class: 'lib-from' }, el('span', {}, from),
+      el('div', { class: 'lib-acts' },
         el('button', { type: 'button', class: 'lib-act', title: 'Show in folder', 'aria-label': `Show ${title} in its folder`,
           onclick: () => showInFolder(item.full_path) }, icon('fa-folder-open')),
         el('button', { type: 'button', class: `lib-act${item.liked ? ' is-on' : ''}`, title: item.liked ? 'Remove like' : 'Like',
-          'aria-label': item.liked ? `Remove like from ${title}` : `Like ${title}`, onclick: () => setLiked(item, !item.liked) }, icon('fa-heart'))));
+          'aria-label': item.liked ? `Remove like from ${title}` : `Like ${title}`, onclick: () => setLiked(item, !item.liked) }, icon('fa-heart'))),
+      el('div', { class: 'lib-name', title: item.name }, title),
+      state.creator ? null : el('div', { class: 'lib-from' }, isDownload(item) ? siteIcon(item.place) : null, el('span', { title: from }, from)));
   }
 
   function empty(title, text, action) {
@@ -265,11 +321,13 @@
     results.replaceChildren();
     let heading = '', grid = null;
     list.slice(0, shown).forEach(entry => {
-      const label = day(timeOf(entry));
+      // One creator's posts read best as a single wall, without gaps between dates.
+      const label = state.creator ? 'Posts' : day(timeOf(entry));
       if (label !== heading) {
         heading = label;
         grid = el('div', { class: gridClass });
-        results.append(el('h3', { class: 'lib-day' }, label), grid);
+        if (!state.creator) results.append(el('h3', { class: 'lib-day' }, label));
+        results.append(grid);
       }
       grid.append(make(entry));
     });
@@ -282,6 +340,7 @@
   function render() {
     if (!root) return;
     root.querySelectorAll('[data-view]').forEach(choice => choice.setAttribute('aria-pressed', String(choice.dataset.view === state.view)));
+    renderCreators();
     renderFilters();
     const results = document.getElementById('libraryResults');
     if (state.view === 'projects') { renderWhere([]); return renderProjects(results); }
@@ -309,10 +368,10 @@
       return el('div', { class: 'lib-tile' },
         el('a', { class: 'lib-thumb', href: `/captions?project=${encodeURIComponent(project.id)}`, 'aria-label': `Open project ${name}` },
           el('video', { src: `/api/captions/${encodeURIComponent(project.id)}/media/preview.mp4#t=0.5`, preload: 'metadata', muted: true, playsInline: true, tabindex: '-1' })),
+        project.last_export_path ? el('div', { class: 'lib-acts' }, el('button', { type: 'button', class: 'lib-act', title: 'Show the exported video in its folder',
+          'aria-label': `Show the exported video of ${name} in its folder`, onclick: () => showInFolder(project.last_export_path) }, icon('fa-folder-open'))) : null,
         el('div', { class: 'lib-name', title: name }, name),
-        el('div', { class: 'lib-from' }, el('span', { title: when(project.updated) }, facts),
-          project.last_export_path ? el('button', { type: 'button', class: 'lib-act', title: 'Show the exported video in its folder',
-            'aria-label': `Show the exported video of ${name} in its folder`, onclick: () => showInFolder(project.last_export_path) }, icon('fa-folder-open')) : null));
+        el('div', { class: 'lib-from' }, el('span', { title: when(project.updated) }, facts)));
     }, 'lib-grid');
   }
 
@@ -322,11 +381,15 @@
       return results.replaceChildren(state.query ? empty('Nothing matches', 'Try fewer words.', clearFilters())
         : empty('No history yet', 'Every download and export is listed here, with where it was saved.'));
     }
+    const saved = new Map(files.map(item => [item.full_path, item]));
     fill(list, entry => entry.timestamp || 0, entry => {
+      const item = entry.exists ? saved.get(entry.file_path) : null;
+      const title = cleanTitle({ title: entry.title || 'Untitled', source_url: entry.url });
       const from = [entry.uploader && entry.uploader !== 'Unknown' ? entry.uploader : '', entry.platform].filter(Boolean).join(' · ');
       return el('div', { class: 'lib-row' },
+        el('span', { class: 'lib-row-thumb' }, item ? picture(item) : null),
         el('div', { class: 'lib-row-main' },
-          el('div', { class: 'lib-name', title: entry.title || '' }, entry.title || 'Untitled'),
+          el('div', { class: 'lib-name', title: entry.title || '' }, title),
           el('div', { class: 'lib-from' }, el('span', { title: entry.file_path || '' },
             `${from} · ${when(entry.timestamp || 0)}`, entry.file_path && entry.exists ? ` · ${trail(folderOf(entry.file_path), 2)}` : ''))),
         entry.exists ? null : el('span', { class: 'lib-gone' }, 'Moved or deleted'),
@@ -382,7 +445,7 @@
     const facts = [item.uploader && isDownload(item) ? item.uploader : '', item.place, size(item.size), when(item.timestamp),
       tile.length > 1 ? `Slide ${slide + 1} of ${tile.length}` : ''].filter(Boolean).join(' · ');
     node.replaceChildren(
-      el('div', { class: 'mg-dialog-head' }, el('h2', { id: 'libraryDialogTitle', title: item.name }, item.title),
+      el('div', { class: 'mg-dialog-head' }, el('h2', { id: 'libraryDialogTitle', title: item.name }, tile.length > 1 ? `Carousel by ${item.uploader || 'unknown'}` : cleanTitle(item)),
         el('button', { type: 'button', class: 'mg-btn is-quiet is-icon', 'aria-label': 'Close', onclick: () => node.close() }, icon('fa-xmark'))),
       el('div', { class: 'lib-stage' },
         el('button', { type: 'button', class: 'mg-btn is-icon', 'aria-label': 'Previous', onclick: () => step(-1) }, icon('fa-chevron-left')),
