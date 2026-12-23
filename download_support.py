@@ -841,8 +841,11 @@ def _download_selected_posts(urls, username, output_path, browser, report, custo
 # --- Generic gallery fallback -----------------------------------------------------------------
 
 def gallery_download(url, output_path, browser, report, custom_name=None, profile_mode='all',
-                     selected_urls=None, download_opts=None):
-    """Instagram posts/profiles natively; anything else through gallery-dl into a fresh folder."""
+                     selected_urls=None, download_opts=None, folder_name=None):
+    """Instagram posts/profiles natively; anything else through gallery-dl.
+
+    Files go into ``folder_name`` when the creator is known, otherwise into a fresh folder.
+    """
     if is_instagram_url(url):
         if is_instagram_profile_url(url):
             return instagram_profile_download(url, output_path, browser, report, mode=profile_mode,
@@ -862,11 +865,14 @@ def gallery_download(url, output_path, browser, report, custom_name=None, profil
             report({'status': f'Native Instagram download failed ({message[:200]}); trying gallery-dl...'})
 
     _, session_args = _session_args(browser)
-    folder = Path(output_path) / ('Gallery-' + uuid.uuid4().hex[:12])
-    folder.mkdir(parents=True)
+    folder = Path(output_path) / (safe_media_name(folder_name) if folder_name else 'Gallery-' + uuid.uuid4().hex[:12])
+    folder.mkdir(parents=True, exist_ok=True)
+    before = snapshot_media(folder)
     try:
-        code, lines, _ = _run_gallery_dl(_gallery_dl('-D', str(folder), *session_args, url), report)
-        created = new_media_files(folder, {})
+        code, lines, skipped = _run_gallery_dl(_gallery_dl('-D', str(folder), *session_args, url), report)
+        created = new_media_files(folder, before)
+        if not created and skipped:
+            raise RuntimeError('This post is already in your library')
         if code != 0 and not created:
             if is_instagram_url(url) and is_login_error(' '.join(lines[-20:])):
                 raise LoginRequiredError()

@@ -447,7 +447,7 @@ class AppRouteTests(TempDirTestCase):
         self.assertNotIn('error', final)
         self.assertEqual(final['file_path'], str(photo))
         history.assert_called_once()
-        self.assertTrue(photo.with_suffix('.url').exists())
+        self.assertTrue((photo.parent / 'Details' / 'p1.url').exists())
 
     def test_only_platform_folder_is_approved(self):
         module = self.app_module

@@ -634,6 +634,10 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 if(pendingExport && project.state==='ready') {
                     say('Your video is ready.');
                     $('exportedLink').href=media(project.last_render||project.exports.at(-1))+'?download=1';
+                    // A finished export is already in the Exports folder, so offer the folder instead of a second copy.
+                    const saved=Boolean(project.last_export_path);
+                    $('openExported').hidden=!saved;$('exportedLink').hidden=saved;
+                    $('exportDoneText').textContent=saved?'Your video is ready, in Exports > Captions Studio':'Your video is ready';
                     $('exportDone').hidden=false;$('exportDialog').showModal();
                 }
                 pendingPreview=pendingExport=false;
@@ -1395,7 +1399,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const saved=project?.last_export_path||'';
         $('exportFolder').hidden=!saved;$('exportPath').textContent=saved?`Saved to ${saved}`:'';
     }
-    $('openExportFolder').onclick=act(()=>api('/api/open_folder','POST',{path:project.last_export_path}));
+    $('openExported').onclick=$('openExportFolder').onclick=act(()=>api('/api/open_folder','POST',{path:project.last_export_path}));
     async function create(form) {
         await save();clearTimeout(uploadDraftTimer);await saveUploadDraft();
         video.pause();setBusy(true);say('Copying video and preparing your project…');

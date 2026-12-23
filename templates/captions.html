@@ -368,7 +368,7 @@
   <div class="row end"><button id="closeTranslationPanel" type="button" class="primary">Done</button></div></dialog>
 
 <dialog id="exportDialog"><h2>Export</h2><p class="dialogStatus" role="status"></p>
-  <div id="exportDone" hidden><strong>Your video is ready</strong><a id="exportedLink" class="btn" download>Save video</a></div>
+  <div id="exportDone" hidden><strong id="exportDoneText">Your video is ready</strong><button id="openExported" type="button" class="primary">Open folder</button><a id="exportedLink" class="btn" download>Save video</a></div>
   <label class="field"><span>Quality</span><select id="renderQuality"><option value="standard">Standard</option><option value="high">High</option><option value="60fps">60 fps</option><option value="4k">4K (enlarges smaller videos)</option><option value="draft">Quick draft, 720p</option></select></label>
   <label class="check"><input id="renderCpu" type="checkbox"><span>Use the processor instead of the graphics card (slower)</span></label>
   <div class="row"><button id="export" type="button" class="primary big">Export video</button><button id="renderCheck" type="button">Try 5 seconds first</button></div>

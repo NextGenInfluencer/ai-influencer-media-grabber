@@ -16,22 +16,22 @@ Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop i
 ## 📸 Visual Tour
 
 <div align="center">
-  <img src="assets/ui_downloader.png" width="49%" alt="Downloader Tab: Multi-link queueing, MP3/4K quality, and download options" />
-  <img src="assets/ui_converter.png" width="49%" alt="Media Tools Tab: Trimming, face-tracking 9:16 crop, compression, and FX" />
+  <img src="assets/ui_downloader.png" width="49%" alt="Download: links, previews and progress in one list" />
+  <img src="assets/ui_converter.png" width="49%" alt="Media Tools: preview, trim bar and settings side by side" />
   <br>
-  <img src="assets/ui_gallery_preview.png" width="49%" alt="Output Gallery: Search, filter, lightbox preview, and source-post tracking" />
-  <img src="assets/ui_cleaner.png" width="49%" alt="AI Cleaner Tab: Strip SynthID/C2PA/EXIF tags and inject camera metadata" />
+  <img src="assets/ui_gallery.png" width="49%" alt="Library: everything you downloaded or made" />
+  <img src="assets/ui_cleaner.png" width="49%" alt="Metadata Cleaner: remove private details from files" />
 </div>
 
 ---
 
 ## 🧭 Complete Feature Guide (Tab by Tab)
 
-The app has five main tabs in the left sidebar (**Downloader**, **Media Tools**, **Metadata Cleaner**, **Gallery**, **History**), the **Captions Studio** editor, and one short **Settings** page. **Tasks** in the top bar opens the queue and live console.
+The menu on the left has five places: **Download**, **Media Tools**, **Captions Studio**, **Metadata Cleaner** and **Library**. **Settings** is at the bottom.
 
 ---
 
-### 1. ⬇️ Downloader Tab (Social Video, Carousel & YouTube-to-MP3 Grabber)
+### 1. ⬇️ Download (Social Video, Carousel & YouTube-to-MP3 Grabber)
 
 Download reference videos, music/audio tracks, photos, and multi-slide carousels from major platforms in one click.
 
@@ -41,16 +41,18 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
   - **Instagram**: Download Reels, single photos, and multi-slide photo/video carousels (with automatic `gallery-dl` fallback).
   - **X (Twitter), Pinterest, Vimeo & More**: Powered by an isolated, up-to-date `yt-dlp` and `gallery-dl` engine.
 - **Batch Multi-Link Queueing**:
-  - Paste one or dozens of URLs at once (one per line) or click **`📋 Paste Link`**.
+  - Paste one or dozens of URLs at once (one per line) or click **`Paste`**. Each link shows a preview under the box before you download it.
+- **Whole Profiles**:
+  - A post link downloads that post, a reel link downloads that reel, and a profile link downloads everything. To get less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts…** on the profile before you press **Download**.
   - Platform badges (**TikTok**, **Instagram**, **YouTube**, **X**, **Pinterest**, **Vimeo**) light up automatically as links are detected.
 - **Resolution & Audio-Only (`MP3`) Selector**:
-  - Choose **`Max Quality (4K / 2K / Best)`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.
+  - Choose **`Best available`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.
 - **Browser Cookie Authentication**:
-  - Use **`Anonymous (public posts)`** by default. For login-only, private or age-restricted posts (often Instagram) choose **`Firefox`** or click **`Import cookies.txt…`** (stored locally in your user-data folder, never logged).
+  - Use **`No login`** by default. For login-only, private or age-restricted posts (often Instagram) choose **`Firefox`** or click **`Import cookies.txt…`** (stored locally in your user-data folder, never logged).
   - On Windows, Chrome and Edge cookies cannot be read by download tools because of App-Bound Encryption; export a `cookies.txt` with the *Get cookies.txt LOCALLY* extension and import it. On macOS/Linux, Chrome, Edge and Safari profiles remain available.
 - **Custom Save Destination**:
-  - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive and click **`Reveal`** to open it in Windows Explorer.
-- **7 Download Options** *(optional toggles that run automatically on every download and are remembered)*:
+  - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive with the folder button.
+- **7 Extras** *(under **Extras**, optional toggles that run automatically on every download and are remembered)*:
   1. **Force H.264**: Re-encodes downloaded streams into universal H.264/AAC `.mp4` so files import cleanly into Premiere Pro, DaVinci Resolve and CapCut.
   2. **Extract First Frame**: Automatically saves a high-resolution cover/reference image (`first_frame`) alongside the video.
   3. **Clean Metadata**: Strips source container tracking metadata and saves a sanitized copy while keeping a backup.
@@ -66,7 +68,7 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
 Edit, convert, compress, and re-frame any local video, audio, or image file completely offline — no download required.
 
 - **Interactive Video Trimmer**:
-  - Drag and drop any file, preview it in the built-in player, set **`Start Time`** and **`End Time`** (`HH:MM:SS`), or click the crosshair buttons (`🎯`) to lock the current playhead position and see the exact cut length.
+  - Drag and drop any file, preview it in the built-in player, and drag the ends of the bar under the video. You can also type the times or click **`Set to here`** to use the current position.
 - **Aspect Ratio Cropping, Padding & Blurred Canvas**:
   - Convert between **Vertical (`9:16`)** for TikTok/Reels/Shorts (`Crop to 9:16 Fill`, `Pad to 9:16 Letterbox`, or **`Pad 16:9 to 9:16 with Blurred Background Canvas`**), **Horizontal (`16:9`)**, **Square (`1:1`)**, and **Vertical Feed (`4:5`)**.
 - **Dynamic OpenCV Face-Tracking Crop (`16:9` → `9:16`) & Podcast Split-Screen**:
@@ -102,7 +104,7 @@ Cleanse AI-generated images, videos, and audio files in batch or folder mode whi
 - **Optional iPhone 15 Pro Hardware EXIF Injection**:
   - Enable **`Inject iPhone 15 Pro Hardware EXIF Metadata`** to write realistic mobile camera sensor tags (`Apple iPhone 15 Pro`, lens focal length, exposure metadata) into the output file.
 - **100% Non-Destructive**:
-  - Drag & drop multiple files or select an entire folder; sanitized copies are written to `Documents/Media Grabber/AI Cleaned/` with a live terminal log.
+  - Drag & drop multiple files or select an entire folder; sanitized copies are written to `Documents/Media Grabber/Exports/Cleaned files/` with a live terminal log.
 
 *(Note: Metadata cleaning removes container tags and re-encodes media; it cannot remove visible burned-in watermarks or guarantee bypass of all third-party classifiers.)*
 
@@ -125,39 +127,36 @@ One screen for captioned Reels, Shorts and lyric videos. Captions are on the lef
 
 ---
 
-### 5. 🖼️ Gallery Tab (Media Library, Favorites & Lightbox Inspector)
+### 5. 🗂️ Library (Everything You Downloaded or Made)
 
-Browse, preview, and manage all your downloaded, converted, and cleaned files in one visual library.
+One screen shows everything the app has saved, and says which folder it is in.
 
-- **Instant Search & Category Filters**:
-  - Filter by **`All Media`**, **`❤️ Liked Only`**, **`YouTube`**, **`Instagram`**, **`TikTok`**, **`Twitter`**, **`Conversions / Edits`**, **`AI Cleaned`**.
-- **Full-Screen Lightbox Preview Modal**:
-  - Click any video, image, or audio file to open the lightbox player with keyboard arrow navigation (`←` / `→`) and 1-click actions:
-    - **`❤️ Like / Favorite`**: Save your best reference clips to the `Liked Only` filter.
-    - **`📂 Folder`**: Reveal the exact file inside Windows Explorer.
-    - **`↗️ Open File`**: Launch the file in your default Windows media player.
-    - **`🌐 Visit Post`**: Jump directly back to the original TikTok, Instagram, or YouTube post URL in your browser.
-    - **`📷 Grab Frame`**: Save the frame on screen as a PNG in `Documents/Media Grabber/References/`.
-    - **`🗑️ Delete`**: Safely send unwanted files to the Windows Recycle Bin.
+- **Views**: Everything, Downloads, Made here, Projects (Captions Studio), Liked and History.
+- **Filters**: Downloads by site, creator and file type, and Instagram by reels, photos or carousels once posts are saved in those folders. A carousel is shown as one item. Search looks at names and creators.
+- **Open folder** opens the folder of what you are looking at. **Show in folder** selects one file.
+- Click a file to play it, copy its location, add captions, save a frame, open the original post, or move it to the Recycle Bin.
+- **History** lists every download and export, and marks files that were moved or deleted since.
+
+#### Where files are saved
+
+| What | Folder inside `Documents/Media Grabber` |
+| --- | --- |
+| Downloads | `<site>/<creator>/` |
+| Link, song, post text and first frame of a download | `Details/` next to the download |
+| Finished Captions Studio videos | `Exports/Captions Studio/` |
+| Media Tools results | `Exports/Media Tools/` |
+| Cleaned files | `Exports/Cleaned files/` |
+| Saved frames | `Exports/Frames/` |
+| Untouched copies of downloads cleaned in place | `Exports/Originals before cleaning/` |
+
+Files from earlier versions stay in their old folders (`Conversions`, `AI Cleaned`, `References`) and still appear in Library.
 
 ---
 
-### 6. 🕓 History Tab (Searchable Download Log & Song Recognition Archive)
+### 7. 📊 Progress and Activity Log
 
-Keep a permanent, searchable record of every link you have processed.
-
-- **Complete Metadata Log**: Displays each download's title, platform icon, date/time, original source URL, and any **Shazam-identified song title & artist**.
-- **Search & Quick Actions**: Filter history by title or URL, copy the original link, revisit the source post in your browser, re-queue a link with 1 click, or clear history.
-
----
-
-### 7. 📊 Tasks: Queue & Live Console
-
-Open it from **Tasks** in the top bar:
-
-- **Tasks Queue**: Shows real-time progress bars, download speeds, Shazam song matches, and instant action buttons on completed tasks (**`📂 Folder`**, **`▶ Play`**, **`📋 Copy Path`**, or **`↻ Retry`** on failed jobs).
-- **Live Console**: Switch to the **`Live Console`** tab to view real-time streaming logs from `yt-dlp`, `FFmpeg`, `Whisper`, and the local Python engine.
-- **Top System Bar**: Displays your active **GPU Hardware Encoder Badge** (`⚡ NVIDIA NVENC`, `Intel QSV`, `AMD AMF`, or `CPU`) and **In-App Update Checker**.
+- **Your downloads**, under the link box, shows progress, the song that was found, and **Play**, **Show in folder**, **Add captions**, **Copy path** or **Try again** for each download.
+- **Settings** shows the version, the graphics card in use, the update check and an **Activity log** with the live output of the download and conversion tools.
 
 ---
 
@@ -169,7 +168,7 @@ You do **not** need to install Python, Node.js, or FFmpeg manually when using th
 
 1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**.
 2. Run the installer. It installs into `%LOCALAPPDATA%\AI Influencer Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`AI Influencer Media Grabber`).
-3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Gallery, History, and Captions Studio video editing) work immediately out of the box.
+3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Library, and Captions Studio video editing) work immediately out of the box.
 
 > **🛡️ Download Verification & Windows SmartScreen (`v5.3.1`)**
 > - **SHA-256 (`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`)**: `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` ([`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt))

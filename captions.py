@@ -27,6 +27,7 @@ import numpy as np
 from PIL import ImageFont
 from flask import Blueprint, jsonify, request, send_file, render_template, session
 import job_process as process
+import saved_work
 from ai_core import asr, catalog as ai_catalog, hardware as ai_hardware, llm as ai_llm, translate as ai_translate
 from ai_core.errors import AIUnavailable, ConsentRequired, ModelMissing
 import creator_composition as composition_model
@@ -1515,7 +1516,7 @@ def translation_model_catalog():
     return {'models': models, 'auto': auto, 'setup': setup}
 
 
-def register_captions(app, save_dir, job_started, job_finished, refresh_gallery, allowed_path):
+def register_captions(app, save_dir, job_started, job_finished, refresh_gallery, allowed_path, export_saved=None):
     bp = Blueprint('captions', __name__)
     root = Path(save_dir) / 'Caption Projects'
     stock_dir = Path(save_dir) / 'Stock Media'
@@ -1703,11 +1704,14 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
             for path in root.glob('*/project.json'):
                 try:
                     d = json.loads(path.read_text(encoding='utf-8'))
+                    last_export = d.get('last_export_path', '')
                     result.append(dict(id=d['id'], name=d['name'], origin_path=d.get('origin_path', ''),
-                                       lines=len(d.get('cues', [])), updated=path.stat().st_mtime))
+                                       lines=len(d.get('cues', [])), updated=path.stat().st_mtime,
+                                       duration=d.get('duration', 0), state=d.get('state', 'ready'),
+                                       last_export_path=last_export if last_export and Path(last_export).is_file() else ''))
                 except (OSError, ValueError, KeyError):
                     pass
-        result.sort(key=lambda p: p['updated'], reverse=True)
+        result.sort(key=lambda item: item['updated'], reverse=True)
         return jsonify(result)
 
     @bp.post('/api/captions')
@@ -2079,7 +2083,7 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
                     source = composition_model.local_asset(old_folder,dict(file=name))
                     if source.is_file(): shutil.copy2(source,target/name)
                 d.update(name=(d['name']+' — copy')[:200],revision=0,exports=[],state='ready',status='Project duplicated')
-                for key in ('composition_backup','narration_backup','last_render'): d.pop(key,None)
+                for key in ('composition_backup','narration_backup','last_render','last_export_path'): d.pop(key,None)
                 for wav in old_folder.glob('narr_*.wav'):
                     if wav.is_file(): shutil.copy2(wav, target / wav.name)
                 write(d)
@@ -2607,6 +2611,18 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
                     d['last_render'] = output
                     prune_renders(d, f)
                     d['_completion_notice'] = f'Export ready ({completed_encoder or "CPU"}).'
+                    if not preview:
+                        # The project keeps its own copy; this one is where the user looks for it.
+                        try:
+                            saved = saved_work.place_copy(f / output, saved_work.export_dir(save_dir, 'captions'),
+                                                          saved_work.readable_stem(d['name']), '.mp4')
+                        except OSError as exc:
+                            d['_completion_notice'] = f'Export ready, but it could not be saved to Exports > Captions Studio: {exc}'
+                        else:
+                            d['last_export_path'] = saved
+                            d['_completion_notice'] = f'Saved to Exports > Captions Studio ({completed_encoder or "CPU"}).'
+                            if export_saved:
+                                export_saved(saved)
                 finally:
                     ass.unlink(missing_ok=True)
                     temporary.unlink(missing_ok=True)
