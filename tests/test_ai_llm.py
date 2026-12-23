@@ -44,9 +44,6 @@ class OllamaRouterTests(IsolatedAIMixin, unittest.TestCase):
         fallback = llm.resolve('helper')
         self.assertEqual(fallback['model'], 'qwen2.5:14b')
         self.assertGreater(fallback['vram_gb'], 8)
-        with self.assertRaises(AIUnavailable) as raised:
-            llm.resolve('vision')
-        self.assertEqual(raised.exception.setup_hint, 'qwen2.5vl:7b')
         with self.assertRaises(AIUnavailable):
             llm.resolve('speech')
 
@@ -84,15 +81,6 @@ class OllamaRouterTests(IsolatedAIMixin, unittest.TestCase):
         self.script({'message': {'tool_calls': [{'function': {'name': 'x', 'arguments': '{bad'}}]}, 'done': True})
         with self.assertRaises(AIUnavailable):
             llm.chat('helper', [{'role': 'user', 'content': 'shift'}], tools=TOOLS)
-
-    def test_images_attach_to_last_user_message(self):
-        self.server.models.append({'name': 'qwen2.5vl:7b', 'size': 6_000_000_000, 'capabilities': ['completion', 'vision']})
-        self.script({'message': {'content': 'a cat'}, 'done': True})
-        result = llm.chat('vision', [{'role': 'system', 'content': 's'}, {'role': 'user', 'content': 'what?'}], images=['QUJD'])
-        self.assertEqual(result['model'], 'qwen2.5vl:7b')
-        messages = self.server.chat_requests()[0]['messages']
-        self.assertEqual(messages[-1]['images'], ['QUJD'])
-        self.assertNotIn('think', self.server.chat_requests()[0])
 
     def test_locality_guard_blocks_remote_alias_before_chat(self):
         self.server.show['qwen3:14b'] = {'remote_host': 'https://ollama.com', 'model_info': {'a': 1}}
@@ -137,8 +125,8 @@ class OllamaRouterTests(IsolatedAIMixin, unittest.TestCase):
 
     def test_show_capabilities_used_when_tags_lack_them(self):
         self.server.models = [{'name': 'mystery:7b', 'size': 4_000_000_000}]
-        self.server.show['mystery:7b'] = {'model_info': {'a': 1}, 'capabilities': ['completion', 'vision']}
-        self.assertEqual(llm.resolve('vision')['model'], 'mystery:7b')
+        self.server.show['mystery:7b'] = {'model_info': {'a': 1}, 'capabilities': ['completion', 'tools']}
+        self.assertEqual(llm.resolve('helper')['model'], 'mystery:7b')
 
 
 class FakeLlama:
@@ -192,9 +180,7 @@ class BuiltinRouterTests(IsolatedAIMixin, unittest.TestCase):
         with patch.object(llm, '_load_builtin', return_value=bad), self.assertRaises(AIUnavailable):
             llm.chat('helper', history, tools=TOOLS)
 
-    def test_builtin_refuses_images_and_empty_answers(self):
-        with self.assertRaises(AIUnavailable):
-            llm._builtin_chat(llm.resolve('helper'), [{'role': 'user', 'content': 'x'}], None, None, ['img'], 10, 0.1, None)
+    def test_builtin_refuses_empty_answers(self):
         with patch.object(llm, '_load_builtin', return_value=FakeLlama(['  '])), self.assertRaises(AIUnavailable):
             llm.chat('helper', [{'role': 'user', 'content': 'hi'}])
 

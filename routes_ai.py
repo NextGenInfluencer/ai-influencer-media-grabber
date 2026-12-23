@@ -1,11 +1,11 @@
-"""/api/ai/* blueprint: profile, catalog, notices, installs, storage, engines, settings, cloud keys."""
+"""/api/ai/* blueprint: profile, catalog, notices, installs, storage, engines, settings."""
 from flask import Blueprint, jsonify, request
 
-from ai_core import catalog, cloud, engines, gpu, hardware, llm, models, settings
-from ai_core.errors import AIUnavailable, ConsentRequired, ModelMissing
+from ai_core import catalog, engines, gpu, hardware, llm, models, settings
+from ai_core.errors import AIUnavailable, ConsentRequired
 
 bp = Blueprint('ai', __name__, url_prefix='/api/ai')
-LLM_ROLES = ('helper', 'translator', 'vision')
+LLM_ROLES = ('helper', 'translator')
 
 
 def _body():
@@ -90,7 +90,6 @@ def get_catalog():
     states = models.status()
     for item in data['items']:
         item['status'] = states[item['id']]
-    data['workflows'] = sorted(data.get('workflows', {}))
     return jsonify(data)
 
 
@@ -154,24 +153,9 @@ def get_engines():
     return jsonify(engines=eng_status, gpu=gpu.status(), ollama_loaded=ollama_loaded)
 
 
-@bp.post('/gpu/release')
-def release_gpu():
-    gpu.release_all()
-    busy = [name for name, info in gpu.status().items() if info.get('active')]
-    if not busy:
-        if engines.ollama.running():
-            engines.ollama.unload_all()
-            engines.ollama.stop()
-        if engines.comfy.running():
-            engines.comfy.free()
-            engines.comfy.stop()
-    ollama_loaded = engines.ollama.loaded_models() if engines.ollama.running() else []
-    return jsonify(freed=not bool(busy), busy=busy, gpu=gpu.status(), ollama_loaded=ollama_loaded)
-
-
 @bp.post('/engines/<name>/<action>')
 def control_engine(name, action):
-    engine = {'ollama': engines.ollama, 'comfy': engines.comfy}.get(name)
+    engine = {'ollama': engines.ollama}.get(name)
     if engine is None or action not in ('start', 'stop'):
         return _error('Unknown engine action.', 404)
     if action == 'start':
@@ -184,9 +168,8 @@ def control_engine(name, action):
 def _settings_payload():
     data = settings.load()
     return {'roles': data.get('roles', {}), 'profile_override': data.get('profile_override'),
-            'idle_release_seconds': data.get('idle_release_seconds'), 'hide_ai_ui': data.get('hide_ai_ui') is True, 'accepted_licenses': data.get('accepted_licenses', []),
-            'notices': data.get('notices', {}), 'setup_seen': data.get('setup_seen') is True,
-            'cloud': cloud.status()}
+            'idle_release_seconds': data.get('idle_release_seconds'), 'accepted_licenses': data.get('accepted_licenses', []),
+            'notices': data.get('notices', {})}
 
 
 @bp.get('/settings')
@@ -198,25 +181,15 @@ def get_settings():
 def post_settings():
     body = _body()
     roles = body.get('roles', {})
-    cloud_flags = body.get('cloud', {})
     notices = body.get('notices', {})
-    setup_seen = body.get('setup_seen')
-    hide_ai_ui = body.get('hide_ai_ui')
-    if not isinstance(roles, dict) or not isinstance(cloud_flags, dict) or not isinstance(notices, dict):
+    if not isinstance(roles, dict) or not isinstance(notices, dict):
         raise ValueError('Invalid settings.')
     for role, value in roles.items():
         if role not in settings.ROLES or (value is not None and (not isinstance(value, str) or len(value) > 200)):
             raise ValueError(f'Invalid model for role {role}.')
-    for provider, flags in cloud_flags.items():
-        if provider not in settings.CLOUD_PROVIDERS or not isinstance(flags, dict) or not isinstance(flags.get('enabled'), bool):
-            raise ValueError(f'Invalid cloud setting for {provider}.')
     for name, accepted in notices.items():
         if name not in settings.NOTICES or not isinstance(accepted, bool):
             raise ValueError(f'Invalid notice: {name}.')
-    if hide_ai_ui is not None and not isinstance(hide_ai_ui, bool):
-        raise ValueError('hide_ai_ui must be true or false.')
-    if setup_seen is not None and not isinstance(setup_seen, bool):
-        raise ValueError('setup_seen must be true or false.')
     idle = body.get('idle_release_seconds')
     if idle is not None and (not isinstance(idle, (int, float)) or not 10 <= idle <= 86400):
         raise ValueError('Idle release must be between 10 seconds and 24 hours.')
@@ -224,31 +197,12 @@ def post_settings():
     def apply(data):
         for role, value in roles.items():
             data['roles'][role] = value or None
-        for provider, flags in cloud_flags.items():
-            data['cloud'][provider] = {'enabled': flags['enabled']}
         for name, accepted in notices.items():
             data['notices'][name] = accepted
-        if hide_ai_ui is not None:
-            data['hide_ai_ui'] = hide_ai_ui
-        if setup_seen is not None:
-            data['setup_seen'] = setup_seen
         if idle is not None:
             data['idle_release_seconds'] = idle
     settings.update(apply)
     return jsonify(_settings_payload())
-
-
-@bp.post('/cloud/key')
-def cloud_key():
-    body = _body()
-    provider = body.get('provider')
-    if provider not in cloud.PROVIDERS:
-        return _error('Unknown cloud provider.', 400)
-    if body.get('delete') is True:
-        cloud.delete_key(provider)
-        return jsonify(provider=provider, has_key=False, masked=None)
-    masked = cloud.set_key(provider, body.get('key') if isinstance(body.get('key'), str) else '')
-    return jsonify(provider=provider, has_key=True, masked=masked)
 
 
 @bp.get('/models')

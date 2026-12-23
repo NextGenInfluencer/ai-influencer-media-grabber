@@ -6,8 +6,7 @@
   "essentials": {
    "helper": [],
    "translator": [],
-   "speech": [],
-   "vision": []
+   "speech": []
   },
   "laptop": {
    "helper": [
@@ -22,9 +21,6 @@
    "speech": [
     "whisper-small",
     "whisper-base"
-   ],
-   "vision": [
-    "blip-base"
    ]
   },
   "gpu_mid": {
@@ -38,10 +34,6 @@
    ],
    "speech": [
     "whisper-large-v3-turbo"
-   ],
-   "vision": [
-    "qwen2.5vl:3b",
-    "gemma3:4b"
    ]
   },
   "gpu_high": {
@@ -55,10 +47,6 @@
    ],
    "speech": [
     "whisper-large-v3-turbo"
-   ],
-   "vision": [
-    "qwen2.5vl:7b",
-    "gemma3:12b"
    ]
   },
   "gpu_ultra": {
@@ -72,68 +60,33 @@
    ],
    "speech": [
     "whisper-large-v3"
-   ],
-   "vision": [
-    "qwen2.5vl:32b",
-    "gemma3:27b"
    ]
   }
  },
  "bundles": {
   "laptop": [
    "qwen3-4b",
-   "whisper-small",
-   "blip-base",
-   "insightface-buffalo-l",
-   "inswapper-128",
-   "gfpgan-1.4"
+   "whisper-small"
   ],
   "gpu_mid": [
    "engine-ollama",
    "qwen3:8b",
    "translategemma:4b",
-   "whisper-large-v3-turbo",
-   "qwen2.5vl:3b",
-   "insightface-buffalo-l",
-   "inswapper-128",
-   "gfpgan-1.4",
-   "engine-comfyui",
-   "flux-schnell-q4"
+   "whisper-large-v3-turbo"
   ],
   "gpu_high": [
    "engine-ollama",
    "qwen3:14b",
    "translategemma:12b",
    "whisper-large-v3-turbo",
-   "uvr-kim-vocal-2",
-   "qwen2.5vl:7b",
-   "insightface-buffalo-l",
-   "inswapper-128",
-   "gfpgan-1.4",
-   "engine-comfyui",
-   "flux-schnell-q4",
-   "flux-kontext-dev-q4",
-   "wan22-ti2v-5b",
-   "latentsync-1.5",
-   "liveportrait"
+   "uvr-kim-vocal-2"
   ],
   "gpu_ultra": [
    "engine-ollama",
    "qwen3:32b",
    "translategemma:27b",
    "whisper-large-v3",
-   "uvr-kim-vocal-2",
-   "qwen2.5vl:32b",
-   "insightface-buffalo-l",
-   "inswapper-128",
-   "gfpgan-1.4",
-   "engine-comfyui",
-   "flux-schnell-q4",
-   "flux-kontext-dev-q4",
-   "wan22-ti2v-5b",
-   "wan21-i2v-14b-q4",
-   "latentsync-1.5",
-   "liveportrait"
+   "uvr-kim-vocal-2"
   ]
  },
  "obsolete_files": [
@@ -146,93 +99,6 @@
    "reason": "Old Llama 3 8B prompt model; v5 uses the role router instead."
   }
  ],
- "workflows": {
-  "flux_schnell_t2i": {
-   "file": "flux_schnell_t2i.json",
-   "requires": [
-    "flux-schnell-q4"
-   ],
-   "custom_nodes": [
-    "node-comfyui-gguf"
-   ]
-  },
-  "flux_kontext_edit": {
-   "file": "flux_kontext_edit.json",
-   "requires": [
-    "flux-kontext-dev-q4"
-   ],
-   "custom_nodes": [
-    "node-comfyui-gguf"
-   ]
-  },
-  "wan22_ti2v_5b": {
-   "file": "wan22_ti2v_5b.json",
-   "requires": [
-    "wan22-ti2v-5b"
-   ],
-   "custom_nodes": [
-    "node-comfyui-gguf"
-   ]
-  },
-  "wan21_i2v_14b_gguf": {
-   "file": "wan21_i2v_14b_gguf.json",
-   "requires": [
-    "wan21-i2v-14b-q4"
-   ],
-   "custom_nodes": [
-    "node-comfyui-gguf"
-   ]
-  },
-  "latentsync": {
-   "file": "latentsync.json",
-   "requires": [
-    "latentsync-1.5"
-   ],
-   "custom_nodes": [
-    "node-latentsync"
-   ]
-  },
-  "liveportrait": {
-   "file": "liveportrait.json",
-   "requires": [
-    "liveportrait"
-   ],
-   "custom_nodes": [
-    "node-liveportrait"
-   ]
-  }
- },
- "cloud_endpoints": {
-  "fal": {
-   "kling_motion_control": {
-    "endpoint": "fal-ai/kling-video/v2.6/standard/motion-control",
-    "pro_endpoint": "fal-ai/kling-video/v2.6/pro/motion-control",
-    "image_arg": "image_url",
-    "video_arg": "video_url",
-    "options": {
-     "character_orientation": [
-      "video",
-      "image"
-     ],
-     "prompt": "string",
-     "keep_original_sound": "boolean"
-    },
-    "docs": "https://fal.ai/models/fal-ai/kling-video/v2.6/standard/motion-control/api"
-   },
-   "live_portrait": {
-    "endpoint": "fal-ai/live-portrait",
-    "image_arg": "image_url",
-    "video_arg": "video_url",
-    "docs": "https://fal.ai/models/fal-ai/live-portrait/api"
-   }
-  },
-  "gemini": {
-   "nano_banana": {
-    "model": "gemini-2.5-flash-image",
-    "docs": "https://ai.google.dev/gemini-api/docs/image-generation"
-   }
-  }
- },
  "items": [
   {
    "id": "qwen3-1.7b",
@@ -248,10 +114,7 @@
    "name": "Qwen3 1.7B (built-in)",
    "purpose": "Small offline helper and translator for PCs without a capable GPU.",
    "features": [
-    "Copilot",
-    "Lyric translation",
-    "Director",
-    "Social copy"
+    "Lyric translation"
    ],
    "source": {
     "publisher": "Qwen (Alibaba Cloud)",
@@ -300,10 +163,7 @@
    "name": "Qwen3 4B (built-in)",
    "purpose": "Offline helper and lyric translator for laptops with 16 GB RAM or more.",
    "features": [
-    "Copilot",
-    "Lyric translation",
-    "Director",
-    "Social copy"
+    "Lyric translation"
    ],
    "source": {
     "publisher": "Qwen (Alibaba Cloud)",
@@ -402,12 +262,9 @@
     "gpu_mid"
    ],
    "name": "Qwen3 8B",
-   "purpose": "Helper and Copilot for 6–10 GB GPUs.",
+   "purpose": "Mixed-language lyric lines on 6–10 GB GPUs.",
    "features": [
-    "Copilot",
     "Mixed-language lines",
-    "Director",
-    "Social copy",
     "Lyric translation"
    ],
    "source": {
@@ -448,12 +305,9 @@
     "gpu_high"
    ],
    "name": "Qwen3 14B",
-   "purpose": "Helper and Copilot for 10–20 GB GPUs.",
+   "purpose": "Mixed-language lyric lines on 10–20 GB GPUs.",
    "features": [
-    "Copilot",
     "Mixed-language lines",
-    "Director",
-    "Social copy",
     "Lyric translation"
    ],
    "source": {
@@ -494,12 +348,9 @@
     "gpu_ultra"
    ],
    "name": "Qwen3 32B",
-   "purpose": "Helper and Copilot for 24 GB GPUs.",
+   "purpose": "Mixed-language lyric lines on 24 GB GPUs.",
    "features": [
-    "Copilot",
     "Mixed-language lines",
-    "Director",
-    "Social copy",
     "Lyric translation"
    ],
    "source": {
@@ -653,19 +504,11 @@
    "id": "qwen2.5vl:3b",
    "kind": "llm",
    "backend": "ollama",
-   "roles": [
-    "vision"
-   ],
-   "profiles": [
-    "gpu_mid"
-   ],
+   "roles": [],
+   "profiles": [],
    "name": "Qwen2.5-VL 3B",
-   "purpose": "Scene descriptions, portrait profiles and frame ranking.",
-   "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Ollama library",
     "url": "https://ollama.com/library/qwen2.5vl:3b",
@@ -685,29 +528,20 @@
     "vision",
     "completion"
    ],
-   "companions": [
-    "engine-ollama"
-   ],
+   "companions": [],
    "prompt_format": null,
-   "local": true
+   "local": true,
+   "retired": true
   },
   {
    "id": "qwen2.5vl:7b",
    "kind": "llm",
    "backend": "ollama",
-   "roles": [
-    "vision"
-   ],
-   "profiles": [
-    "gpu_high"
-   ],
+   "roles": [],
+   "profiles": [],
    "name": "Qwen2.5-VL 7B",
-   "purpose": "Scene descriptions, portrait profiles and frame ranking.",
-   "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Ollama library",
     "url": "https://ollama.com/library/qwen2.5vl:7b",
@@ -727,29 +561,20 @@
     "vision",
     "completion"
    ],
-   "companions": [
-    "engine-ollama"
-   ],
+   "companions": [],
    "prompt_format": null,
-   "local": true
+   "local": true,
+   "retired": true
   },
   {
    "id": "qwen2.5vl:32b",
    "kind": "llm",
    "backend": "ollama",
-   "roles": [
-    "vision"
-   ],
-   "profiles": [
-    "gpu_ultra"
-   ],
+   "roles": [],
+   "profiles": [],
    "name": "Qwen2.5-VL 32B",
-   "purpose": "Scene descriptions, portrait profiles and frame ranking.",
-   "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Ollama library",
     "url": "https://ollama.com/library/qwen2.5vl:32b",
@@ -769,29 +594,24 @@
     "vision",
     "completion"
    ],
-   "companions": [
-    "engine-ollama"
-   ],
+   "companions": [],
    "prompt_format": null,
-   "local": true
+   "local": true,
+   "retired": true
   },
   {
    "id": "gemma3:4b",
    "kind": "llm",
    "backend": "ollama",
    "roles": [
-    "vision",
     "translator"
    ],
    "profiles": [
     "gpu_mid"
    ],
    "name": "Gemma 3 4B",
-   "purpose": "Commercial-friendly vision and translation fallback.",
+   "purpose": "Translation fallback.",
    "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame",
     "Lyric translation"
    ],
    "source": {
@@ -824,18 +644,14 @@
    "kind": "llm",
    "backend": "ollama",
    "roles": [
-    "vision",
     "translator"
    ],
    "profiles": [
     "gpu_high"
    ],
    "name": "Gemma 3 12B",
-   "purpose": "Vision and translation fallback.",
+   "purpose": "Translation fallback.",
    "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame",
     "Lyric translation"
    ],
    "source": {
@@ -868,18 +684,14 @@
    "kind": "llm",
    "backend": "ollama",
    "roles": [
-    "vision",
     "translator"
    ],
    "profiles": [
     "gpu_ultra"
    ],
    "name": "Gemma 3 27B",
-   "purpose": "Vision and translation fallback.",
+   "purpose": "Translation fallback.",
    "features": [
-    "Describe scene",
-    "Portrait profile",
-    "Best first frame",
     "Lyric translation"
    ],
    "source": {
@@ -1101,18 +913,11 @@
    "id": "blip-base",
    "kind": "vision",
    "backend": "transformers",
-   "roles": [
-    "vision"
-   ],
-   "profiles": [
-    "laptop"
-   ],
+   "roles": [],
+   "profiles": [],
    "name": "BLIP base captioner",
-   "purpose": "Short image captions on CPU when no vision-language model can run.",
-   "features": [
-    "AI Prompt caption",
-    "Gallery tags"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Salesforce",
     "url": "https://huggingface.co/Salesforce/blip-image-captioning-base",
@@ -1176,25 +981,18 @@
    "companions": [],
    "vram_gb": 0,
    "size_bytes": 990669641,
-   "sha256": "d5fe21105c145477889dde75d86d0c0460f7679871ca73cc0f265edf9cfdf996"
+   "sha256": "d5fe21105c145477889dde75d86d0c0460f7679871ca73cc0f265edf9cfdf996",
+   "retired": true
   },
   {
    "id": "insightface-buffalo-l",
    "kind": "face",
    "backend": "onnx",
    "roles": [],
-   "profiles": [
-    "laptop",
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "InsightFace buffalo_l (detection + recognition)",
-   "purpose": "Finds faces and keeps the chosen identity across frames.",
-   "features": [
-    "Face swap",
-    "Face swap video"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "InsightFace (mirror: public-data)",
     "url": "https://github.com/deepinsight/insightface/tree/master/python-package",
@@ -1242,34 +1040,17 @@
    "capabilities": [],
    "size_bytes": 196338575,
    "sha256": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
-   "comfy_links": [
-    {
-     "from": "insightface/models/buffalo_l/det_10g.onnx",
-     "to": "custom_nodes/ComfyUI-LatentSyncWrapper/checkpoints/auxiliary/models/buffalo_l/det_10g.onnx"
-    },
-    {
-     "from": "insightface/models/buffalo_l/2d106det.onnx",
-     "to": "custom_nodes/ComfyUI-LatentSyncWrapper/checkpoints/auxiliary/models/buffalo_l/2d106det.onnx"
-    }
-   ]
+   "retired": true
   },
   {
    "id": "inswapper-128",
    "kind": "face",
    "backend": "onnx",
    "roles": [],
-   "profiles": [
-    "laptop",
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "InSwapper 128",
-   "purpose": "Replaces a face in images and videos with a reference identity.",
-   "features": [
-    "Face swap",
-    "Face swap video"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "InsightFace (mirror: ezioruan)",
     "url": "https://github.com/deepinsight/insightface/tree/master/examples/in_swapper",
@@ -1292,31 +1073,22 @@
    },
    "vram_gb": 1.5,
    "ram_gb": 2,
-   "companions": [
-    "insightface-buffalo-l"
-   ],
+   "companions": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 554253681,
-   "sha256": "e4a3f08c753cb72d04e10aa0f7dbe3deebbf39567d4ead6dce08e98aa49e16af"
+   "sha256": "e4a3f08c753cb72d04e10aa0f7dbe3deebbf39567d4ead6dce08e98aa49e16af",
+   "retired": true
   },
   {
    "id": "gfpgan-1.4",
    "kind": "restore",
    "backend": "onnx",
    "roles": [],
-   "profiles": [
-    "laptop",
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "GFPGAN 1.4 face restoration",
-   "purpose": "Restores swapped faces (default restorer, commercial-friendly).",
-   "features": [
-    "Face swap",
-    "Face swap video"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "TencentARC (ONNX export: FaceFusion)",
     "url": "https://github.com/TencentARC/GFPGAN",
@@ -1343,24 +1115,18 @@
    "companions": [],
    "capabilities": [],
    "size_bytes": 340299087,
-   "sha256": "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385"
+   "sha256": "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385",
+   "retired": true
   },
   {
    "id": "codeformer",
    "kind": "restore",
    "backend": "onnx",
    "roles": [],
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "CodeFormer face restoration",
-   "purpose": "Optional alternative restorer (non-commercial license).",
-   "features": [
-    "Face swap",
-    "Face swap video"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "S-Lab, NTU (ONNX export: FaceFusion)",
     "url": "https://github.com/sczhou/CodeFormer",
@@ -1387,7 +1153,8 @@
    "companions": [],
    "capabilities": [],
    "size_bytes": 376951650,
-   "sha256": "21710e7ab61c82683576c428e9c1b6fe1ed419586b7b39e394c3449c294b550f"
+   "sha256": "21710e7ab61c82683576c428e9c1b6fe1ed419586b7b39e394c3449c294b550f",
+   "retired": true
   },
   {
    "id": "uvr-kim-vocal-2",
@@ -1447,11 +1214,9 @@
    ],
    "install_root": "engines",
    "name": "Ollama (portable)",
-   "purpose": "Local model server for helper, translator and vision models on GPU PCs.",
+   "purpose": "Local model server for the translation models on GPU PCs.",
    "features": [
-    "Copilot",
-    "Lyric translation",
-    "Vision"
+    "Lyric translation"
    ],
    "source": {
     "publisher": "Ollama",
@@ -1488,21 +1253,11 @@
    "kind": "engine",
    "backend": "engine",
    "roles": [],
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "install_root": "engines",
    "name": "ComfyUI creative engine (portable, NVIDIA)",
-   "purpose": "Headless image, video, lip-sync and portrait engine with its own Python.",
-   "features": [
-    "Keyframes",
-    "Identity edit",
-    "Animate",
-    "Lip-sync",
-    "Performance"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Comfy Org",
     "url": "https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.43.0",
@@ -1531,24 +1286,19 @@
    "companions": [],
    "capabilities": [],
    "size_bytes": 2039673203,
-   "sha256": "4928f88e6a8407c4574d4f7d92cfeba020d782edba4a076b7d107ecc98955e50"
+   "sha256": "4928f88e6a8407c4574d4f7d92cfeba020d782edba4a076b7d107ecc98955e50",
+   "retired": true
   },
   {
    "id": "node-comfyui-gguf",
    "kind": "comfy_node",
    "backend": "comfy",
    "roles": [],
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "install_root": "engines",
    "name": "ComfyUI-GGUF (ComfyUI node)",
-   "purpose": "Loads quantized GGUF image/video models (FLUX, Wan).",
-   "features": [
-    "Creative engine"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "city96",
     "url": "https://github.com/city96/ComfyUI-GGUF",
@@ -1574,32 +1324,25 @@
     "url": "https://github.com/city96/ComfyUI-GGUF/blob/main/LICENSE",
     "non_commercial": false
    },
-   "companions": [
-    "engine-comfyui"
-   ],
+   "companions": [],
    "local": true,
    "vram_gb": 0,
    "ram_gb": 0,
    "capabilities": [],
    "size_bytes": 38051,
-   "sha256": "aad273a0b774684285b4496f6edff7e2293bd29d71ef89926d6861bfdf4947ac"
+   "sha256": "aad273a0b774684285b4496f6edff7e2293bd29d71ef89926d6861bfdf4947ac",
+   "retired": true
   },
   {
    "id": "node-latentsync",
    "kind": "comfy_node",
    "backend": "comfy",
    "roles": [],
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "install_root": "engines",
    "name": "ComfyUI-LatentSyncWrapper (ComfyUI node)",
-   "purpose": "Runs LatentSync lip-sync inside ComfyUI.",
-   "features": [
-    "Creative engine"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "ShmuelRonen",
     "url": "https://github.com/ShmuelRonen/ComfyUI-LatentSyncWrapper",
@@ -1626,9 +1369,7 @@
     "non_commercial": false,
     "review_required": true
    },
-   "companions": [
-    "engine-comfyui"
-   ],
+   "companions": [],
    "post_install_remove": [
     "configs/unet/stage2_512.yaml"
    ],
@@ -1637,24 +1378,19 @@
    "ram_gb": 0,
    "capabilities": [],
    "size_bytes": 1358041,
-   "sha256": "98a32d7616d582e70f1ea02a7c550b02a22afddbb634dd11ea7a0b5d882b4d2b"
+   "sha256": "98a32d7616d582e70f1ea02a7c550b02a22afddbb634dd11ea7a0b5d882b4d2b",
+   "retired": true
   },
   {
    "id": "node-liveportrait",
    "kind": "comfy_node",
    "backend": "comfy",
    "roles": [],
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "install_root": "engines",
    "name": "ComfyUI-LivePortraitKJ (ComfyUI node)",
-   "purpose": "Runs LivePortrait expression/head retargeting inside ComfyUI (MediaPipe cropper, no InsightFace).",
-   "features": [
-    "Creative engine"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "kijai",
     "url": "https://github.com/kijai/ComfyUI-LivePortraitKJ",
@@ -1680,30 +1416,22 @@
     "url": "https://github.com/kijai/ComfyUI-LivePortraitKJ/blob/main/LICENSE",
     "non_commercial": false
    },
-   "companions": [
-    "engine-comfyui"
-   ],
+   "companions": [],
    "local": true,
    "vram_gb": 0,
    "ram_gb": 0,
    "capabilities": [],
    "size_bytes": 15648368,
-   "sha256": "94f7c479f2ceb2d36792319d06487b0bd785d7481b4a82f30eee51c31ef4f41a"
+   "sha256": "94f7c479f2ceb2d36792319d06487b0bd785d7481b4a82f30eee51c31ef4f41a",
+   "retired": true
   },
   {
    "id": "flux-schnell-q4",
    "kind": "image",
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "FLUX.1 schnell (GGUF Q4_0)",
-   "purpose": "Fast text-to-image keyframes and backdrops (4 steps).",
-   "features": [
-    "Keyframe",
-    "AI Backdrop"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Black Forest Labs (GGUF: city96)",
     "url": "https://huggingface.co/city96/FLUX.1-schnell-gguf",
@@ -1726,34 +1454,22 @@
    },
    "vram_gb": 8,
    "ram_gb": 16,
-   "companions": [
-    "engine-comfyui",
-    "node-comfyui-gguf",
-    "flux-t5xxl-fp8",
-    "flux-clip-l",
-    "flux-ae"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 6770707360,
-   "sha256": "90a393d3a44bec691c707003f434fdde06064b870bb3c206eb7a4f109b25ff4e"
+   "sha256": "90a393d3a44bec691c707003f434fdde06064b870bb3c206eb7a4f109b25ff4e",
+   "retired": true
   },
   {
    "id": "flux-t5xxl-fp8",
    "kind": "companion",
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "T5-XXL text encoder (fp8)",
-   "purpose": "Text encoder required by FLUX models.",
-   "features": [
-    "Keyframe",
-    "Identity edit"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Google T5 (repack: comfyanonymous)",
     "url": "https://huggingface.co/comfyanonymous/flux_text_encoders",
@@ -1782,22 +1498,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 4893934904,
-   "sha256": "7d330da4816157540d6bb7838bf63a0f02f573fc48ca4d8de34bb0cbfd514f09"
+   "sha256": "7d330da4816157540d6bb7838bf63a0f02f573fc48ca4d8de34bb0cbfd514f09",
+   "retired": true
   },
   {
    "id": "flux-clip-l",
    "kind": "companion",
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "CLIP-L text encoder",
-   "purpose": "Second text encoder required by FLUX models.",
-   "features": [
-    "Keyframe",
-    "Identity edit"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "OpenAI CLIP (repack: comfyanonymous)",
     "url": "https://huggingface.co/comfyanonymous/flux_text_encoders",
@@ -1826,22 +1536,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 246144152,
-   "sha256": "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd"
+   "sha256": "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd",
+   "retired": true
   },
   {
    "id": "flux-ae",
    "kind": "companion",
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "FLUX autoencoder (ae)",
-   "purpose": "Image decoder required by FLUX models.",
-   "features": [
-    "Keyframe",
-    "Identity edit"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Black Forest Labs (repack: Comfy-Org)",
     "url": "https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged",
@@ -1870,21 +1574,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 335304388,
-   "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38"
+   "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+   "retired": true
   },
   {
    "id": "flux-kontext-dev-q4",
    "kind": "image",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "FLUX.1 Kontext dev (GGUF Q4_K_M)",
-   "purpose": "Identity-preserving image edits from a reference portrait.",
-   "features": [
-    "Identity edit",
-    "Keyframe"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Black Forest Labs (GGUF: QuantStack)",
     "url": "https://huggingface.co/QuantStack/FLUX.1-Kontext-dev-GGUF",
@@ -1907,32 +1606,22 @@
    },
    "vram_gb": 10,
    "ram_gb": 16,
-   "companions": [
-    "engine-comfyui",
-    "node-comfyui-gguf",
-    "flux-t5xxl-fp8",
-    "flux-clip-l",
-    "flux-ae"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 6931817760,
-   "sha256": "ebd4e92c44c47f104ad64e4353692f37addf06eb99420c9b459334d871c8b750"
+   "sha256": "ebd4e92c44c47f104ad64e4353692f37addf06eb99420c9b459334d871c8b750",
+   "retired": true
   },
   {
    "id": "wan22-ti2v-5b",
    "kind": "video",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "Wan 2.2 TI2V 5B (GGUF Q8_0)",
-   "purpose": "Fast image-to-video and text-to-video (720p, ~5 s clips).",
-   "features": [
-    "Animate"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Wan-AI (GGUF: QuantStack)",
     "url": "https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF",
@@ -1956,31 +1645,22 @@
    "vram_gb": 8,
    "ram_gb": 16,
    "eta_seconds": 420,
-   "companions": [
-    "engine-comfyui",
-    "node-comfyui-gguf",
-    "umt5-xxl-fp8",
-    "wan22-vae"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 5400179040,
-   "sha256": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f"
+   "sha256": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f",
+   "retired": true
   },
   {
    "id": "umt5-xxl-fp8",
    "kind": "companion",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "UMT5-XXL text encoder (fp8 scaled)",
-   "purpose": "Text encoder required by Wan video models.",
-   "features": [
-    "Animate"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Wan-AI (repack: Comfy-Org)",
     "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged",
@@ -2009,20 +1689,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 6735906897,
-   "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"
+   "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+   "retired": true
   },
   {
    "id": "wan22-vae",
    "kind": "companion",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "Wan 2.2 VAE",
-   "purpose": "Video decoder required by Wan 2.2 5B.",
-   "features": [
-    "Animate"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Wan-AI (repack: Comfy-Org)",
     "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
@@ -2051,20 +1727,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 1409400960,
-   "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156"
+   "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+   "retired": true
   },
   {
    "id": "wan21-i2v-14b-q4",
    "kind": "video",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "Wan 2.1 I2V 14B 480p (GGUF Q4_0)",
-   "purpose": "Higher-quality image-to-video (slow: ~15–30 min per 5 s on 12 GB).",
-   "features": [
-    "Animate (quality)"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Wan-AI (GGUF: city96)",
     "url": "https://huggingface.co/city96/Wan2.1-I2V-14B-480P-gguf",
@@ -2088,32 +1760,22 @@
    "vram_gb": 11,
    "ram_gb": 32,
    "eta_seconds": 1800,
-   "companions": [
-    "engine-comfyui",
-    "node-comfyui-gguf",
-    "umt5-xxl-fp8",
-    "wan21-vae",
-    "clip-vision-h"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 10247552384,
-   "sha256": "cc572fdf84417905550363f16c53f20fd8d5aee046e1562d2546fae7222c2a0a"
+   "sha256": "cc572fdf84417905550363f16c53f20fd8d5aee046e1562d2546fae7222c2a0a",
+   "retired": true
   },
   {
    "id": "wan21-vae",
    "kind": "companion",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "Wan 2.1 VAE",
-   "purpose": "Video decoder required by Wan 2.1 14B.",
-   "features": [
-    "Animate (quality)"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Wan-AI (repack: Comfy-Org)",
     "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged",
@@ -2142,20 +1804,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 253815318,
-   "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
+   "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+   "retired": true
   },
   {
    "id": "clip-vision-h",
    "kind": "companion",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "CLIP Vision H",
-   "purpose": "Image encoder required by Wan 2.1 image-to-video.",
-   "features": [
-    "Animate (quality)"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "OpenCLIP (repack: Comfy-Org)",
     "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged",
@@ -2184,21 +1842,16 @@
    "vram_gb": 0,
    "capabilities": [],
    "size_bytes": 1264219396,
-   "sha256": "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161"
+   "sha256": "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161",
+   "retired": true
   },
   {
    "id": "latentsync-1.5",
    "kind": "lipsync",
-   "profiles": [
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "LatentSync 1.5 lip-sync",
-   "purpose": "Re-syncs lips in a video to a new audio track (8 GB VRAM variant).",
-   "features": [
-    "Lip-sync",
-    "Performance"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "ByteDance",
     "url": "https://huggingface.co/ByteDance/LatentSync-1.5",
@@ -2225,20 +1878,6 @@
      "sha256": "619a31681264d3f7f7fc7a16a42cbbe8b23f31a256f75a366e5a1bcd59b33543"
     }
    ],
-   "comfy_links": [
-    {
-     "from": "latentsync/latentsync_unet.pt",
-     "to": "custom_nodes/ComfyUI-LatentSyncWrapper/checkpoints/latentsync_unet.pt"
-    },
-    {
-     "from": "latentsync/whisper/tiny.pt",
-     "to": "custom_nodes/ComfyUI-LatentSyncWrapper/checkpoints/whisper/tiny.pt"
-    },
-    {
-     "from": "latentsync/auxiliary/s3fd-619a316812.pth",
-     "to": "@home/.latentsync16_models/s3fd-e19a316812.pth"
-    }
-   ],
    "license": {
     "name": "OpenRAIL++-M (model card); code Apache-2.0",
     "url": "https://huggingface.co/ByteDance/LatentSync-1.5",
@@ -2247,31 +1886,22 @@
    "vram_gb": 8,
    "ram_gb": 16,
    "eta_seconds": 600,
-   "companions": [
-    "engine-comfyui",
-    "node-latentsync"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 5237763492,
-   "sha256": "6440b49a7ccceff56cdc001f5f17605216337f5bbd66fa360139768926e23f51"
+   "sha256": "6440b49a7ccceff56cdc001f5f17605216337f5bbd66fa360139768926e23f51",
+   "retired": true
   },
   {
    "id": "liveportrait",
    "kind": "portrait",
-   "profiles": [
-    "gpu_mid",
-    "gpu_high",
-    "gpu_ultra"
-   ],
+   "profiles": [],
    "name": "LivePortrait",
-   "purpose": "Transfers expressions and head motion from a driving video onto a portrait.",
-   "features": [
-    "Performance",
-    "Expression retarget"
-   ],
+   "purpose": "No longer used by the app; listed so it can be removed.",
+   "features": [],
    "source": {
     "publisher": "Kuaishou KwaiVGI (safetensors: Kijai)",
     "url": "https://github.com/KwaiVGI/LivePortrait",
@@ -2316,32 +1946,6 @@
      "sha256": "31d22a5041326c31f19b78886939a634a5aedcaa5ab8b9b951a1167595d147db"
     }
    ],
-   "comfy_links": [
-    {
-     "from": "liveportrait/appearance_feature_extractor.safetensors",
-     "to": "models/liveportrait/appearance_feature_extractor.safetensors"
-    },
-    {
-     "from": "liveportrait/motion_extractor.safetensors",
-     "to": "models/liveportrait/motion_extractor.safetensors"
-    },
-    {
-     "from": "liveportrait/spade_generator.safetensors",
-     "to": "models/liveportrait/spade_generator.safetensors"
-    },
-    {
-     "from": "liveportrait/warping_module.safetensors",
-     "to": "models/liveportrait/warping_module.safetensors"
-    },
-    {
-     "from": "liveportrait/stitching_retargeting_module.safetensors",
-     "to": "models/liveportrait/stitching_retargeting_module.safetensors"
-    },
-    {
-     "from": "liveportrait/landmark.onnx",
-     "to": "models/liveportrait/landmark.onnx"
-    }
-   ],
    "license": {
     "name": "MIT",
     "url": "https://github.com/KwaiVGI/LivePortrait/blob/main/LICENSE",
@@ -2350,16 +1954,14 @@
    "vram_gb": 4,
    "ram_gb": 8,
    "eta_seconds": 120,
-   "companions": [
-    "engine-comfyui",
-    "node-liveportrait"
-   ],
+   "companions": [],
    "backend": "comfy",
    "roles": [],
    "local": true,
    "capabilities": [],
    "size_bytes": 635366851,
-   "sha256": "38bef5de50a92bf1fc66e8c511051a19dfacdf80c37f8713425ec15dc9ca7d34"
+   "sha256": "38bef5de50a92bf1fc66e8c511051a19dfacdf80c37f8713425ec15dc9ca7d34",
+   "retired": true
   }
  ]
 }

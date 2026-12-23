@@ -2,7 +2,6 @@
 import hashlib
 import json
 import logging
-import os
 import shutil
 import threading
 import time
@@ -320,6 +319,8 @@ def start_install(item_id, accept_license=False):
     (``accept_license=True``) unless that item's license was accepted before.
     """
     item = catalog.get(item_id)
+    if item.get('retired'):
+        raise ValueError(f'{item["name"]} is no longer used by the app and cannot be installed.')
     plan = _closure(item_id)
     states = status()
     pending = [i for i in plan if not (states[i]['installed'] and states[i]['verified'])]
@@ -414,23 +415,6 @@ def _install_item(item, job_ref, cancelled):
         _download(entry, destination, job_ref, cancelled)
         if item.get('extract'):
             _extract(item, destination, cancelled)
-    if item.get('kind') == 'comfy_node':
-        from . import engines
-        try:
-            engines.comfy.install_requirements(item['node_folder'])
-        except Exception:
-            target = _extract_target(item)
-            if target:
-                (target / MARKER).unlink(missing_ok=True)
-            raise
-    if item.get('comfy_links'):
-        from . import engines
-        if engines.comfy.installed():
-            engines.comfy.link_models(item)
-    if item['id'] == 'engine-comfyui':
-        from . import engines
-        engines.comfy.write_model_paths()
-
 
 def _verify_existing(item, entry, job_ref, cancelled):
     path = _present(item, entry)
@@ -509,7 +493,7 @@ def _extract(item, archive, cancelled):
     extract = item['extract']
     target = _extract_target(item)
     if target is None:
-        raise ModelMissing('Install the creative engine first.', setup_hint='engine-comfyui')
+        raise AIUnavailable(f'{item["name"]} can no longer be installed.')
     strip = int(extract.get('strip_components', 0))
     staging = target.with_name(target.name + '.extracting')
     shutil.rmtree(staging, ignore_errors=True)
@@ -527,8 +511,6 @@ def _extract(item, archive, cancelled):
                     out.parent.mkdir(parents=True, exist_ok=True)
                     with bundle.open(member) as source, open(out, 'wb') as sink:
                         shutil.copyfileobj(source, sink, CHUNK)
-        elif extract['format'] == '7z':
-            _extract_7z(archive, staging)
         else:
             raise AIUnavailable(f'Unsupported archive format {extract["format"]}.')
         for relative in item.get('post_install_remove') or []:
@@ -543,23 +525,6 @@ def _extract(item, archive, cancelled):
         shutil.rmtree(staging, ignore_errors=True)
     archive.unlink(missing_ok=True)
     _forget(archive)
-
-
-def _extract_7z(archive, destination):
-    """Use Windows' bundled bsdtar (libarchive reads 7z); no extra Python dependency."""
-    import job_process
-    tar = shutil.which('tar')
-    if not tar:
-        raise AIUnavailable('This PC has no archive tool to unpack the creative engine (Windows 10 1803+ includes one).',
-                            setup_hint='engines')
-    listing = job_process.run([tar, '-tf', str(archive)], capture_output=True, timeout=600)
-    if listing.returncode:
-        raise AIUnavailable('The creative engine archive could not be read. Retry the install.', setup_hint='engines')
-    for name in listing.stdout.decode('utf-8', 'replace').splitlines():
-        _safe_member(name, 0)
-    result = job_process.run([tar, '-xf', str(archive), '-C', str(destination)], capture_output=True, timeout=3600)
-    if result.returncode:
-        raise AIUnavailable('Unpacking the creative engine failed. Free disk space and retry.', setup_hint='engines')
 
 
 def _pull_ollama(item, job_ref, cancelled):
@@ -612,9 +577,6 @@ def remove(item_id):
     if item.get('extract'):
         target = paths.ENGINES_DIR / 'comfyui' if item_id == 'engine-comfyui' else _extract_target(item)
         if target and target.is_dir() and paths.is_within(target, paths.ENGINES_DIR):
-            if item_id == 'engine-comfyui':
-                from . import engines
-                engines.comfy.stop()
             shutil.rmtree(target)
             removed.append(str(target))
         return {'removed': removed}
@@ -741,7 +703,9 @@ def storage():
         state = states[item['id']]
         if state['installed']:
             verified = state['verified']
-            if not verified and not item.get('extract') and item.get('backend') != 'ollama':
+            if item.get('retired'):
+                verified = True  # only listed for removal; never worth hashing
+            elif not verified and not item.get('extract') and item.get('backend') != 'ollama':
                 found = [_present(item, entry) for entry in item.get('files', [])]
                 if found and all(path is not None for path in found):
                     unrecorded = False
@@ -764,7 +728,7 @@ def storage():
                         verified = True
             installed.append({'id': item['id'], 'name': item['name'], 'kind': item['kind'], 'path': state['path'],
                               'size_bytes': item.get('size_bytes'), 'features': item.get('features', []),
-                              'verified': verified, 'non_commercial': item['license'].get('non_commercial', False),
+                              'verified': verified, 'retired': item.get('retired', False), 'non_commercial': item['license'].get('non_commercial', False),
                               'missing_companions': [c for c in item.get('companions', []) if not states[c]['installed']]})
     if pending_paths:
         _start_background_verify(pending_paths)

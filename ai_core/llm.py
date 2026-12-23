@@ -18,7 +18,7 @@ from job_process import check_cancelled
 from . import catalog, engines, gpu, hardware, models, settings
 from .errors import AIUnavailable, ModelMissing
 
-ROLE_CAPABILITY = {'helper': 'tools', 'translator': None, 'vision': 'vision'}
+ROLE_CAPABILITY = {'helper': 'tools', 'translator': None}
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_SECONDS = 600
 KEEP_ALIVE = '2m'
@@ -142,18 +142,6 @@ def available_models():
 
 # ---------------------------------------------------------------- Ollama backend
 
-def _ollama_messages(messages, images):
-    prepared = [dict(m) for m in messages]
-    if images:
-        for message in reversed(prepared):
-            if message.get('role') == 'user':
-                message['images'] = list(images)
-                break
-        else:
-            prepared.append({'role': 'user', 'content': '', 'images': list(images)})
-    return prepared
-
-
 def _normalize_tool_calls(raw):
     calls = []
     for call in raw or []:
@@ -181,7 +169,7 @@ def _same_ollama_tag(a, b):
 
 
 def _evict_other_ollama_models(target_tag):
-    """Ensure switching between Ollama roles (e.g. Copilot <-> Translator) never leaves two models in VRAM."""
+    """Ensure switching between Ollama roles (helper and translator) never leaves two models in VRAM."""
     for other in engines.ollama.loaded_models():
         if not _same_ollama_tag(other, target_tag):
             try:
@@ -190,14 +178,14 @@ def _evict_other_ollama_models(target_tag):
                 pass
 
 
-def _ollama_chat(choice, messages, tools, schema, images, max_tokens, temperature, on_token):
+def _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_token):
     tag = choice['model']
     engines.ollama.ensure_running()
     try:
         require_local_ollama_model(tag)
     except ValueError as exc:
         raise AIUnavailable(str(exc), setup_hint='ai_setup') from exc
-    payload = {'model': tag, 'messages': _ollama_messages(messages, images), 'stream': True, 'keep_alive': KEEP_ALIVE,
+    payload = {'model': tag, 'messages': [dict(m) for m in messages], 'stream': True, 'keep_alive': KEEP_ALIVE,
                'options': {'temperature': temperature, 'num_predict': max_tokens, 'num_ctx': 8192}}
     if schema:
         payload['format'] = schema
@@ -331,10 +319,7 @@ def _builtin_messages(messages, tools, item):
     return prepared
 
 
-def _builtin_chat(choice, messages, tools, schema, images, max_tokens, temperature, on_token):
-    if images:
-        raise AIUnavailable('The built-in engine cannot read images. Install a vision model from AI Setup.',
-                            setup_hint='blip-base')
+def _builtin_chat(choice, messages, tools, schema, max_tokens, temperature, on_token):
     item = catalog.get(choice['item_id'])
     path = models.ensure(item['id'])
     response_schema = _tool_schema(tools) if tools else schema
@@ -380,7 +365,7 @@ def _builtin_chat(choice, messages, tools, schema, images, max_tokens, temperatu
 
 # ---------------------------------------------------------------- public API
 
-def chat(role, messages, *, tools=None, schema=None, images=None, max_tokens=1024, temperature=0.3,
+def chat(role, messages, *, tools=None, schema=None, max_tokens=1024, temperature=0.3,
          on_token=None, model=None):
     """Run one chat turn on the role's local model. Raises AIUnavailable; never fabricates."""
     if not isinstance(messages, list) or not messages:
@@ -388,9 +373,9 @@ def chat(role, messages, *, tools=None, schema=None, images=None, max_tokens=102
     check_cancelled()
     choice = resolve(role, model=model)
     if choice['backend'] == 'ollama':
-        content, calls = _ollama_chat(choice, messages, tools, schema, images, max_tokens, temperature, on_token)
+        content, calls = _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_token)
     else:
-        content, calls = _builtin_chat(choice, messages, tools, schema, images, max_tokens, temperature, on_token)
+        content, calls = _builtin_chat(choice, messages, tools, schema, max_tokens, temperature, on_token)
     content = _THINK.sub('', content).strip()
     if not content and not calls:
         raise AIUnavailable('The local model returned an empty answer. Nothing was changed.')

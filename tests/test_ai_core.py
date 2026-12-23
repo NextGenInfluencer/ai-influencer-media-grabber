@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 
 from ai_core import catalog, engines, gpu, hardware, models, paths, settings
 from ai_core.errors import AIUnavailable, ConsentRequired, ModelMissing
-from tests._ai_support import HIGH_INFO, LAPTOP_INFO, FakeOllama, IsolatedAIMixin, wait_for
+from tests._ai_support import HIGH_INFO, FakeOllama, IsolatedAIMixin, wait_for
 
 SHA = re.compile(r'^[0-9a-f]{64}$')
 COMMIT_URL = re.compile(r'^https://huggingface\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/')
@@ -188,9 +188,9 @@ class CatalogSchemaTests(unittest.TestCase):
 
     def test_contract_default_recommendations(self):
         expected = {
-            'gpu_mid': {'helper': 'qwen3:8b', 'translator': 'translategemma:4b', 'speech': 'whisper-large-v3-turbo', 'vision': 'qwen2.5vl:3b'},
-            'gpu_high': {'helper': 'qwen3:14b', 'translator': 'translategemma:12b', 'speech': 'whisper-large-v3-turbo', 'vision': 'qwen2.5vl:7b'},
-            'gpu_ultra': {'helper': 'qwen3:32b', 'translator': 'translategemma:27b', 'speech': 'whisper-large-v3', 'vision': 'qwen2.5vl:32b'},
+            'gpu_mid': {'helper': 'qwen3:8b', 'translator': 'translategemma:4b', 'speech': 'whisper-large-v3-turbo'},
+            'gpu_high': {'helper': 'qwen3:14b', 'translator': 'translategemma:12b', 'speech': 'whisper-large-v3-turbo'},
+            'gpu_ultra': {'helper': 'qwen3:32b', 'translator': 'translategemma:27b', 'speech': 'whisper-large-v3'},
         }
         for profile, roles in expected.items():
             for role, first in roles.items():
@@ -208,31 +208,6 @@ class CatalogSchemaTests(unittest.TestCase):
         self.assertEqual(catalog.recommended('laptop', 'speech', {'ram_gb': 8})[0], 'whisper-base')
         self.assertEqual(catalog.recommended('laptop', 'speech', {'ram_gb': 16})[0], 'whisper-small')
 
-    def test_workflows_reference_installable_items_and_placeholders(self):
-        from ai_core import comfy
-        for name, meta in catalog.section('workflows').items():
-            with self.subTest(workflow=name):
-                for item_id in meta['requires'] + meta['custom_nodes']:
-                    self.assertTrue(catalog.exists(item_id))
-                _, data = comfy.workflow_spec(name)
-                text = json.dumps(data['prompt'])
-                placeholders = set(re.findall(r'"\{\{(\w+)\}\}"', text))
-                self.assertEqual(placeholders, set(data['inputs']))
-                for spec in data['inputs'].values():
-                    self.assertIn(spec['node'], data['prompt'])
-                    self.assertIn(spec['field'], data['prompt'][spec['node']]['inputs'])
-
-    def test_cloud_endpoints_use_documented_argument_names(self):
-        self.assertEqual(catalog.cloud_endpoint('fal', 'kling_motion_control')['image_arg'], 'image_url')
-        self.assertEqual(catalog.cloud_endpoint('fal', 'kling_motion_control')['video_arg'], 'video_url')
-        self.assertEqual(catalog.cloud_endpoint('fal', 'live_portrait')['image_arg'], 'image_url')
-        self.assertTrue(catalog.cloud_endpoint('gemini', 'nano_banana')['model'])
-        self.assertIsNone(catalog.cloud_endpoint('fal', 'missing'))
-        with self.assertRaises(KeyError):
-            catalog.workflow('missing')
-        with self.assertRaises(KeyError):
-            catalog.get('missing')
-
     def test_paths_cannot_escape(self):
         with self.assertRaises(ValueError):
             paths.resolve_item_path('../outside.bin')
@@ -244,13 +219,12 @@ class SettingsTests(IsolatedAIMixin, unittest.TestCase):
     def test_defaults_licenses_and_overrides(self):
         data = settings.load()
         self.assertIsNone(data['profile_override'])
-        self.assertFalse(settings.cloud_enabled('fal'))
         settings.accept_license('inswapper-128')
         settings.accept_license('inswapper-128')
         self.assertEqual(settings.accepted_licenses(), {'inswapper-128'})
         settings.update(lambda d: d['roles'].__setitem__('helper', 'qwen2.5:14b'))
         self.assertEqual(settings.get_role_override('helper'), 'qwen2.5:14b')
-        self.assertIsNone(settings.get_role_override('vision'))
+        self.assertIsNone(settings.get_role_override('translator'))
         self.assertGreaterEqual(settings.idle_release_seconds(), 10)
 
     def test_corrupt_settings_file_is_preserved(self):
@@ -299,9 +273,26 @@ class InstallTests(IsolatedAIMixin, unittest.TestCase):
                 get.assert_not_called()
         self.assertIn('non-commercial', str(ConsentRequired('x non-commercial')))
 
-    def test_real_catalog_nc_item_needs_consent(self):
+    def test_non_commercial_item_needs_consent(self):
+        self.use_catalog([_fake_item('tiny', self.DATA, nc=True)])
         with self.assertRaisesRegex(ConsentRequired, 'non-commercial'):
-            models.start_install('inswapper-128')
+            models.start_install('tiny')
+
+    def test_retired_items_cannot_be_installed(self):
+        for item_id in ('inswapper-128', 'engine-comfyui'):
+            with self.subTest(item=item_id), self.assertRaisesRegex(ValueError, 'no longer used'):
+                models.start_install(item_id)
+
+    def test_retired_download_is_listed_and_can_be_removed(self):
+        entry = catalog.get('inswapper-128')['files'][0]
+        target = paths.resolve_item_path(entry['path'], 'models')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, 'wb') as handle:
+            handle.truncate(entry['size_bytes'])  # sparse: right size, no real weights
+        listed = next(item for item in models.storage()['installed'] if item['id'] == 'inswapper-128')
+        self.assertTrue(listed['retired'])
+        models.remove('inswapper-128')
+        self.assertFalse(target.exists())
 
     def test_verified_download_installs_and_records_acceptance(self):
         self.use_catalog([_fake_item('tiny', self.DATA, nc=True)])
@@ -455,11 +446,8 @@ class InstallTests(IsolatedAIMixin, unittest.TestCase):
         with patch.object(models.requests, 'get', side_effect=models.requests.ConnectionError()):
             self.assertEqual(models.live_size(catalog.get('qwen3:14b'))[1], 'catalog')
 
-    def test_companions_install_first_engines_before_nodes(self):
-        order = models._closure('flux-schnell-q4')
-        self.assertEqual(order[-1], 'flux-schnell-q4')
-        self.assertLess(order.index('engine-comfyui'), order.index('node-comfyui-gguf'))
-        self.assertLess(order.index('node-comfyui-gguf'), order.index('flux-ae'))
+    def test_companions_install_first(self):
+        self.assertEqual(models._closure('qwen3:14b'), ['engine-ollama', 'qwen3:14b'])
 
     def test_disk_space_is_checked_before_download(self):
         self.use_catalog([_fake_item('tiny', self.DATA)])
@@ -739,156 +727,11 @@ class EngineTests(IsolatedAIMixin, unittest.TestCase):
         with patch.object(engines.importlib.util, 'find_spec', return_value=None):
             self.assertFalse(engines.builtin.status()['installed'])
 
-    def test_comfy_requires_install_and_starts_with_safe_arguments(self):
-        with patch.object(engines.comfy, 'running', return_value=False):
-            with self.assertRaises(ModelMissing) as raised:
-                engines.comfy.ensure_running()
-        self.assertEqual(raised.exception.setup_hint, 'engine-comfyui')
-        root = paths.ENGINES_DIR / 'comfyui' / 'ComfyUI_windows_portable'
-        (root / 'ComfyUI').mkdir(parents=True)
-        (root / 'ComfyUI' / 'main.py').write_text('')
-        (root / 'python_embeded').mkdir()
-        (root / 'python_embeded' / 'python.exe').write_bytes(b'')
-        with patch.object(engines.comfy, 'running', side_effect=[False, False, False, True]), \
-                patch.object(engines, '_spawn') as spawn, patch.object(engines.time, 'sleep'), \
-                patch.object(settings, 'idle_release_seconds', return_value=60):
-            self.assertTrue(engines.comfy.ensure_running(timeout=5))
-        args = spawn.call_args.args[0]
-        self.assertEqual(args[args.index('--listen') + 1], '127.0.0.1')
-        self.assertEqual(args[args.index('--port') + 1], '8188')
-        self.assertIn('--disable-auto-launch', args)
-        self.assertEqual(spawn.call_args.kwargs['env']['USERPROFILE'], str(engines.comfy.home()))
-        text = engines.comfy.model_paths_file().read_text(encoding='utf-8')
-        self.assertIn(paths.MODELS_DIR.as_posix(), text)
-        self.assertIn('clip_vision: clip_vision', text)
-        engines.comfy.stop()
-
-    def test_comfy_links_models_without_copying(self):
-        root = paths.ENGINES_DIR / 'comfyui' / 'ComfyUI'
-        root.mkdir(parents=True)
-        (root / 'main.py').write_text('')
-        source = paths.MODELS_DIR / 'liveportrait' / 'landmark.onnx'
-        source.parent.mkdir(parents=True)
-        source.write_bytes(b'onnx')
-        engines.comfy.link_models({'comfy_links': [{'from': 'liveportrait/landmark.onnx', 'to': 'models/liveportrait/landmark.onnx'},
-                                                   {'from': 'liveportrait/landmark.onnx', 'to': '@home/.cache/x.onnx'},
-                                                   {'from': 'liveportrait/missing.onnx', 'to': 'models/liveportrait/missing.onnx'}]})
-        self.assertEqual((root / 'models' / 'liveportrait' / 'landmark.onnx').read_bytes(), b'onnx')
-        self.assertTrue((engines.comfy.home() / '.cache' / 'x.onnx').exists())
-        with self.assertRaises(ValueError):
-            engines.comfy.link_destination('../../escape.txt')
-
-    def test_comfy_evictor_frees_memory(self):
-        with patch.object(engines.comfy, 'running', return_value=True), patch.object(engines.requests, 'post') as post:
-            engines._evict_comfy()
-        self.assertTrue(post.call_args.args[0].endswith('/free'))
-        self.assertEqual(post.call_args.kwargs['json'], {'unload_models': True, 'free_memory': True})
-
     def test_status_reports_every_engine(self):
-        with patch.object(engines.ollama, 'version', return_value=None), patch.object(engines.ollama, 'executable', return_value=None), \
-                patch.object(engines.comfy, 'running', return_value=False):
+        with patch.object(engines.ollama, 'version', return_value=None), patch.object(engines.ollama, 'executable', return_value=None):
             status = engines.status()
-        self.assertEqual(set(status), {'ollama', 'builtin', 'comfy'})
+        self.assertEqual(set(status), {'ollama', 'builtin'})
         self.assertEqual(status['ollama']['setup_hint'], 'engine-ollama')
-
-    def test_comfy_install_requirements_skips_core_packages_and_clears_marker_on_failure(self):
-        import job_process
-        root = paths.ENGINES_DIR / 'comfyui' / 'ComfyUI_windows_portable'
-        node_dir = root / 'ComfyUI' / 'custom_nodes' / 'ComfyUI-LivePortraitKJ'
-        node_dir.mkdir(parents=True)
-        (root / 'ComfyUI' / 'main.py').write_text('')
-        (root / 'python_embeded').mkdir()
-        py = root / 'python_embeded' / 'python.exe'
-        py.write_bytes(b'')
-        (node_dir / 'requirements.txt').write_text(
-            'pyyaml\nnumpy<=1.26.4\ntorch>=2.0\nopencv-python\nonnxruntime-gpu\npykalman # comment\n',
-            encoding='utf-8',
-        )
-        with patch.object(job_process, 'run', return_value=MagicMock(returncode=0)) as run_mock:
-            engines.comfy.install_requirements('ComfyUI-LivePortraitKJ')
-        cmd = run_mock.call_args.args[0]
-        self.assertIn('pykalman', cmd)
-        self.assertIn('onnxruntime-gpu==1.31.1', cmd)
-        self.assertFalse(any(arg.startswith('numpy') or arg.startswith('torch') for arg in cmd))
-
-        # Verify LatentSyncWrapper extra packages are all pinned (including soundfile and decord).
-        ls_dir = root / 'ComfyUI' / 'custom_nodes' / 'ComfyUI-LatentSyncWrapper'
-        ls_dir.mkdir(parents=True)
-        (ls_dir / 'requirements.txt').write_text('diffusers==0.32.2\n', encoding='utf-8')
-        with patch.object(job_process, 'run', return_value=MagicMock(returncode=0)) as ls_run:
-            engines.comfy.install_requirements('ComfyUI-LatentSyncWrapper')
-        ls_cmd = ls_run.call_args_list[0].args[0]
-        for pinned in ('accelerate==1.15.0', 'pytorch-lightning==2.6.6', 'scikit-image==0.26.0',
-                       'soundfile==0.14.0', 'decord==0.6.0'):
-            self.assertIn(pinned, ls_cmd)
-        self.assertIn('insightface==2.1', ls_run.call_args_list[1].args[0])
-
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, 'w') as bundle:
-            bundle.writestr('top/requirements.txt', b'pykalman\n')
-        data = buffer.getvalue()
-        item = _fake_item(
-            'node-test', data, kind='comfy_node', backend='comfy', install_root='engines',
-            path='downloads/node-test.zip', node_folder='ComfyUI-TestNode',
-            extract={'format': 'zip', 'to': '@comfy/custom_nodes/ComfyUI-TestNode', 'strip_components': 1}
-        )
-        self.use_catalog([item])
-        with patch.object(models.requests, 'get', return_value=response([data])), \
-                patch.object(engines.comfy, 'install_requirements', side_effect=AIUnavailable('pip failed')):
-            job_id = models.start_install('node-test', accept_license=True)
-            self.assertTrue(wait_for(lambda: models.job(job_id)['state'] not in ('queued', 'running')))
-        self.assertEqual(models.job(job_id)['state'], 'error')
-        self.assertFalse(models.status()['node-test']['verified'])
-
-    def test_comfy_prepare_home_env_and_idle_stop_respects_active_gpu_lease(self):
-        env = engines.comfy._prepare_home_env()
-        self.assertEqual(env['PYTHONIOENCODING'], 'utf-8')
-        self.assertEqual(env['PYTHONUTF8'], '1')
-        self.assertTrue((engines.comfy.home() / '.latentsync16_dependencies_installed').is_file())
-        with patch.object(engines.comfy, 'stop') as stop_mock, patch.object(engines.comfy, 'touch') as touch_mock:
-            with gpu.lease('comfy', 8):
-                engines.comfy._idle_stop()
-            stop_mock.assert_not_called()
-            touch_mock.assert_called_once()
-            engines.comfy._idle_stop()
-            stop_mock.assert_called_once()
-
-    def test_comfy_patch_custom_nodes_applies_is_idempotent_and_reports_warnings(self):
-        root = paths.ENGINES_DIR / 'comfyui' / 'ComfyUI'
-        custom = root / 'custom_nodes'
-        (root / 'main.py').parent.mkdir(parents=True, exist_ok=True)
-        (root / 'main.py').write_text('')
-        py = paths.ENGINES_DIR / 'comfyui' / 'venv' / 'Scripts' / 'python.exe'
-        py.parent.mkdir(parents=True, exist_ok=True)
-        py.write_bytes(b'')
-        # Build fixture files containing the `target` for every named patch in ComfyEngine._CUSTOM_NODE_PATCHES.
-        by_file = {}
-        for name, node_folder, rel_path, target, replacement in engines.ComfyEngine._CUSTOM_NODE_PATCHES:
-            by_file.setdefault((node_folder, rel_path), []).append(target)
-        for (node_folder, rel_path), snippets in by_file.items():
-            file_path = custom / node_folder / rel_path
-            file_path.parent.mkdir(parents=True, exist_ok=True)
-            file_path.write_text('\n\n'.join(snippets) + '\n', encoding='utf-8')
-
-        first_states = engines.comfy._patch_custom_nodes()
-        self.assertEqual(len(first_states), len(engines.ComfyEngine._CUSTOM_NODE_PATCHES))
-        for name, *_ in engines.ComfyEngine._CUSTOM_NODE_PATCHES:
-            self.assertEqual(first_states[name], 'applied_now', name)
-        self.assertEqual(engines.comfy.status()['patch_warnings'], [])
-
-        second_states = engines.comfy._patch_custom_nodes()
-        for name, *_ in engines.ComfyEngine._CUSTOM_NODE_PATCHES:
-            self.assertEqual(second_states[name], 'already_applied', name)
-        self.assertEqual(engines.comfy.status()['patch_warnings'], [])
-
-        # When a file changes upstream and a target isn't found, record target_not_found and surface in status()['comfy']['patch_warnings'].
-        (custom / 'ComfyUI-LatentSyncWrapper' / 'nodes.py').write_text(
-            '# upstream changed this file\n', encoding='utf-8'
-        )
-        third_states = engines.comfy._patch_custom_nodes()
-        self.assertEqual(third_states['latentsync_torchaudio_save'], 'target_not_found')
-        warnings = engines.status()['comfy']['patch_warnings']
-        self.assertTrue(any('latentsync_torchaudio_save' in w for w in warnings))
 
     def test_captions_whisper_name_helper_and_third_party_notices(self):
         import captions
@@ -924,7 +767,7 @@ class EngineTests(IsolatedAIMixin, unittest.TestCase):
             text, tool_calls = llm._ollama_chat(
                 {'model': 'qwen3:8b', 'vram_gb': 5.0},
                 [{'role': 'user', 'content': 'hi'}],
-                None, None, None, 32, 0.2, None,
+                None, None, 32, 0.2, None,
             )
         self.assertEqual(text, 'ok')
         self.assertEqual(tool_calls, [])

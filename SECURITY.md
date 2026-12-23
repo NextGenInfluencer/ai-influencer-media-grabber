@@ -45,15 +45,14 @@ Because this is a free, open-source project and the installer is not signed with
    - Media serving, previewing, subtitle burning, and file operations validate paths through [`media_safety.py`](media_safety.py) (`contained_path`), blocking `..` path traversal and symlink escapes.
    - Deleted gallery files are sent to the **Windows Recycle Bin** (`send2trash`) rather than permanently erased.
 4. **No Silent Downloads & Pinned SHA-256 Verification**:
-   - The installer ships with **zero AI models**. Nothing AI-related downloads until you review its size, source, and license in **Set up AI** and click Install.
+   - The installer ships with **zero AI models**. Nothing AI-related downloads until you review its size, source, and license in **Settings → Subtitles & translation** and click Install.
    - All bundled runtimes ([`build_staging.py`](build_staging.py)) and catalog AI models ([`ai_core/catalog.json`](ai_core/catalog.json), [`ai_core/models.py`](ai_core/models.py)) are verified against pinned SHA-256 hashes before use.
 5. **Safe In-App Updates & Rollback**:
    - OTA updates ([`safe_update.py`](safe_update.py)) validate every Python file with `ast.parse`, reject path traversal and symlinks, refuse dependency changes without the full installer, back up modified and retired files to `.updates/backup-*`, and automatically roll back on failure.
    - In-app download engine updates ([`download_support.py`](download_support.py)) allow only `yt-dlp` and `gallery-dl` (`--only-binary :all: --no-deps`), run a dry verification check in an isolated subprocess, and roll back to the previous pinned versions on failure.
    - User media, `history.json`, cookies, settings, custom fonts, models, and caption projects are strictly protected and never overwritten or deleted during updates.
 6. **Credentials & Privacy**:
-   - Optional cloud API keys (FAL, Google Gemini) are stored in the **Windows Credential Manager** via `keyring` ([`ai_core/cloud.py`](ai_core/cloud.py)), never in plain-text config files.
-   - Song lyrics and captions never leave your PC unless you explicitly invoke an opt-in cloud action and accept its cost confirmation. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
+   - Song lyrics and captions never leave your PC. See [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ---
 

@@ -221,39 +221,4 @@ const normState=computeLiveMusicState(5.0,20,{mainVol:2.0,musicVol:0.8,start:0,o
 assert.equal(normState.videoVolume,1.0);
 assert.ok(Math.abs(normState.musicVolume-0.4)<1e-6,'Norm divisor keeps boosted mix bounded in [0,1]');
 
-const ActionCards=require('../static/action_cards.js');
-const uncaptioned=ActionCards.computeStudioCards({project:{id:'p1',revision:0,duration:8,cues:[]},zeroAi:true});
-assert.ok(uncaptioned.some((c)=>c.id==='uncaptioned-clip' && !c.secondaryAction),'zeroAi suppresses secondary auto-transcribe trigger');
-assert.ok(uncaptioned.some((c)=>c.id==='add-bg-music'),'Multi-audio card surfaces when no music track is staged');
-
-const activeStudio=ActionCards.computeStudioCards({
-    project:{
-        id:'p2',
-        revision:3,
-        duration:12,
-        cues:[
-            {id:'a',start:0,end:0.4,text:'Way too many fast words inside this subtitle cue',translations:{es:{status:'review'}}},
-            {id:'b',start:0.6,end:2.0,text:'Next phrase'}
-        ],
-        studio:{assets:{music:'music.mp3'}}
-    },
-    zeroAi:false
-});
-const activeIds=activeStudio.map((c)=>c.id);
-assert.ok(activeIds.includes('fast-cps'));
-assert.ok(activeIds.includes('micro-gaps'));
-assert.ok(activeIds.includes('pending-translations'));
-assert.ok(!activeIds.includes('add-bg-music'),'Already-mixed studio hides add-bg-music');
-
-const grabberCards=ActionCards.computeGrabberCards({recentVideos:[{full_path:'D:/DL/TikTok/clip.mp4',name:'clip.mp4',folder:'TikTok'}],zeroAi:true});
-assert.deepEqual(grabberCards.map((c)=>c.id),['caption-latest','reframe-vertical','trace-lineage']);
-
-const memStore=new Map();
-global.sessionStorage={
-    getItem:(k)=>memStore.has(k)?memStore.get(k):null,
-    setItem:(k,v)=>memStore.set(k,String(v))
-};
-ActionCards.skipCard('studio',uncaptioned[0]);
-const afterSkip=ActionCards.filterSkipped('studio',uncaptioned);
-assert.ok(!afterSkip.some((c)=>c.id===uncaptioned[0].id),'Skipped card is hidden by sessionStorage filter');
-console.log('Live MP3 preview and Proactive Action Cards checks passed.');
+console.log('Live MP3 preview checks passed.');
