@@ -9,6 +9,7 @@ import logging
 import sys
 import threading
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from job_process import check_cancelled
@@ -19,6 +20,7 @@ from .errors import AIUnavailable, ModelMissing
 log = logging.getLogger(__name__)
 SAMPLE_RATE = 16000
 WINDOW_SECONDS = 30
+OWN_ALPHABET = {'el', 'ko', 'ja', 'zh', 'yue', 'ru', 'uk', 'bg', 'sr', 'ar', 'fa', 'he', 'hi', 'th', 'ka', 'hy'}
 _INVENTED_CREDITS = re.compile(
     r'(υπότιτλοι|subtitles by|sous-titres|untertitel|subtítulos|sottotitoli|legendas)\b.*\b(authorwave|amara\.org|zdf|ard|qtss)\b.*'
     r'|υπότιτλοι authorwave', re.IGNORECASE)
@@ -148,9 +150,10 @@ def _is_invented_credit(text):
 def transcribe(audio, *, language=None, word_timestamps=True, vad=True):
     model = get_model()
     audio = _load_audio(audio)
+    language = language or detect_main_language(audio)
     use_vad = bool(vad) and _silero_cached()
     meta = {'model': _state['name'], 'device': _state['device'], 'vad': use_vad,
-            'condition_on_previous_text': False}
+            'condition_on_previous_text': False, 'language': language}
     if vad and not use_vad:
         meta['vad_note'] = 'Voice activity detection is unavailable offline (Silero VAD not cached); ran without it.'
     with gpu.lease('whisper', _vram()), _lock:
@@ -178,24 +181,54 @@ def most_voiced_window(samples, seconds=WINDOW_SECONDS, rate=SAMPLE_RATE):
     return int(np.argmax(sums)) * rate
 
 
-def detect_language(samples, candidates=None):
-    """Language code from the most-voiced 30 s, restricted to ``candidates`` when given."""
-    import numpy as np
+def _language_probabilities(clip):
+    """``{code: probability}`` for up to 30 s of audio."""
     import whisper
     model = get_model()
-    samples = np.asarray(samples, dtype=np.float32)
-    start = most_voiced_window(samples)
-    clip = samples[start:start + WINDOW_SECONDS * SAMPLE_RATE]
     with gpu.lease('whisper', _vram()), _lock:
         check_cancelled()
         mel = whisper.log_mel_spectrogram(whisper.pad_or_trim(clip), n_mels=model.dims.n_mels).to(model.device)
         _, probabilities = model.detect_language(mel)
-    if isinstance(probabilities, list):
-        probabilities = probabilities[0]
+    return probabilities[0] if isinstance(probabilities, list) else probabilities
+
+
+def detect_language(samples, candidates=None):
+    """Language code from the most-voiced 30 s, restricted to ``candidates`` when given."""
+    import numpy as np
+    samples = np.asarray(samples, dtype=np.float32)
+    start = most_voiced_window(samples)
+    probabilities = _language_probabilities(samples[start:start + WINDOW_SECONDS * SAMPLE_RATE])
     choices = {code: p for code, p in probabilities.items() if not candidates or code in candidates}
     if not choices:
         raise AIUnavailable('None of the requested languages is supported by the speech model.')
     return max(choices, key=choices.get)
+
+
+def detect_main_language(samples):
+    """Language to transcribe a whole recording in, judged from all of it; None when nothing is clear.
+
+    Whisper itself only listens to the first 30 seconds, which in a song are often instrumental. For a
+    song that mixes languages, one with its own alphabet wins over English: told to expect Greek or
+    Korean, Whisper still writes the English lines in English, but not the other way round.
+    """
+    import numpy as np
+    samples = np.asarray(samples, dtype=np.float32)
+    window = WINDOW_SECONDS * SAMPLE_RATE
+    clips = [samples[start:start + window] for start in range(0, max(1, samples.size - window // 2), window)]
+    levels = [float(np.sqrt(np.mean(clip ** 2))) if clip.size else 0.0 for clip in clips]
+    votes = Counter()
+    for clip, level in zip(clips, levels):
+        if level < max(levels) * 0.1 or not level:
+            continue
+        probabilities = _language_probabilities(clip)
+        code = max(probabilities, key=probabilities.get)
+        if probabilities[code] >= 0.5:
+            votes[code] += 1
+    if not votes:
+        return None
+    needed = 1 if sum(votes.values()) < 4 else 2
+    own_alphabet = [(count, code) for code, count in votes.items() if code in OWN_ALPHABET and count >= needed]
+    return max(own_alphabet)[1] if own_alphabet else votes.most_common(1)[0][0]
 
 
 def _alignment(function_name):

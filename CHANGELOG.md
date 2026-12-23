@@ -39,6 +39,7 @@
   - Photos, reels and carousels are told apart by what Instagram says they are. Files go into `Instagram/<creator>/Reels`, `Photos` or `Carousels/<date> <post>`, where a carousel's photos and videos stay together in order. An unfinished carousel continues where it stopped. Files you already have stay where they are.
   - Profiles of accounts that changed their name can be listed again, and posts made with someone else stay with the profile you downloaded.
 - Translating after subtitles or lyric sync no longer stalls for minutes: the speech model's 3 GB stayed on the graphics card after it was released, leaving too little room for the translator (`ai_core/asr.py`).
+- Automatic subtitles with the language left on Auto listen to the whole song to find its language. Before, only the first 30 seconds counted, so a Greek song with an instrumental intro came out as nonsense.
 - Automatic subtitles no longer start with an invented credit such as "Subtitles by the Amara.org community" over an instrumental intro.
 - Short links such as `vm.tiktok.com` show their title and thumbnail in the preview.
 - Song identification gives up after 12 seconds instead of holding a download for almost a minute.
