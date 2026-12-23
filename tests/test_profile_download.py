@@ -284,6 +284,18 @@ class RouteTests(TempDirTestCase):
         self.assertTrue(final['done'])
         self.assertIn('5 already in your library', final['status'])
 
+    def test_progress_inside_a_post_keeps_the_place_in_the_profile(self):
+        def fake(url, target, browser, report, **options):
+            report({'status': 'Downloading slide 2/8 (JPG)...'})
+            raise RuntimeError('x')
+
+        jobs = [{'url': f'https://www.instagram.com/p/{n}/'} for n in 'AB']
+        with patch.object(self.app_module, 'gallery_download', side_effect=fake), \
+                patch.object(self.app_module, 'expand_collection', return_value=(jobs, 0)):
+            response = self.client.post('/api/download', headers=self.headers, buffered=True, json={
+                'url': 'https://www.instagram.com/creator/', 'path': str(self.tmp / 'lib')})
+        self.assertIn('[2/2] Downloading slide 2/8 (JPG)...', response.get_data(as_text=True))
+
     def test_unanswered_song_lookup_gives_up(self):
         import asyncio
 

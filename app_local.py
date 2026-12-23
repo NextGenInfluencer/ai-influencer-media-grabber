@@ -1473,7 +1473,10 @@ def download_video():
                     last_target_dir = target_dir
                     namer = None
                     if is_instagram_url(url):
-                        info = gallery_download(url, target_dir, browser, q.put, custom_name=custom_name,
+                        def report(message, prefix=prefix):
+                            q.put({**message, 'status': f"{prefix}{message['status']}"} if 'status' in message else message)
+
+                        info = gallery_download(url, target_dir, browser, report, custom_name=custom_name,
                                                 download_opts=common_opts, post=job.get('post'), slides=job.get('slides'),
                                                 creator=job.get('creator'))
                     else:

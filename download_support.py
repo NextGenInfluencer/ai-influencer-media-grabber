@@ -606,7 +606,6 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
             raw_title = 'Photo by ' + raw_title[9:]
         clean_title = safe_media_name(raw_title).rsplit('.', 1)[0]
         base_name = f"{idx:02d} - {clean_title}_{entry_id}" if total > 1 else f"{clean_title}_{entry_id}"
-        prefix = f"[{idx}/{total}] " if total > 1 else ""
         # A carousel has its own folder, so a slide found there was saved by an earlier, unfinished run.
         saved = next((file for file in target_dir.glob(f'*_{glob_escape(entry_id)}.*')
                       if file.suffix.lower() in MEDIA_EXTENSIONS), None) if total > 1 else None
@@ -615,7 +614,7 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
         if saved:
             dest_file = saved
         elif is_video:
-            report({'status': f"{prefix}Downloading slide {idx}/{total} (VIDEO)..."})
+            report({'status': f"Downloading slide {idx}/{total} (VIDEO)..."})
             dest_file = _download_video_entry(entry, url, browser, target_dir / stem, download_opts)
         else:
             thumbs = entry.get('thumbnails') or []
@@ -623,7 +622,7 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
                 continue
             media_url = thumbs[-1]['url']
             ext = _image_extension(media_url)
-            report({'status': f"{prefix}Downloading slide {idx}/{total} ({ext[1:].upper()})..."})
+            report({'status': f"Downloading slide {idx}/{total} ({ext[1:].upper()})..."})
             dest_file = target_dir / f"{stem}{ext}"
             _download_image(media_url, dest_file)
 
