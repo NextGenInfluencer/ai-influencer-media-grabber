@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+- **Removed tools that were not working well or not used:** AI Video Studio, Face Swap, Characters, Copilot and its suggestion cards, AI Narrator, AI Backdrop, Scene Prompt, Smart SEO & Hooks, cloud AI keys, Lineage Map, VRAM controls, Laptop Mode, Kling Prep and Carousel Studio. The app no longer generates images or video. Downloading carousels is unchanged.
+- **Settings is one short page** (download tools; subtitles and translation). The AI setup no longer opens on first launch, only when subtitles or translation need it.
+- **Download options are remembered** from the Downloader itself (H.264, first frame, clean metadata, identify song).
+- **Grab Frame** in the preview saves the current frame through a new `/api/grab_frame` route.
+- **Nothing you made is deleted.** Saved projects, media and characters stay on disk, and a project that used the AI voiceover can still get its original audio back from the Project menu. Models downloaded for the removed tools are listed in **Manage storage** so you can remove them.
+
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**
   - Added `ig_gallery_dl.py` (`patch_gallery_dl_instagram`) to normalize missing `mp4` extensions on modern extensionless Instagram `o1/v/t2/f2/...` Reel CDN URLs, use GraphQL `user_reels()` payloads (`video_versions` / `video_dash_manifest`) directly without slow/failing per-Reel REST `/v1/media/{id}/info/` fan-out, and isolate non-login per-Reel lookup errors while still failing fast on login walls.

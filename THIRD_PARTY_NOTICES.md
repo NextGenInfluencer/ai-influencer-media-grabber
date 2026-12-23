@@ -90,7 +90,7 @@ connection; it does not link to them.
 | Program | License | Notes |
 |---|---|---|
 | Ollama | MIT | Uses an existing install or, with your consent, the official portable build |
-| ComfyUI | GPL-3.0 | Optional "Creative engine" with its own Python environment, offered only on capable GPUs |
+| ComfyUI | GPL-3.0 | No longer used. Versions up to 5.3 could install it; the app only offers to remove it |
 
 ## Models
 
@@ -99,7 +99,8 @@ separate download, and the app shows its source, size and license **before** you
 download it. Models with a non-commercial license carry a "Personal / non-commercial use
 only" badge and must be accepted explicitly.
 
-Known non-commercial models (verify the current terms on each model card):
+The app no longer offers any model with a non-commercial license. Versions up to 5.3
+offered these, and copies may still be on your PC (verify the current terms on each model card):
 
 | Model | License |
 |---|---|
@@ -107,14 +108,11 @@ Known non-commercial models (verify the current terms on each model card):
 | FLUX.1 Kontext [dev] | FLUX.1 [dev] Non-Commercial License |
 | CodeFormer (face restoration) | S-Lab License 1.0 (non-commercial) |
 
-GFPGAN (Apache-2.0) is the default face restorer because it allows commercial use. Other
-models, such as Whisper (MIT), Qwen3 (Apache-2.0), TranslateGemma (Gemma Terms of Use),
-BLIP (BSD-3-Clause), FLUX.1 [schnell] (Apache-2.0) and Wan 2.x (Apache-2.0), show their
-license in the app in the same way.
+Current models, such as Whisper (MIT), Qwen3 (Apache-2.0), TranslateGemma (Gemma Terms of Use),
+show their license in the app in the same way.
 
 ## Online services
 
 Downloads use the public websites you choose (YouTube, TikTok, Instagram and others);
 song recognition uses Shazam. Your use of these services is governed by their terms;
-see [docs/RESPONSIBLE_USE.md](docs/RESPONSIBLE_USE.md). Cloud AI providers (fal.ai,
-Google Gemini) are used only when you add your own key and pick a cloud action.
+see [docs/RESPONSIBLE_USE.md](docs/RESPONSIBLE_USE.md).

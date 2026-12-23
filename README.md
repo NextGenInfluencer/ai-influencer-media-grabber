@@ -5,7 +5,7 @@
 ![GPU Accelerated](https://img.shields.io/badge/GPU-NVENC%20%2F%20QSV%20%2F%20AMF%20%2F%20CPU-30d158?style=for-the-badge)
 ![AI Engine](https://img.shields.io/badge/Local%20AI-Opt--in%20%C2%B7%20Every%20PC-a855f7?style=for-the-badge)
 
-**A complete Windows desktop suite for downloading high-quality social media videos, MP3 audio, and photo carousels; converting, trimming, and face-tracking clips offline; cleaning AI metadata; preparing Nano Banana → Kling references; and editing multi-clip music & lyric videos.**
+**A complete Windows desktop suite for downloading high-quality social media videos, MP3 audio, and photo carousels; converting, trimming, and face-tracking clips offline; cleaning AI metadata; and editing multi-clip music & lyric videos.**
 
 Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop interface — with no monthly cloud subscriptions, no upload size limits, and full hardware GPU acceleration.
 
@@ -16,7 +16,7 @@ Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop i
 ## 📸 Visual Tour
 
 <div align="center">
-  <img src="assets/ui_downloader.png" width="49%" alt="Downloader Tab: Multi-link queueing, MP3/4K quality, and AI pipeline tiles" />
+  <img src="assets/ui_downloader.png" width="49%" alt="Downloader Tab: Multi-link queueing, MP3/4K quality, and download options" />
   <img src="assets/ui_converter.png" width="49%" alt="Media Tools Tab: Trimming, face-tracking 9:16 crop, compression, and FX" />
   <br>
   <img src="assets/ui_gallery_preview.png" width="49%" alt="Output Gallery: Search, filter, lightbox preview, and source-post tracking" />
@@ -27,7 +27,7 @@ Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop i
 
 ## 🧭 Complete Feature Guide (Tab by Tab)
 
-The application is organized into six main workspace tabs across the top navigation bar (**Downloader**, **Media Tools**, **AI Cleaner**, **Captions Studio**, **Gallery**, **History**), a **More Tools (`⋯`)** menu (**Kling Prep** & **Carousel Studio**), and a permanent right-hand **Activity Hub & Live Console**.
+The app has five main tabs in the left sidebar (**Downloader**, **Media Tools**, **Metadata Cleaner**, **Gallery**, **History**), the **Captions Studio** editor, and one short **Settings** page. **Tasks** in the top bar opens the queue and live console.
 
 ---
 
@@ -50,16 +50,14 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
   - On Windows, Chrome and Edge cookies cannot be read by download tools because of App-Bound Encryption; export a `cookies.txt` with the *Get cookies.txt LOCALLY* extension and import it. On macOS/Linux, Chrome, Edge and Safari profiles remain available.
 - **Custom Save Destination**:
   - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive and click **`Reveal`** to open it in Windows Explorer.
-- **9 Automated Processing & AI Pipeline Tiles** *(optional toggles that run automatically on every download)*:
-  1. **Force H.264**: Re-encodes downloaded streams into universal H.264/AAC `.mp4` so files import cleanly into Premiere Pro, DaVinci Resolve, CapCut, and Kling.
+- **7 Download Options** *(optional toggles that run automatically on every download and are remembered)*:
+  1. **Force H.264**: Re-encodes downloaded streams into universal H.264/AAC `.mp4` so files import cleanly into Premiere Pro, DaVinci Resolve and CapCut.
   2. **Extract First Frame**: Automatically saves a high-resolution cover/reference image (`first_frame`) alongside the video.
   3. **Clean Metadata**: Strips source container tracking metadata and saves a sanitized copy while keeping a backup.
   4. **Identify Song (Shazam)**: Fingerprints the audio track to identify the song title and artist automatically, displaying the result in the queue and saving it to your History.
   5. **Transcribe Audio**: Runs offline **Whisper AI** speech-to-text on the downloaded media.
   6. **Burn Subtitles**: Hardcodes styled captions directly onto the downloaded video.
   7. **Export `.SRT` File**: Saves a standalone `.srt` subtitle timing file next to the video.
-  8. **Scene Prompt**: Uses your installed local **Vision** model to describe the subject, outfit, pose, camera and lighting, and writes a Kling/Nano Banana-ready `.txt` prompt (requires AI Setup).
-  9. **Smart SEO & Hooks**: Uses the local LLM to generate a `.txt` summary with viral hooks, key takeaways, and social hashtags.
 
 ---
 
@@ -91,7 +89,7 @@ Edit, convert, compress, and re-frame any local video, audio, or image file comp
 
 ---
 
-### 3. 🛡️ AI Cleaner Tab (Metadata Sanitizer & Camera EXIF Simulator)
+### 3. 🛡️ Metadata Cleaner Tab (Metadata Sanitizer & Camera EXIF Simulator)
 
 Cleanse AI-generated images, videos, and audio files in batch or folder mode while keeping your original files untouched.
 
@@ -129,9 +127,6 @@ A dedicated 4-zone desktop video editor for building music videos, lyric videos,
   - Translate lyrics locally with song context, glossaries, ambiguity notes and chorus reuse. **Auto** picks the best installed model for your PC: lines already in the target language are kept, single-language lines go to the Translator (TranslateGemma when installed), mixed-language lines (e.g. Greek + English) go to the Helper. **A/B this line** compares both. Lyrics are never sent to the cloud.
   - Model translations arrive as a reviewable proposal. Lines whose original changed show **⚠ Needs review** with **Keep** / **Retranslate**, and exports warn before leaving any line out.
   - Export **Original**, **Translated**, or **Bilingual (Original + Translation)** videos (`MP4`), styled subtitles (`ASS`), or `SRT` with bundled open-license fonts (**Montserrat**, **Roboto**, **Noto Sans KR**, **Oswald**, **Lobster**, **Bangers**) and smart glyph fallback (`Roboto` for Greek, `Noto Sans KR` for Korean).
-- **🎙️ Studio AI Narrator, Voiceover & 1-Click AI Dubbing**:
-  - Generate natural voiceovers from **Original Captions**, **Translated Track (AI Dubbing)**, or a **New Script** using **Microsoft Edge Neural & DragonHD** (14 languages including Greek & English, built-in and free), **Kokoro-82M Local ONNX** (100% offline with custom **Voice Blending**), or **ElevenLabs API** (Bring Your Own Key with emotion/style controls).
-  - Edit and re-synthesize any individual line (`🔊 Regenerate Line Voice`) with locked `-16 LUFS` mastering and **Vocal Tone Presets**, **Dynamic Auto-Ducking** (`sidechaincompress`), and 1-click **Restore Original Audio** rollback.
 - **🎧 Multi-Track MP3 Mixer, Live Preview & Short-Form Viral Reflow**:
   - Layer background MP3 music (`music.mp3`) with live in-browser stage sync & **`▶ Audition MP3`** preview, trim/offset/loop/fade controls, cue-based voice ducking, and viral caption presets (*Hormozi*, *Neon Cyber*, *Glass Pill*, *Minimal Luxe*, `Reflow 2–3w`).
 
@@ -142,14 +137,14 @@ A dedicated 4-zone desktop video editor for building music videos, lyric videos,
 Browse, preview, and manage all your downloaded, converted, and cleaned files in one visual library.
 
 - **Instant Search & Category Filters**:
-  - Filter by **`All Media`**, **`❤️ Liked Only`**, **`YouTube`**, **`Instagram`**, **`TikTok`**, **`Twitter`**, **`Conversions / Edits`**, **`AI Cleaned`**, or inspect **`🧬 Lineage Map`** to trace `Source URL → Raw Download → Derived Assets → Studio Exports`.
+  - Filter by **`All Media`**, **`❤️ Liked Only`**, **`YouTube`**, **`Instagram`**, **`TikTok`**, **`Twitter`**, **`Conversions / Edits`**, **`AI Cleaned`**.
 - **Full-Screen Lightbox Preview Modal**:
   - Click any video, image, or audio file to open the lightbox player with keyboard arrow navigation (`←` / `→`) and 1-click actions:
     - **`❤️ Like / Favorite`**: Save your best reference clips to the `Liked Only` filter.
     - **`📂 Folder`**: Reveal the exact file inside Windows Explorer.
     - **`↗️ Open File`**: Launch the file in your default Windows media player.
     - **`🌐 Visit Post`**: Jump directly back to the original TikTok, Instagram, or YouTube post URL in your browser.
-    - **`✨ AI Prompt`**: Generate an on-demand AI visual scene prompt from any saved video or image.
+    - **`📷 Grab Frame`**: Save the frame on screen as a PNG in `Documents/Media Grabber/References/`.
     - **`🗑️ Delete`**: Safely send unwanted files to the Windows Recycle Bin.
 
 ---
@@ -163,27 +158,13 @@ Keep a permanent, searchable record of every link you have processed.
 
 ---
 
-### 7. ⋯ More Tools Menu: Kling Prep & Carousel Studio
+### 7. 📊 Tasks: Queue & Live Console
 
-Accessible from the **`⋯` (More Tools)** button in the top navigation bar:
-
-- **🎞️ Kling Prep (Nano Banana → Kling Character Replacement Workflow)**:
-  1. Pick a downloaded reference video or upload a local clip.
-  2. Inspect an automatic **6-frame contact sheet** and click any candidate timestamp to recut the exact starting frame (`first_frame.png`) and matching trimmed reference video.
-  3. Upload your AI influencer character image and generate a tailored **Nano Banana prompt** that instructs your image generator to replace the subject while preserving exact pose, camera framing, clothing, and lighting.
-  4. Export a ready-to-use **`ZIP` bundle** (`reference_video.mp4`, `first_frame.png`, `influencer_image.png`, and `README.txt`).
-- **🖼️ Carousel & Still Image Studio**:
-  - Upload or select multiple photos, reorder slides via drag-and-drop, apply **`4:5`**, **`1:1`**, **`9:16`**, or **`16:9`** aspect ratios with fit/fill/blurred-pad framing, safe margins, rotation, visual filters, and multilingual text overlays, and export an ordered **`ZIP`** for Instagram or TikTok carousels.
-
----
-
-### 8. 📊 Right Panel: Activity Hub, Task Queue & Live Console
-
-Always visible on the right side of the main workspace:
+Open it from **Tasks** in the top bar:
 
 - **Tasks Queue**: Shows real-time progress bars, download speeds, Shazam song matches, and instant action buttons on completed tasks (**`📂 Folder`**, **`▶ Play`**, **`📋 Copy Path`**, or **`↻ Retry`** on failed jobs).
 - **Live Console**: Switch to the **`Live Console`** tab to view real-time streaming logs from `yt-dlp`, `FFmpeg`, `Whisper`, and the local Python engine.
-- **Top System Bar**: Displays your active **GPU Hardware Encoder Badge** (`⚡ NVIDIA NVENC`, `Intel QSV`, `AMD AMF`, or `CPU`), **AI Engine Pack status**, and **In-App Update Checker**.
+- **Top System Bar**: Displays your active **GPU Hardware Encoder Badge** (`⚡ NVIDIA NVENC`, `Intel QSV`, `AMD AMF`, or `CPU`) and **In-App Update Checker**.
 
 ---
 
@@ -195,7 +176,7 @@ You do **not** need to install Python, Node.js, or FFmpeg manually when using th
 
 1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**.
 2. Run the installer. It installs into `%LOCALAPPDATA%\AI Influencer Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`AI Influencer Media Grabber`).
-3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, AI Cleaner, Kling Prep, Carousel Studio, Gallery, History, and Creator Studio video editing) work immediately out of the box.
+3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Gallery, History, and Captions Studio video editing) work immediately out of the box.
 
 > **🛡️ Download Verification & Windows SmartScreen (`v5.3.1`)**
 > - **SHA-256 (`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`)**: `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` ([`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt))
@@ -204,23 +185,23 @@ You do **not** need to install Python, Node.js, or FFmpeg manually when using th
 
 ---
 
-### Option 2: Optional Local AI (AI Setup wizard)
+### Option 2: Optional Subtitles & Translation
 
-The installer contains **no AI models**. Nothing AI-related downloads until you approve it. Open **`⋯` → Set up AI** (also offered once on first launch, with a *Use without AI* option):
+The installer contains **no AI models**, and nothing downloads until you approve it. The setup opens the first time you use subtitles or translation, or from **Settings → Subtitles & translation → Set up**:
 
 1. **AI Engine Pack** – the app detects your hardware and picks a pack: **CPU** (~0.3 GB), **DirectML** for Intel/AMD graphics (~0.3 GB) or **NVIDIA GPU** (~2.9 GB). An itemized notice lists every package, its size and license before you press Install.
-2. **Profile & models** – a checklist for your PC with the live download size, RAM/VRAM need, publisher, license and Local/Cloud badge of each item. Items with non-commercial licenses (for example InsightFace face-swap models and FLUX.1 Kontext dev) are badged **Personal / non-commercial use only** and require explicit acceptance.
-3. **Manage** – **Downloads & Storage** lists everything installed with size, location and the features that use it, with Remove and one-click *Reclaim space*. **AI Engines** shows Ollama, the Built-in engine and the Creative engine (ComfyUI), the model chosen for each role, and optional cloud keys (stored in Windows Credential Manager).
+2. **Models** – a checklist for your PC with the live download size, RAM/VRAM need, publisher and license of each item.
+3. **Manage** – **Manage storage** lists everything installed with size and location, with Remove and *Reclaim space*. Models left over from tools that no longer exist are listed too, so you can delete them. **Choose models** sets which model does each job.
 
-| Profile (auto-detected) | Helper / Copilot | Translator | Speech | Image / video generation |
-|---|---|---|---|---|
-| Essentials (no AI) | — | manual editing | — | — |
-| Laptop / CPU | Built-in Qwen3 1.7B / 4B | same | Whisper base / small | not local (opt-in cloud) |
-| GPU 6–10 GB | Qwen3 8B (Ollama) | TranslateGemma 4B | Whisper large-v3-turbo | FLUX schnell (slower) |
-| GPU 12–16 GB | Qwen3 14B | TranslateGemma 12B | large-v3-turbo | FLUX, Kontext, Wan 2.2 5B, Wan 2.1 14B, LatentSync, LivePortrait |
-| GPU 24 GB+ | Qwen3 32B | TranslateGemma 27B | large-v3 | same, faster |
+| Profile (auto-detected) | Helper (mixed-language lines) | Translator | Speech |
+|---|---|---|---|
+| Essentials (no AI) | — | manual editing | — |
+| Laptop / CPU | Built-in Qwen3 1.7B / 4B | same | Whisper base / small |
+| GPU 6–10 GB | Qwen3 8B (Ollama) | TranslateGemma 4B | Whisper large-v3-turbo |
+| GPU 12–16 GB | Qwen3 14B | TranslateGemma 12B | large-v3-turbo |
+| GPU 24 GB+ | Qwen3 32B | TranslateGemma 27B | large-v3 |
 
-**Honest limits:** Kling and Nano Banana are proprietary cloud services – available only as opt-in actions with your own key and a cost confirmation. Wan 2.1 14B takes roughly 15–30 minutes per 5-second clip on a 12 GB GPU. Laptop AI is slower and less capable. Lyric timing still needs a listening review. Preview and export are closely matched but not pixel-identical. See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/RESPONSIBLE_USE.md](docs/RESPONSIBLE_USE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**Honest limits:** Translation on a laptop is slower and less capable. Lyric timing still needs a listening review. Preview and export are closely matched but not pixel-identical. See [docs/PRIVACY.md](docs/PRIVACY.md), [docs/RESPONSIBLE_USE.md](docs/RESPONSIBLE_USE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -249,7 +230,7 @@ python -m pip install -r requirements.txt
 # Prints an itemized notice and asks for confirmation; --pack cpu | directml | gpu (auto-detected when omitted)
 python -m assets.ai_setup --install
 ```
-Models are then installed from inside the app (**Set up AI**).
+Models are then installed from inside the app (**Settings → Subtitles & translation**).
 
 #### 3. Launch the Application
 ```powershell
