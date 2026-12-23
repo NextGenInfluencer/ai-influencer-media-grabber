@@ -738,7 +738,7 @@
                 : `<i class="${platform.icon}" aria-hidden="true"></i>`;
             const image = thumb.querySelector('img');
             if (image) image.onerror = () => { thumb.innerHTML = `<i class="${platform.icon}" aria-hidden="true"></i>`; };
-            const name = info?.is_profile ? `@${info.username || info.uploader}` : info?.title;
+            const name = info?.is_playlist ? info.username : info?.is_profile ? `@${info.username || info.uploader}` : info?.title;
             const title = row.querySelector('.task-title');
             title.textContent = name || url.replace(/^https?:\/\/(www\.)?/, '');
             title.title = url;
@@ -753,6 +753,7 @@
 
         function previewDetail(url, info) {
             const platform = platformOf(url).name;
+            if (info.is_playlist) return `${platform} playlist, ${info.total} video${info.total === 1 ? '' : 's'}`;
             if (info.is_profile) {
                 const found = Object.entries(POST_KINDS)
                     .map(([kind, names]) => [(info.posts || []).filter(post => postKind(post) === kind).length, names])
@@ -835,6 +836,62 @@
             describeLink(card, url, data);
             status.textContent = previewDetail(url, data);
             if (data.is_profile) showProfileChoices(card, url, data);
+            if (data.is_playlist) showPlaylistFolder(card, url, data);
+            if (data.playlist_url) offerWholePlaylist(card, url, data.playlist_url);
+        }
+
+        // ─── Playlists: the folder to save in, and links to one video of a playlist ───
+        window.playlistFolders = {};
+
+        function playlistPlace() {
+            return document.getElementById('videoQuality').value === 'audio_only' ? 'Music' : 'YouTube';
+        }
+
+        function showPlaylistFolder(card, url, data) {
+            const label = document.createElement('label');
+            label.className = 'playlist-folder';
+            label.innerHTML = '<span>Folder name</span><input type="text" class="mg-input" maxlength="100" spellcheck="false"><span class="playlist-place" aria-live="polite"></span>';
+            const input = label.querySelector('input');
+            input.value = window.playlistFolders[url] ?? data.folder_name;
+            input.oninput = () => {
+                window.playlistFolders[url] = input.value;
+                markPlaylistPlaces();
+            };
+            // Enter would otherwise start the download while the name is still being typed.
+            input.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); input.blur(); } };
+            input.onblur = () => { if (!input.value.trim()) { input.value = data.folder_name; input.oninput(); } };
+            window.playlistFolders[url] = input.value;
+            card.querySelector('.task-main').append(label);
+            markPlaylistPlaces();
+        }
+
+        function markPlaylistPlaces() {
+            document.querySelectorAll('.playlist-folder').forEach(label => {
+                label.querySelector('.playlist-place').textContent = `Saved in ${playlistPlace()} > ${label.querySelector('input').value.trim() || '…'}`;
+            });
+        }
+        document.getElementById('videoQuality').addEventListener('change', markPlaylistPlaces);
+
+        function offerWholePlaylist(card, url, playlistUrl) {
+            const choices = document.createElement('div');
+            choices.className = 'mg-choices profile-choices';
+            choices.setAttribute('role', 'group');
+            choices.setAttribute('aria-label', 'What to download');
+            [['Only this video', true], ['Whole playlist', false]].forEach(([text, chosen]) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'mg-choice';
+                button.textContent = text;
+                button.setAttribute('aria-pressed', String(chosen));
+                if (!chosen) button.onclick = () => {
+                    const box = document.getElementById('url');
+                    const lines = box.value.split('\n').map(line => line.trim() === url ? playlistUrl : line);
+                    box.value = [...new Set(lines)].join('\n');
+                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                };
+                choices.append(button);
+            });
+            card.querySelector('.task-main').append(choices);
         }
 
         document.getElementById('url').addEventListener('input', () => {
@@ -888,7 +945,7 @@
                 pick.type = 'button';
                 pick.className = 'mg-choice';
                 pick.dataset.mode = 'selected';
-                pick.textContent = 'Pick posts…';
+                pick.textContent = data.is_playlist ? 'Pick videos…' : 'Pick posts…';
                 pick.onclick = () => openProfilePostPicker(card.id, url);
                 choices.append(pick);
             }
@@ -914,7 +971,7 @@
 
             window.activeProfileUrl = url;
             window.activeProfilePreviewId = previewId;
-            document.getElementById('profilePickerTitle').textContent = `Pick posts from @${data.username || data.uploader}`;
+            document.getElementById('profilePickerTitle').textContent = data.is_playlist ? `Pick videos from ${data.username}` : `Pick posts from @${data.username || data.uploader}`;
             const grid = document.getElementById('profilePickerGrid');
             grid.innerHTML = '';
             const previouslySelected = window.selectedProfileUrls?.[url] || [];
@@ -1506,6 +1563,7 @@
                     task_id: taskId,
                     profile_mode: window.profileDownloadModes?.[url] || 'all',
                     selected_urls: window.selectedProfileUrls?.[url] || null,
+                    playlist_folder: window.playlistFolders[url] || null,
                     processing_options: {
                         quality: document.getElementById('videoQuality')?.value || 'max',
                         forceH264: document.getElementById('forceH264').checked,

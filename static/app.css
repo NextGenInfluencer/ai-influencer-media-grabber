@@ -259,3 +259,8 @@ body.mg .hidden { display: none; }
   .setting-actions { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+/* Playlists on the Download screen */
+.playlist-folder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.playlist-folder .mg-input { flex: 0 1 320px; min-width: 160px; }
+.playlist-place { opacity: .7; overflow-wrap: anywhere; }
