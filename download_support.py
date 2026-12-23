@@ -807,6 +807,8 @@ def read_json_with_recovery(path, default_factory: Callable[[], Any], validate: 
 # --- Download engine updates (yt-dlp & gallery-dl only) ---------------------------------------
 
 ALLOWED_ENGINE_PACKAGES: tuple[str, str] = ('yt-dlp', 'gallery-dl')
+# yt-dlp needs the matching version of this helper to solve YouTube's checks; an old one gets downloads refused.
+YOUTUBE_HELPER = 'yt-dlp-ejs'
 ENGINE_CHECK_INTERVAL_SECONDS: int = 7 * 86400  # 1 week
 ENGINE_METADATA: dict[str, dict[str, Any]] = {
     'yt-dlp': {
@@ -914,6 +916,25 @@ def get_installed_engine_versions(python_exe: str | None = None, runner=None) ->
     return {'yt-dlp': str(data['yt-dlp']), 'gallery-dl': str(data['gallery-dl'])}
 
 
+_HELPER_PROBE = (
+    'import importlib.metadata as m, json, re; '
+    'need = [r for r in m.requires("yt-dlp") or [] if r.startswith("yt-dlp-ejs")]; '
+    'have = [d.version for d in m.distributions() if (d.metadata["Name"] or "").lower() == "yt-dlp-ejs"]; '
+    'found = re.search(r"==\\s*([\\w.]+)", need[0]) if need else None; '
+    'print(json.dumps({"need": found and found[1], "have": have[0] if have else None}))'
+)
+
+
+def youtube_helper_versions(python_exe: str | None = None, runner=None) -> dict[str, str | None]:
+    """``{'need', 'have'}`` version of yt-dlp's YouTube helper; empty when that cannot be read."""
+    try:
+        proc = _run_engine_cmd([python_exe or sys.executable, '-I', '-c', _HELPER_PROBE], runner=runner, timeout=30)
+        data = json.loads((proc.stdout or '').strip().splitlines()[-1]) if proc.returncode == 0 else {}
+        return {key: data.get(key) for key in ('need', 'have')} if isinstance(data, dict) and 'need' in data else {}
+    except (OSError, ValueError, IndexError, RuntimeError):
+        return {}
+
+
 def verify_download_engines(python_exe: str | None = None, runner=None) -> dict[str, str]:
     """Verify ``yt-dlp`` and ``gallery-dl`` by importing them and running dry ``--version`` and simulate checks."""
     exe = python_exe or sys.executable
@@ -967,6 +988,7 @@ def download_engines_status(*, python_exe: str | None = None, runner=None, now: 
         current = {'yt-dlp': getattr(yt_dlp.version, '__version__', 'unknown'), 'gallery-dl': 'unknown'}
     latest_map = dict(state.get('latest_versions') or {})
     pkg_info_map = dict(state.get('package_info') or {})
+    helper = youtube_helper_versions(python_exe=python_exe, runner=runner)
     packages: dict[str, dict[str, Any]] = {}
     has_update = False
     for pkg in ALLOWED_ENGINE_PACKAGES:
@@ -975,6 +997,8 @@ def download_engines_status(*, python_exe: str | None = None, runner=None, now: 
         lat_v = latest_map.get(pkg) or cur_v
         saved_info = pkg_info_map.get(pkg) if isinstance(pkg_info_map.get(pkg), dict) else {}
         pkg_has_update = bool(lat_v and cur_v and _engine_version_tuple(lat_v) > _engine_version_tuple(cur_v))
+        if pkg == 'yt-dlp' and helper.get('need') and helper['need'] != helper.get('have'):
+            pkg_has_update = True  # updated by an earlier version of the app, which left the helper behind
         if pkg_has_update:
             has_update = True
         packages[pkg] = {
@@ -1058,6 +1082,8 @@ def update_download_engines(packages: Any = None, *, python_exe: str | None = No
     ts = time.time() if now is None else float(now)
     previous_versions = get_installed_engine_versions(python_exe=exe, runner=runner)
 
+    helper_before = youtube_helper_versions(python_exe=exe, runner=runner) if 'yt-dlp' in targets else {}
+
     pip_cmd = [
         exe, '-m', 'pip', 'install', '--upgrade', '--no-deps',
         '--only-binary', ':all:', '--disable-pip-version-check', *targets,
@@ -1070,6 +1096,14 @@ def update_download_engines(packages: Any = None, *, python_exe: str | None = No
             detail = ((proc.stderr or '') + '\n' + (proc.stdout or '')).strip()
             failure_reason = f'pip install failed (exit {proc.returncode}): {detail[-300:]}'
         else:
+            helper = youtube_helper_versions(python_exe=exe, runner=runner) if 'yt-dlp' in targets else {}
+            if helper.get('need') and helper['need'] != helper.get('have'):
+                proc = _run_engine_cmd([
+                    exe, '-m', 'pip', 'install', '--no-deps', '--only-binary', ':all:',
+                    '--disable-pip-version-check', f"{YOUTUBE_HELPER}=={helper['need']}",
+                ], runner=runner, timeout=180)
+                if proc.returncode != 0:
+                    raise RuntimeError(f"The YouTube helper {helper['need']} could not be installed")
             verified_versions = verify_download_engines(python_exe=exe, runner=runner)
     except Exception as exc:
         failure_reason = str(exc)
@@ -1077,6 +1111,8 @@ def update_download_engines(packages: Any = None, *, python_exe: str | None = No
     state = _load_engine_state()
     if failure_reason is not None:
         rollback_pins = [f'{pkg}=={previous_versions[pkg]}' for pkg in targets if previous_versions.get(pkg)]
+        if helper_before.get('have'):
+            rollback_pins.append(f"{YOUTUBE_HELPER}=={helper_before['have']}")
         rollback_ok = False
         restored_versions = dict(previous_versions)
         if rollback_pins:

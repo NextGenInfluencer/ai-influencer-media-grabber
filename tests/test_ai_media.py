@@ -124,6 +124,35 @@ class SpeechTests(IsolatedAIMixin, unittest.TestCase):
             self.assertIs(asr.get_model(), fake_model)
         stable.load_model.assert_called_once_with('large-v3-turbo', device='cpu', download_root=str(local.parent))
 
+    def heard(self, *windows, levels=None):
+        """Language chosen when each 30 s of a recording sounds like the given {code: probability}."""
+        size = asr.WINDOW_SECONDS * asr.SAMPLE_RATE
+        samples = np.concatenate([np.full(size, level, dtype=np.float32) for level in levels or [0.5] * len(windows)])
+        with patch.object(asr, '_language_probabilities', side_effect=windows):
+            return asr.detect_main_language(samples)
+
+    def test_main_language_comes_from_the_whole_song(self):
+        greek, english = {'el': 0.99, 'en': 0.01}, {'en': 0.95, 'el': 0.02}
+        self.assertEqual(self.heard({'en': 0.55, 'ru': 0.12}, greek, greek, greek), 'el')  # instrumental intro
+        # Real numbers from a song that is half Greek, half English.
+        self.assertEqual(self.heard({'el': .47, 'en': .43}, {'en': .56, 'el': .4}, {'en': .45, 'el': .42},
+                                    {'el': .49, 'en': .46}, {'en': .86, 'el': .11}, {'en': .55, 'el': .39}), 'el')
+        self.assertEqual(self.heard(english, {'ja': 0.6, 'en': 0.2}, english, english), 'en')  # one misheard part
+        self.assertEqual(self.heard(greek), 'el')
+        self.assertIsNone(self.heard({'en': 0.2, 'fr': 0.15}))
+        self.assertEqual(self.heard(english, levels=[0.0, 0.5]), 'en')  # silence is not asked about
+
+    def test_transcribe_detects_the_language_only_on_auto(self):
+        model = MagicMock()
+        model.transcribe.return_value.to_dict.return_value = {'segments': [], 'text': ''}
+        with patch.object(asr, 'get_model', return_value=model), patch.object(asr, '_load_audio', side_effect=lambda audio: audio), \
+                patch.object(asr, 'detect_main_language', return_value='el') as detect:
+            asr.transcribe('a.wav')
+            self.assertEqual(model.transcribe.call_args.kwargs['language'], 'el')
+            asr.transcribe('a.wav', language='en')
+            self.assertEqual(model.transcribe.call_args.kwargs['language'], 'en')
+        detect.assert_called_once()
+
     def test_release_frees_a_model_that_refers_to_itself(self):
         import weakref
 
@@ -154,7 +183,8 @@ class SpeechTests(IsolatedAIMixin, unittest.TestCase):
         self.assertFalse(kwargs['vad'])
         self.assertFalse(kwargs['condition_on_previous_text'])
         self.assertIn('vad_note', result['meta'])
-        with patch.object(asr, 'get_model', return_value=model), patch.object(asr, '_silero_cached', return_value=True):
+        with patch.object(asr, 'get_model', return_value=model), patch.object(asr, '_silero_cached', return_value=True), \
+                patch.object(asr, 'detect_main_language', return_value='en'):
             result = asr.transcribe('a.wav')
         self.assertTrue(model.transcribe.call_args.kwargs['vad'])
         self.assertNotIn('vad_note', result['meta'])

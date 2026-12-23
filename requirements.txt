@@ -15,7 +15,7 @@ click==8.5.0
 curl-cffi==0.16.3
 flask==3.1.3
 frozenlist==1.8.0
-gallery-dl==1.32.19
+gallery-dl==1.32.23
 idna==3.20
 imageio-ffmpeg==0.6.0
 itsdangerous==2.2.0
@@ -43,5 +43,5 @@ waitress==3.0.2
 websockets==17.2
 werkzeug==3.1.9
 yarl==1.25.1
-yt-dlp==2026.10.21
-yt-dlp-ejs==0.8.0
+yt-dlp==2026.12.12
+yt-dlp-ejs==0.9.0
