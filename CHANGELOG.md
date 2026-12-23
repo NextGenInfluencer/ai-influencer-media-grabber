@@ -6,6 +6,7 @@ The first version of Media Grabber. It starts again from the tools that are used
 
 ### What it does
 - **Download:** single posts, reels, shorts, videos, carousels and whole profiles from Instagram, TikTok, YouTube and other sites. Posts you already have are skipped.
+- **YouTube playlists as MP3:** saved in `Music/<name>`, numbered and tagged, and only new songs are fetched next time.
 - **Saved creators:** keep a profile as a card and download only what is new since last time.
 - **Media Tools:** trim, crop, resize, compress, convert and add effects or subtitles.
 - **Captions Studio:** captions, lyrics and translation on your own PC, with the translation under each line.

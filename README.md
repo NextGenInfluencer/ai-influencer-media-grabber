@@ -18,7 +18,7 @@ There is no account and no subscription. The pictures on this page show sample f
 
 Paste one link or many. You see each one before you download it.
 
-- **YouTube videos, Shorts, playlists and channels,** as video or as MP3 when you only want the sound.
+- **YouTube videos, Shorts, playlists and channels,** as video or as MP3 when you only want the sound. A [whole playlist](#a-youtube-playlist-as-mp3) can become a music folder.
 - **A post link gets that post, and a profile link gets everything.** For less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts**.
 - **Instagram profiles are sorted for you** into Reels, Photos and Carousels, with one folder for each carousel.
 - **Save the creators you follow.** **Get new posts** downloads only what you don't have yet, and **Check all** does it for everyone on your list. Nothing is checked until you press a button.
@@ -27,6 +27,16 @@ Paste one link or many. You see each one before you download it.
 - **Private or age-restricted posts** that your own account can see work with your Firefox login or an imported `cookies.txt` file.
 
 ![Picking posts from an Instagram profile, with filters for reels, photos and carousels](assets/ui_profile.png)
+
+### A YouTube playlist as MP3
+
+1. Paste the link of a playlist and set **Quality** to **Sound only (MP3)**.
+2. Keep the playlist's name for the folder, or type your own.
+3. Press **Download**.
+
+The songs are saved in `Music\<name>`, numbered in playlist order, with the title, artist and cover picture in each file. Download the playlist again later and you get only the songs you don't have yet. Private and deleted videos are left out.
+
+If the link is for one video in a playlist, choose **Only this video** or **Whole playlist**.
 
 Sites change often, so a download that worked yesterday can fail today. When newer download tools are out, the app shows an **Update** button.
 
@@ -70,6 +80,7 @@ Your files are in `Documents\Media Grabber`:
 | What | Folder |
 | --- | --- |
 | Instagram downloads | `Instagram\<creator>\Reels`, `Photos` or `Carousels\<post>` |
+| YouTube playlists as MP3 | `Music\<playlist name>` |
 | Other downloads | `<site>\<creator>` |
 | Captions Studio videos | `Exports\Captions Studio` |
 | Media Tools results | `Exports\Media Tools` |
