@@ -235,6 +235,8 @@ class ExitControl:
         """End windows, jobs, helpers, icon and server. Returns only if someone chose to stay."""
         if not self._exit_lock.acquire(blocking=False):
             return False
+        limit = threading.Timer(HARD_LIMIT, self._stop_process)
+        limit.daemon = True
         try:
             self.ending = True
             if self.question:
@@ -242,8 +244,6 @@ class ExitControl:
             if not self.close_app_windows():
                 self.ending = False
                 return False
-            limit = threading.Timer(HARD_LIMIT, self._stop_process)
-            limit.daemon = True
             limit.start()
             self._attempt(self.cancel)
             deadline = time.monotonic() + CLEANUP_SECONDS
@@ -252,6 +252,7 @@ class ExitControl:
             self._attempt(self.release)
             self.end_now()
         finally:
+            limit.cancel()
             self._exit_lock.release()
 
     def end_now(self):

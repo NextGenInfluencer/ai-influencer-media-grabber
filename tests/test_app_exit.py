@@ -176,6 +176,13 @@ class ExitControlTests(unittest.TestCase):
         self.control.exit()
         self.ended.assert_called_with(0)
 
+    def test_time_limit_ends_with_the_exit(self):
+        with patch.object(app_exit, 'HARD_LIMIT', 0.2):
+            self.control.exit()
+            self.ended.reset_mock()
+            time.sleep(0.5)
+        self.ended.assert_not_called()
+
     def test_open_brings_the_window_forward_or_opens_one(self):
         self.control.show_window()
         self.control.open_window.assert_called_once()
