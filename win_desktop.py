@@ -277,31 +277,32 @@ class Question:
         self._hwnd = None
         self._dismissed = False
 
-    def ask(self, heading, text, checkbox=None, cancel=False):
+    def ask(self, heading, text, checkbox=None, cancel=False, owner=None):
         """Return ``('exit' | 'keep' | 'cancel' | 'dismissed', remember?)``.
 
         ``cancel`` adds that button. Without it, closing the dialog keeps the app running.
+        ``owner``: the window to ask in front of; it does not react until the question is answered.
         """
         self._dismissed = False
-        picked, remember = self._show(heading, text, checkbox, cancel)
+        picked, remember = self._show(heading, text, checkbox, cancel, owner)
         if self._dismissed:
             return 'dismissed', False
         if picked == 'cancel':
             return ('cancel' if cancel else 'keep'), False
         return picked, remember
 
-    def _show(self, heading, text, checkbox, cancel):
+    def _show(self, heading, text, checkbox, cancel, owner):
         _sharp_on_scaled_screens()
         try:
-            return self._task_dialog(heading, text, checkbox, cancel)
+            return self._task_dialog(heading, text, checkbox, cancel, owner)
         except (AttributeError, OSError) as exc:
             print(f'[exit] Using a simple question: {exc}', flush=True)
-            hint = 'Yes exits. No keeps it running.' + (' Cancel opens the window again.' if cancel else '')
-            answer = MessageBox(None, f'{heading}\n\n{text}\n\n{hint}', self.title,
+            hint = 'Yes exits. No keeps it running.' + (' Cancel goes back to the app.' if cancel else '')
+            answer = MessageBox(owner, f'{heading}\n\n{text}\n\n{hint}', self.title,
                                 (0x3 if cancel else 0x4) | 0x20 | 0x100 | 0x10000 | 0x40000)  # default no, in front
             return {6: 'exit', 7: 'keep'}.get(answer, 'cancel'), False
 
-    def _task_dialog(self, heading, text, checkbox, cancel):
+    def _task_dialog(self, heading, text, checkbox, cancel, owner):
         show = ctypes.WinDLL('comctl32').TaskDialogIndirect
         show.restype = ctypes.c_long
         show.argtypes = [ctypes.POINTER(TASKDIALOGCONFIG), ctypes.POINTER(ctypes.c_int), ctypes.c_void_p,
@@ -310,7 +311,8 @@ class Question:
         def created(hwnd, message, *_):
             if message == 0:  # TDN_CREATED
                 self._hwnd = hwnd
-                SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x43)  # topmost, same place and size, shown
+                if not owner:
+                    SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x43)  # topmost, same place and size, shown
                 to_front(hwnd)
                 if self._dismissed:
                     PostMessage(hwnd, WM_CLOSE, 0, 0)
@@ -323,7 +325,8 @@ class Question:
         buttons = (TASKDIALOG_BUTTON * len(choices))(*choices)
         icon = LoadImage(None, self.icon_path, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10)
         config = TASKDIALOGCONFIG(
-            cbSize=ctypes.sizeof(TASKDIALOGCONFIG), dwFlags=0x8 | (0x2 if icon else 0), pszWindowTitle=self.title,
+            cbSize=ctypes.sizeof(TASKDIALOGCONFIG), hwndParent=owner,
+            dwFlags=0x8 | (0x2 if icon else 0) | (0x1000 if owner else 0), pszWindowTitle=self.title,
             hMainIcon=icon, pszMainInstruction=heading, pszContent=text, cButtons=len(choices), pButtons=buttons,
             nDefaultButton=KEEP_BUTTON, pszVerificationText=checkbox, pfCallback=callback)
         pressed, ticked = ctypes.c_int(), wintypes.BOOL()

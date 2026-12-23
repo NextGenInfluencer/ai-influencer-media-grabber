@@ -8,6 +8,14 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
     <title>{{ app_title }}</title>
     <script>
+        // Choices made before the app had its own window: fill them in once, without replacing newer ones.
+        (function (saved) {
+            if (localStorage.getItem('mg.choicesTakenOver')) return;
+            for (const [name, value] of Object.entries(saved)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+            localStorage.setItem('mg.choicesTakenOver', '1');
+        })({{ saved_choices|tojson }});
+    </script>
+    <script>
         (function () {
             const nativeFetch = window.fetch.bind(window);
             window.__nativeFetch = nativeFetch;
@@ -459,6 +467,10 @@
                             <option value="keep">Keep running</option>
                             <option value="exit">Exit</option>
                         </select>
+                    </div>
+                    <div class="setting" id="browserWindowRow" hidden>
+                        <div><h2>App window</h2><p>The app is using your browser, because this PC does not have Microsoft Edge WebView2. With it, the app gets its own window.</p></div>
+                        <a class="mg-btn" href="https://developer.microsoft.com/microsoft-edge/webview2/#download" target="_blank" rel="noopener">Get it from Microsoft</a>
                     </div>
                     <div class="setting">
                         <div><h2>Quit</h2><p>Closes the app and everything it runs in the background.</p></div>
@@ -2342,7 +2354,8 @@
 
         async function loadCloseChoice() {
             try {
-                const { available, choice } = await (await fetch('/api/close_choice')).json();
+                const { available, choice, browser } = await (await fetch('/api/close_choice')).json();
+                document.getElementById('browserWindowRow').hidden = !browser;
                 document.getElementById('closeChoiceRow').hidden = !available;
                 document.getElementById('closeChoice').value = choice;
             } catch (e) { console.warn('Could not read the close setting', e); }

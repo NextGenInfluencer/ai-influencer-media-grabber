@@ -101,16 +101,29 @@ class WindowTracker:
             return True
 
 
+_settings_lock = threading.Lock()
+
+
+def load_settings(path):
+    return read_json_with_recovery(path, dict, lambda value: isinstance(value, dict)) if os.path.exists(path) else {}
+
+
+def save_setting(path, name, value):
+    with _settings_lock:
+        settings = load_settings(path)
+        if settings.get(name) != value:
+            write_json_with_backup(path, {**settings, name: value}, lambda data: isinstance(data, dict))
+
+
 def load_choice(path):
-    data = read_json_with_recovery(path, dict, lambda value: isinstance(value, dict)) if os.path.exists(path) else {}
-    return data.get('on_close') if data.get('on_close') in CHOICES else 'ask'
+    choice = load_settings(path).get('on_close')
+    return choice if choice in CHOICES else 'ask'
 
 
 def save_choice(path, choice):
     if choice not in CHOICES:
         raise ValueError('Choose ask, keep or exit.')
-    data = read_json_with_recovery(path, dict, lambda value: isinstance(value, dict)) if os.path.exists(path) else {}
-    write_json_with_backup(path, {**data, 'on_close': choice}, lambda value: isinstance(value, dict))
+    save_setting(path, 'on_close', choice)
 
 
 # Choices the pages keep in the browser. "setting_browser" is only which login to use, never the login itself.
@@ -130,12 +143,14 @@ def save_preferences(path, values):
     return kept
 
 
-def question_text(work, waiting=0):
+def question_text(work, waiting=0, unsaved=False):
     lines = []
     if work:
         lines.append(f'Still running: {", ".join(work)}. Exiting stops {"it" if len(work) == 1 else "them"}.')
     if waiting:
         lines.append(f'{waiting} link{"" if waiting == 1 else "s"} still waiting in the list will not start.')
+    if unsaved:
+        lines.append('Captions Studio has changes that are not saved. Exiting loses them.')
     lines.append('If you keep it running, it waits next to the clock, under the ^\u00a0arrow.')
     return '\n\n'.join(lines)
 
@@ -158,6 +173,9 @@ def helpers_to_stop(processes, root, really_child=lambda pid, parent: True):
     return found
 
 
+PAGE_STATE = '[window.waitingDownloads ? window.waitingDownloads() : 0, Boolean(window.hasUnsavedChanges && window.hasUnsavedChanges())]'
+
+
 class ExitControl:
     """Connects the app's jobs with its windows, the exit question and the icon by the clock.
 
@@ -172,6 +190,7 @@ class ExitControl:
         self.title, self.page_titles, self.open_window = title, tuple(page_titles) or (title,), open_window
         self.pages = WindowTracker()
         self.windows = self.tray = self.question = None
+        self.own = None            # the app's own window (own_window.OwnWindow), or None: a browser shows the app
         self.ending = False
         self._own_windows = {}      # window -> its process; a title can change while a page loads
         self._open_lock = threading.Lock()
@@ -194,7 +213,14 @@ class ExitControl:
         self.tray.start()
         threading.Thread(target=self._watch, args=(tip,), name='app-windows', daemon=True).start()
 
+    def use_browser(self):
+        """The own window cannot be shown on this PC."""
+        self.own = None
+        self.show_window()
+
     def app_windows(self):
+        if self.own:
+            return [self.own.hwnd] if self.own.visible() else []
         if not self.windows:
             return []
         for hwnd in self.windows.app_windows(self.page_titles):
@@ -217,6 +243,8 @@ class ExitControl:
                 print(f'[exit] {exc}', flush=True)
 
     def _look(self):
+        if self.own:
+            return  # it tells the app itself when X is clicked
         with self._open_lock:
             windows = self.app_windows()
             started = [hwnd for hwnd in windows if hwnd not in self._before_start]
@@ -237,6 +265,10 @@ class ExitControl:
         with self._open_lock:
             if self.ending:
                 return
+            if self.own:
+                # The pages stay loaded while the window is hidden, so only a wanted screen changes anything.
+                self.own.show('/' if title else safe_place(place) if place != '/' else None)
+                return
             found = self.app_windows()
             if title and found:
                 found = self.windows.app_windows((title,))
@@ -253,12 +285,13 @@ class ExitControl:
 
     # --- Questions ---
 
-    def _ask(self, checkbox=None, waiting=0, cancel=False):
+    def _ask(self, checkbox=None, waiting=0, cancel=False, unsaved=False):
         """('exit' | 'keep' | 'cancel' | 'dismissed', remember?), or None when the question is already on screen."""
         if not self._question_lock.acquire(blocking=False):
             return None
         try:
-            return self.question.ask('Exit Media Grabber?', question_text(self.work(), waiting), checkbox, cancel)
+            return self.question.ask('Exit Media Grabber?', question_text(self.work(), waiting, unsaved), checkbox, cancel,
+                                     self.own.hwnd if self.own and self.own.visible() else None)
         finally:
             self._question_lock.release()
 
@@ -281,9 +314,36 @@ class ExitControl:
         if picked == 'exit':
             self.exit()
 
+    def page_state(self):
+        """(links waiting in the list, unsaved captions?) of the app's own window."""
+        state = self.own.run_script(PAGE_STATE) if self.own else None
+        return (int(state[0]), bool(state[1])) if isinstance(state, list) and len(state) == 2 else (0, False)
+
+    def close_clicked(self):
+        """X on the app's own window. It stays open behind the question."""
+        choice = load_choice(self.settings_path)
+        if choice == 'keep':
+            self.own.hide()
+            return
+        waiting, unsaved = self.page_state()
+        if choice == 'exit' and not (self.work() or waiting or unsaved):
+            self.exit()
+            return
+        answer = self._ask('Remember my choice' if choice == 'ask' else None, waiting, cancel=True, unsaved=unsaved)
+        if answer is None:
+            return
+        picked, remember = answer
+        if remember and picked in ('exit', 'keep'):
+            save_choice(self.settings_path, picked)
+        if picked == 'keep':
+            self.own.hide()
+        elif picked == 'exit':
+            self.exit()
+
     def exit_from_tray(self):
-        if self.work():
-            answer = self._ask()
+        waiting, unsaved = self.page_state()
+        if self.work() or waiting or unsaved:
+            answer = self._ask(waiting=waiting, unsaved=unsaved)
             if answer is None or answer[0] != 'exit':
                 return
         self.exit()
@@ -292,6 +352,9 @@ class ExitControl:
 
     def close_app_windows(self):
         """Close the app windows. False when someone chose to stay on a page with unsaved changes."""
+        if self.own:
+            self.own.hide()  # unsaved changes were part of the question; the page itself does not ask again
+            return True
         if not self.windows:
             return True
         asked = time.monotonic()
@@ -333,7 +396,9 @@ class ExitControl:
         """Without questions or waiting: Windows, the installer or the launcher is closing the app."""
         self.ending = True
         self._attempt(self.cancel)
-        if self.windows:
+        if self.own:
+            self._attempt(self.own.close)
+        elif self.windows:
             self._attempt(lambda: self.windows.close_windows(self.app_windows()))
         self._attempt(self.stop_helpers)
         self._stop_process()
