@@ -120,10 +120,14 @@ class LibraryTests(unittest.TestCase):
         model = self.root / 'models' / 'preview.png'
         model.parent.mkdir(exist_ok=True)
         Image.new('RGB', (8, 8)).save(model)
+        profile_picture = self.root / 'creators' / ('b' * 32 + '.jpg')
+        profile_picture.parent.mkdir(exist_ok=True)
+        Image.new('RGB', (8, 8)).save(profile_picture)
         self.module.save_url_shortcut(str(clip), 'https://www.tiktok.com/@dancer/video/1')
         items = self.gallery()
         self.assertNotIn(str(inner), items)
         self.assertNotIn(str(model), items)
+        self.assertNotIn(str(profile_picture), items)
         self.assertEqual((items[str(old_export)]['category'], items[str(old_export)]['title']), ('export', 'Summer song'))
         item = items[str(clip)]
         self.assertEqual((item['category'], item['uploader'], item['source_url']),

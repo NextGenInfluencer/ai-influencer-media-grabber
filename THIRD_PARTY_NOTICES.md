@@ -49,7 +49,7 @@ Versions are the ones pinned in `requirements*.txt` for this release.
 
 | Component | License | File |
 |---|---|---|
-| Font Awesome Free 6.4.0 | Icons CC BY 4.0, fonts SIL OFL 1.1, code MIT | `static/vendor/FONTAWESOME-LICENSE.txt` |
+| Font Awesome Free 6.7.2 | Icons CC BY 4.0, fonts SIL OFL 1.1, code MIT | `static/vendor/FONTAWESOME-LICENSE.txt` |
 | Bangers, Black Han Sans, Lobster, Montserrat, Noto Sans KR, Oswald, Roboto fonts | SIL Open Font License 1.1 | `static/fonts/*-OFL.txt` |
 
 ## Optional: AI Engine Pack (installed only after you accept the notice)

@@ -40,7 +40,7 @@ PROJECTS = 'Caption Projects'
 STOCK = 'Stock Media'
 POST_TYPES = {'Reels': 'reel', 'Photos': 'photo', 'Carousels': 'carousel'}
 # App data that is never the user's media.
-INTERNAL_FOLDERS = frozenset({'cookies', 'models', 'engines', 'cache', 'Fonts'})
+INTERNAL_FOLDERS = frozenset({'cookies', 'models', 'engines', 'cache', 'creators', 'Fonts'})
 
 _MAX_STEM = 100
 _name_lock = threading.Lock()
