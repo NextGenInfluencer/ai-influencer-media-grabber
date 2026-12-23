@@ -129,6 +129,9 @@ body:not(.has-lines) .hasLines{display:none!important}
 .translateBar label{flex:none}
 #editor .translateBar select{flex:1;border:0;padding:0 4px;color:var(--tr);font-weight:600;font-size:14px;background:none}
 .onVideo{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft)}
+body:not(.has-lines) .lyricsOffer{display:none}
+.lyricsOffer button{white-space:nowrap;flex:none}
+.lyricsOffer{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;background:var(--line);border-radius:10px;padding:6px 6px 6px 12px}
 #findReplaceBar{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
 .searchRow{display:flex;align-items:center;gap:10px}#cueCountBadge{flex:none;font-size:13px;color:var(--soft)}
 #cueList{flex:1;overflow:auto;padding:0 8px 16px;scroll-padding:12px}
@@ -141,7 +144,8 @@ body:not(.has-lines) .hasLines{display:none!important}
 .cueText{font-weight:600}.cueTranslation{color:var(--tr)}
 .cueTranslation.empty{color:#8b8e95}
 .cue.pending .cueTranslation::after{content:"Check";margin-left:8px;color:#2a1c00;background:var(--check);border-radius:5px;padding:1px 6px;font-size:12px;font-weight:600}
-.cue.unsure .cueTime::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--check);margin:6px 0 0 5px}
+#editor .cue.unsure .cueTime{display:flex;flex-direction:column;align-items:flex-start}
+.cue.unsure .cueTime::after{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--check);margin:5px 0 0 1px}
 .cue.active :is(.cueText,.cueTranslation){display:none}
 .lineEditor{display:flex;flex-direction:column}
 #editor .lineEditor textarea{background:none;border:0;border-radius:4px;padding:0;min-height:0;line-height:1.45;resize:none;overflow:hidden;font-weight:600}

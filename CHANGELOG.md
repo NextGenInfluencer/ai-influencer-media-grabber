@@ -6,6 +6,8 @@
   - The timeline has separate rows for the original, the translation, video, sound and music. A video clip's right end can be dragged, and a corner dot on the caption changes the text size.
   - One **Update video** button replaces the separate Apply buttons, and a start screen lists recent projects and downloads.
   - Caption looks no longer switch sound bars on or off.
+  - After the app has listened to a video, **Paste lyrics** swaps in your own words and keeps the time of every word it heard, even when your lines break in other places. Only lines it is unsure about get a yellow dot.
+  - **Fixed:** matching pasted lyrics assumed English when the language was set to be detected.
 - **New layout for the whole app** (`templates/index.html`, `static/app.css`, `static/app_shell.css`). Five places in the menu: Download, Media Tools, Captions Studio, Metadata Cleaner and Library, with Settings at the bottom. The top bar, the Tasks side panel and duplicate buttons are gone, and every screen uses one plain style.
 - **Download** shows previews and progress in one list under the link box. A profile link downloads everything unless you choose photos, videos, reels or picked posts, and the picker can filter by reels, photos and carousels.
 - **Media Tools** starts with one place to drop a file, then shows the preview beside Shape, File, Look, Sound and Subtitles. Trim by dragging the ends of the bar under the video.

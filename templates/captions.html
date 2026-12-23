@@ -55,6 +55,7 @@
       <div class="paneHead"><h1>Captions</h1>
         <button id="openGetCaptions" type="button" class="hasLines">New captions</button>
         <details class="menu hasLines"><summary>Tidy up</summary><div class="menuPanel right toolbar">
+          <button id="lyricsMenu" type="button">Paste the right lyrics</button>
           <button id="toggleFindReplace" type="button">Find and replace</button>
           <button id="nextReview" type="button">Next line to check</button>
           <hr>
@@ -79,6 +80,7 @@
       </div>
       <div class="onVideo hasLines"><span>On video</span><div class="seg" role="group" aria-label="Captions shown on the video"><button type="button" data-track="both">Both</button><button type="button" data-track="original">Original</button><button type="button" data-track="translation">Translation</button></div>
         <select id="track_mode" hidden aria-hidden="true"><option value="original">Original</option><option value="translation">Translation</option><option value="both">Both</option></select></div>
+      <div id="lyricsOffer" class="lyricsOffer" hidden><span>Have the right lyrics? The timing stays.</span><button id="fixWithLyrics" type="button">Paste lyrics</button></div>
       <div id="findReplaceBar" hidden><input id="cueFindInput" type="text" placeholder="Find" aria-label="Find"><input id="cueReplaceInput" type="text" placeholder="Replace with" aria-label="Replace with"><button id="cueReplaceAllBtn" type="button">Replace all</button></div>
       <div class="searchRow hasLines"><input id="cueSearch" type="search" placeholder="Search your captions" aria-label="Search your captions"><span id="cueCountBadge"></span></div>
     </div>
@@ -352,12 +354,13 @@
 
 <dialog id="lyricsDialog"><h2>Paste your lyrics</h2><p class="dialogStatus" role="status"></p>
   <textarea id="lyrics" rows="11" maxlength="50000" placeholder="One caption per line" aria-label="Lyrics"></textarea>
+  <p id="lyricsHint" class="hint" hidden>Your words replace the ones the app heard, and each word keeps its time. Undo brings the old captions back.</p>
   <label class="field"><span>Sung in</span><select id="alignLanguage"><option value="auto">Detect the language</option><option value="en-el">Greek + English</option><option value="ko-el">Korean + Greek</option><option value="en-ko">Korean + English</option><option value="en-fr">French + English</option><option value="en-fr-ko">English + French + Korean</option>{% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
   <details><summary>More options</summary>
     <div class="two"><label class="field"><span>Only from (s)</span><input id="alignStart" type="number" min="0" step=".01"></label><label class="field"><span>To (s)</span><input id="alignEnd" type="number" min="0" step=".01"></label></div>
     <div class="row"><button id="useCurrentLyrics" type="button">Load my captions here</button><button id="clearLyricsDraft" type="button">Clear</button><button id="resumeLyrics" type="button">Continue a stopped match</button><button id="reviewLyrics" type="button" hidden>See the last result</button><button id="applyLyrics" type="button">Space lines evenly, no listening</button></div>
   </details>
-  <div class="row end"><button id="cancelLyrics" type="button">Cancel</button><button id="correctLyrics" type="button" class="hasLines" title="Keeps the timing you have and replaces the words">Only fix the words</button><button id="alignLyrics" type="button" class="primary">Match to the singing</button></div></dialog>
+  <div class="row end"><button id="cancelLyrics" type="button">Cancel</button><button id="alignLyrics" type="button" class="primary">Match to the singing</button><button id="correctLyrics" type="button" class="hasLines">Use my words, keep the timing</button></div></dialog>
 
 <dialog id="translationPanel"><h2>Translation options</h2><p class="dialogStatus" role="status"></p>
   <label class="field"><span>What is it about? (optional)</span><textarea id="translationNotes" rows="3" maxlength="4000" placeholder="A breakup song, sung to a friend"></textarea></label>

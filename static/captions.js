@@ -618,6 +618,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         drawTimeline();drawList();fillSelection();drawDownloads();drawCaption();drawKaraokeSummary();drawComposition();
         document.body?.classList.toggle('has-lines',project.cues.length>0);
         $('reviewLyrics').hidden=!project.lyric_proposal;
+        $('lyricsOffer').hidden=project.timing!=='automatic'||!project.cues.length;
     }
     function poll() {
         clearTimeout(pollTimer);
@@ -2748,7 +2749,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(!project)return;
         $('alignStart').value=0;
         $('alignEnd').value=project.duration.toFixed(3);
-        $('alignLanguage').value=$('language').value||'en';
+        $('alignLanguage').value=$('language').value||'auto';
         const draft=readDraft('lyrics');
         if(draft&&draft.text) {
             $('lyrics').value=draft.text;
@@ -2756,8 +2757,14 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(draft.start!==undefined)$('alignStart').value=draft.start;
             if(draft.end!==undefined)$('alignEnd').value=draft.end;
         }
+        // With captions already timed, keeping that timing is the usual choice. Otherwise the app has to listen.
+        const timed=project.cues.length>0;
+        $('correctLyrics').classList.toggle('primary',timed);$('alignLyrics').classList.toggle('primary',!timed);
+        $('alignLyrics').textContent=timed?'Listen again and match':'Match to the singing';
+        $('lyricsHint').hidden=!timed;
         $('lyricsDialog').showModal();
     };
+    $('fixWithLyrics').onclick=$('lyricsMenu').onclick=()=>$('paste').onclick();
     $('useCurrentLyrics').onclick=()=>{
         $('lyrics').value=project.cues.map(c=>c.text).join('\n');
         saveLyricsDraft();
@@ -2765,7 +2772,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('correctLyrics').onclick=act(async()=>{
         if(!$('lyrics').value.trim())throw Error('Paste your correct lyrics first.');
         if(!project.cues?.length)throw Error('Transcribe the audio or import subtitles first so we have line timings to match.');
-        const options={text:$('lyrics').value,language:$('alignLanguage').value,start:Number($('alignStart').value),end:Number($('alignEnd').value),review:true};
+        const options={text:$('lyrics').value,language:$('alignLanguage').value,start:Number($('alignStart').value),end:Number($('alignEnd').value)};
         $('correctLyrics').disabled=true;
         try {checkpoint();await job('correct-lyrics',options);$('lyricsDialog').close();}
         finally {$('correctLyrics').disabled=false;}
