@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="/static/app_shell.css?v=6.0">
     <link rel="stylesheet" href="/static/app.css?v=6.0">
     <link rel="stylesheet" href="/static/library.css?v=1">
+    <link rel="stylesheet" href="/static/creators.css?v=1">
     <link rel="stylesheet" href="/static/ai_setup.css?v=6.0">
     <script src="/static/app_shell.js?v=6.0" defer></script>
     <script src="/static/ai_setup.js?v=5.0" defer></script>
@@ -146,6 +147,9 @@
                         </details>
                         <input type="hidden" id="filename" name="filename">
                     </form>
+
+                    <!-- Saved creators (filled by static/creators.js) -->
+                    <section id="creators" class="creators" aria-labelledby="creatorsTitle" hidden></section>
 
                     <section class="queue" aria-labelledby="queueTitle">
                         <div class="queue-head">
@@ -505,6 +509,7 @@
 
     <script src="{{ url_for('static', filename='media_stream.js') }}"></script>
     <script src="/static/library.js?v=1"></script>
+    <script src="/static/creators.js?v=1"></script>
     <!-- Scripts -->
     <script>
         // ─── Browser Modal State ───
@@ -888,6 +893,7 @@
                 choices.append(pick);
             }
             card.querySelector('.task-main').append(choices);
+            window.offerCreator?.(card, url, data);
             markProfileMode(card.id, window.profileDownloadModes[url]);
         }
 
@@ -1247,6 +1253,7 @@
             if (state === 'queued' || state === 'running') return;
             row.querySelector('.task-stop')?.remove();
             if (state === 'done') row.querySelector('.task-progress').style.width = '100%';
+            window.creatorDownloadEnded?.(row.dataset.url);
         }
 
         function taskButton(label, onclick, className = '') {
@@ -1410,6 +1417,7 @@
                                 );
                                 row.querySelector('.task-main').append(actions);
                             }
+                            window.offerCreator?.(row, row.dataset.url, linkPreviews[row.dataset.url]);
                             window.loadGallery?.();
                             window.loadHistory?.();
                             finished = true;
@@ -1486,6 +1494,52 @@
             updateQueueCount();
         }
 
+        /** Put links in the download list with the settings chosen on the screen. */
+        function queueDownloads(urls, extra = {}) {
+            const rows = urls.map(url => {
+                const taskId = generateUUID();
+                const payload = {
+                    url,
+                    path: document.getElementById('path').value,
+                    filename: document.getElementById('filename').value,
+                    browser: document.getElementById('browser').value,
+                    task_id: taskId,
+                    profile_mode: window.profileDownloadModes?.[url] || 'all',
+                    selected_urls: window.selectedProfileUrls?.[url] || null,
+                    processing_options: {
+                        quality: document.getElementById('videoQuality')?.value || 'max',
+                        forceH264: document.getElementById('forceH264').checked,
+                        extractFrame: document.getElementById('extractFrame').checked,
+                        aiBypass: document.getElementById('aiBypass').checked,
+                        identifySong: document.getElementById('identifySong').checked,
+                        transcribeAudio: document.getElementById('transcribeAudio').checked,
+                        burn_subtitles: document.getElementById('burnSubtitles').checked,
+                        export_subtitles: document.getElementById('exportSubtitlesDownloader').checked
+                    },
+                    ...extra
+                };
+                downloadQueue.push({ taskId, payload, cancelled: false });
+                return createTaskRow(taskId, url);
+            });
+            document.getElementById('queueContainer').prepend(...rows);
+            updateQueueCount();
+            processQueue();
+            return rows;
+        }
+
+        /** One row that downloads several posts, under a title of its own. */
+        window.queuePosts = (urls, title, thumbnail) => {
+            const links = urls.join('\n');
+            linkPreviews[links] = { title, thumbnail };
+            return queueDownloads([links], { skip_downloaded: true })[0];
+        };
+        window.queueProfile = (url, info) => {
+            linkPreviews[url] ??= info;
+            delete window.profileDownloadModes[url];
+            delete window.selectedProfileUrls[url];
+            return queueDownloads([url])[0];
+        };
+
         document.getElementById('downloadForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const urls = [...new Set(linksInBox())];
@@ -1497,44 +1551,16 @@
             // First download only: the download & copyright notice (stored after acceptance).
             if (!(await window.ensureNoticeAccepted('download_copyright'))) return;
 
-            const newRows = [];
-            urls.forEach(singleUrl => {
-                const taskId = generateUUID();
-                
-                const payload = {
-                    url: singleUrl,
-                    path: document.getElementById('path').value,
-                    filename: document.getElementById('filename').value,
-                    browser: document.getElementById('browser').value,
-                    task_id: taskId,
-                    profile_mode: window.profileDownloadModes?.[singleUrl] || 'all',
-                    selected_urls: window.selectedProfileUrls?.[singleUrl] || null,
-                    processing_options: {
-                        quality: document.getElementById('videoQuality')?.value || 'max',
-                        forceH264: document.getElementById('forceH264').checked,
-                        extractFrame: document.getElementById('extractFrame').checked,
-                        aiBypass: document.getElementById('aiBypass').checked,
-                        identifySong: document.getElementById('identifySong').checked,
-                        transcribeAudio: document.getElementById('transcribeAudio').checked,
-                        burn_subtitles: document.getElementById('burnSubtitles').checked,
-                        export_subtitles: document.getElementById('exportSubtitlesDownloader').checked
-                    }
-                };
-
+            urls.forEach(url => {
                 document.querySelectorAll('#queueContainer .is-preview').forEach(card => {
-                    if (card.dataset.url === singleUrl) card.remove();
+                    if (card.dataset.url === url) card.remove();
                 });
-                newRows.push(createTaskRow(taskId, singleUrl));
-
-                downloadQueue.push({ taskId, payload, cancelled: false });
             });
-            document.getElementById('queueContainer').prepend(...newRows);
+            queueDownloads(urls);
 
             document.getElementById('url').value = '';
             updateUrlBadges();
             processedUrls.clear();
-            updateQueueCount();
-            processQueue();
         });
 
         // ─── Media Tools ───

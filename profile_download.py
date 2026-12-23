@@ -245,6 +245,7 @@ def preview_collection(url: str, browser=None) -> dict:
         'username': listing['username'],
         'title': listing['title'],
         'uploader': listing['username'],
+        'creator': listing.get('creator') or listing['username'],  # names the folder of the downloads
         'thumbnail': listing.get('avatar') or next((post['thumbnail'] for post in posts if post['thumbnail']), ''),
         'duration': 0,
         'post_count': len(posts),
