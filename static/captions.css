@@ -88,10 +88,11 @@ body.studio{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hi
 .no-project .needsProject{display:none!important}
 .busyOnly{display:none!important}.is-busy .busyOnly{display:inline-flex!important}
 .notice{flex:none;background:var(--check);color:#2a1c00;padding:8px 16px;font-weight:600;display:flex;gap:12px;align-items:center}
-.statusLine{flex:none;padding:6px 16px 7px;background:var(--panel);font-size:13px;color:#d6d7da;border-top:1px solid var(--ground);position:relative}
-.studio .statusLine:empty{display:none}
+/* The line keeps its height while it is empty, so a message never moves the buttons under it. */
+.statusLine{flex:none;box-sizing:border-box;min-height:34px;display:flex;align-items:center;padding:4px 16px;background:var(--panel);font-size:13px;color:#d6d7da;border-top:1px solid var(--ground);position:relative}
+.studio.no-project .statusLine:empty{display:none}
 .statusLine.error{background:#5a2320;color:#fff}
-.statusLine button{margin-left:10px;min-height:28px;border:0;border-radius:7px;background:var(--ink);color:var(--ground);font-family:inherit;font-size:13px;font-weight:600;padding:0 12px;cursor:pointer}
+.statusLine button{margin-left:10px;min-height:24px;border:0;border-radius:7px;background:var(--ink);color:var(--ground);font-family:inherit;font-size:13px;font-weight:600;padding:0 12px;cursor:pointer}
 .is-busy .statusLine::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--go);animation:working 1.4s ease-in-out infinite alternate}
 @keyframes working{to{left:70%}}
 @media(prefers-reduced-motion:reduce){.is-busy .statusLine::after{animation:none;width:100%}}
