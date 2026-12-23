@@ -2,6 +2,10 @@ from pathlib import Path
 # Apply staged files before importing application dependencies.
 if __name__ == '__main__':
     import os as _os, sys as _sys
+    import one_copy
+    if not one_copy.claim():
+        print('Media Grabber is already running.', flush=True)
+        _sys.exit(0)
     from safe_update import apply_pending
     if apply_pending(_os.path.dirname(_os.path.abspath(__file__))):
         if _os.name == 'nt':
@@ -45,6 +49,7 @@ from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredE
                               read_json_with_recovery, wants_playlist, write_json_with_backup,
                               check_download_engines, download_engines_status,
                               update_download_engines, validate_engine_packages)
+import one_copy
 import playlist_music
 from profile_download import MAX_CONSECUTIVE_FAILURES, expand_collection, is_collection_url, preview_collection, tiktok_username
 from ai_runtime import segments_to_srt, translate_srt
@@ -53,7 +58,7 @@ import creator_composition
 import creators
 import quick_download
 import saved_work
-from app_exit import CHOICES, ExitControl, load_choice, save_choice
+from app_exit import CHOICES, ExitControl, load_choice, save_choice, save_preferences
 from assets import hwaccel
 from typing import Any, Optional, cast
 
@@ -678,7 +683,7 @@ def protect_local_service():
     origin = request.headers.get('Origin')
     if origin and origin != request.host_url.rstrip('/'):
         abort(403)
-    if request.path.startswith('/api/') and request.path != '/api/health_check':
+    if request.path.startswith('/api/') and request.path not in {'/api/health_check', '/api/open_window'}:
         if not session.get('authorized'):
             abort(403)
         if request.method not in {'GET', 'HEAD'} and request.headers.get('X-Media-Token') != session.get('api_token'):
@@ -728,12 +733,13 @@ def shazam_file(audio_path):
         print("Shazam error:", str(e) or type(e).__name__)
         return None
 
-APP_VERSION = "1.0.1"
-PORT = int(os.environ.get("MEDIA_GRABBER_PORT") or 5000)
+APP_VERSION = "1.0.2"
+PORT = one_copy.port()
 # The window titles are how the app finds its own windows, so a copy on another port must not share them.
 APP_TITLE = "Media Grabber" if PORT == 5000 else f"Media Grabber {PORT}"
 CAPTIONS_TITLE = f"Captions Studio \u2014 {APP_TITLE}"
 APP_SETTINGS_FILE = os.path.join(DEFAULT_SAVE_DIR, 'app_settings.json')
+PREFERENCES_FILE = os.path.join(DEFAULT_SAVE_DIR, 'page_preferences.json')
 SERVER_START_TIME = time.time()
 
 # --- Active Job & Auto-Shutdown Watchdog State ---
@@ -807,7 +813,7 @@ def tray_tip():
     return f"{APP_TITLE}: {'downloading' if any('download' in item and 'tools' not in item for item in work) else 'working'}"
 
 exit_control = ExitControl(APP_SETTINGS_FILE, running_work, stop_all_work, release_ai_models, APP_TITLE,
-                           (APP_TITLE, CAPTIONS_TITLE), lambda: open_desktop_window())
+                           (APP_TITLE, CAPTIONS_TITLE), lambda place: open_desktop_window(f'http://127.0.0.1:{PORT}{place}'))
 
 @app.context_processor
 def window_titles():
@@ -1657,7 +1663,7 @@ _link_for_page: dict[str, Any] = {'link': None, 'until': 0.0}
 def fill_in_link(link):
     """Show the Download screen with the link in the box, not started. The page picks it up with its heartbeat."""
     _link_for_page.update(link=link, until=time.time() + 60)
-    exit_control.show_window(APP_TITLE)
+    exit_control.show_window(title=APP_TITLE)
 
 
 def take_link_for_page():
@@ -2621,7 +2627,7 @@ def heartbeat():
     if isinstance(page, dict) and page.get('id'):
         numbers = [value if isinstance(value, int) else 0 for value in (page.get('n'), page.get('waiting'))]
         register = exit_control.pages.leave if page.get('leaving') else exit_control.pages.beat
-        register(str(page['id'])[:64], *numbers)
+        register(str(page['id'])[:64], *numbers, tab=page.get('tab') is True, place=page.get('place'))
         if page.get('page') == 'home' and not page.get('leaving'):
             answer['link'] = take_link_for_page()
     return jsonify(answer)
@@ -2664,8 +2670,23 @@ def shutdown_app():
     threading.Thread(target=do_shutdown, daemon=True).start()
     return jsonify({"status": "App shutting down..."})
 
+@app.route('/api/preferences', methods=['POST'])
+def keep_preferences():
+    try:
+        return jsonify(saved=len(save_preferences(PREFERENCES_FILE, request.get_json(silent=True))))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+
+@app.route('/api/open_window', methods=['POST'])
+def open_window():
+    """For the shortcut, which has no session: it can only bring the app window forward or open it."""
+    exit_control.show_window()
+    return jsonify(status='ok')
+
 @app.route('/api/health_check', methods=['GET'])
 def health_check():
+    if exit_control.ending:
+        return jsonify(status='closing'), 503  # the shortcut then starts a fresh copy
     needs_restart = False
     try:
         root = Path(__file__).resolve().parent
@@ -2962,7 +2983,7 @@ if __name__ == '__main__':
     print(f" SERVER ONLINE AND READY! http://127.0.0.1:{PORT} ", flush=True)
     print("="*50 + "\n", flush=True)
     if "--no-browser" not in sys.argv:
-        threading.Timer(1.25, open_desktop_window).start()
+        threading.Timer(1.25, exit_control.show_window).start()
     # Long-lived SSE streams and polling each hold a worker thread.
     server = create_server(app, host='127.0.0.1', port=PORT, threads=24)
 

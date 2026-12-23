@@ -1,5 +1,14 @@
 # Changelog
 
+## [v1.0.2] - Unreleased
+
+### Fixed
+- The question after closing the window now comes right away, not a second or two later.
+- Clicking the icon next to the clock more than once, or double-clicking the shortcut, no longer opens several windows. An open window comes to the front, and a window that is still starting is waited for.
+
+### Added
+- **Cancel** in the question opens the window again on the screen you were on. Pressing Esc or closing the question does the same.
+
 ## [v1.0.1] - 2026-12-23
 
 ### Closing the app

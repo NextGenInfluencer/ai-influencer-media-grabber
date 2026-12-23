@@ -1752,8 +1752,9 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
 
     @bp.get('/captions')
     def editor():
-        if not session.get('authorized'):
-            return 'Open Captions & Lyrics from the app first.', 403
+        if not session.get('authorized') or not session.get('api_token'):
+            # Same as the main screen: a window that is opened here again may have lost its session.
+            session.update(authorized=True, api_token=uuid.uuid4().hex)
         return render_template('captions.html', api_token=session['api_token'], languages=composition_model.LANGUAGES)
 
     @bp.get('/api/captions')

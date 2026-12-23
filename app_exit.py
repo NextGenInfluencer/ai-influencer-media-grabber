@@ -4,6 +4,7 @@
 closes, and the Windows parts live in ``win_desktop.py``.
 """
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -11,48 +12,61 @@ from pathlib import Path
 from download_support import read_json_with_recovery, write_json_with_backup
 
 CHOICES = ('ask', 'keep', 'exit')
-CLOSE_GRACE = 2       # seconds in which a reload or the other screen registers again
-LOAD_GRACE = 10       # a page was requested, so give it time to load
-STALE_AFTER = 6       # a page this silent went down together with its window
+LOOK_EVERY = 0.1      # seconds between looks at the app windows; the question follows the X at this pace
+CLOSE_GRACE = 2       # browser tabs only: a reload or the other screen registers again within this time
+LOAD_GRACE = 10       # browser tabs only: a page was requested, so give it time to load
+START_LIMIT = 10      # a window that was opened should be there by now; until then no second one is opened
 CLEANUP_SECONDS = 5   # for jobs to stop and remove their unfinished files
 HARD_LIMIT = 20       # exit even if a cleanup step hangs
 HELPERS = ('ffmpeg', 'ffprobe', 'yt-dlp', 'gallery-dl', 'node', 'deno', 'python')
 
 
+def safe_place(place):
+    """A screen of this app that a window can be opened on, or '/'."""
+    return place if isinstance(place, str) and re.fullmatch(r'/(#[\w-]{1,40})?|/captions(\?project=[\w-]{1,64})?', place) else '/'
+
+
 class WindowTracker:
-    """Open app pages. Hidden pages may be silent for a minute, so silence alone never counts as closed."""
+    """Which app pages are open, and in what.
+
+    An app window that is gone means closed at once: reloading and changing screens keep the same window.
+    Pages in a normal browser tab have no window of their own, so only their goodbye counts, after a short wait.
+    Hidden pages may be silent for a minute, so silence never counts as closed.
+    """
 
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._lock = threading.Lock()
-        self._pages = {}   # page id -> {'seen', 'waiting'}
+        self._pages = {}   # page id -> {'waiting', 'tab'}
         self._left = {}    # page id -> number of its goodbye; an older heartbeat may arrive later
         self._empty_since = None
         self._loading_until = 0
         self._window_seen = False
-        self._window_gone = None
         self.last_beat = 0
         self.waiting = 0   # links that were still waiting in the list of the page that closed last
+        self.place = '/'   # the screen that was open last
 
-    def beat(self, page_id, number=0, waiting=0):
+    def beat(self, page_id, number=0, waiting=0, tab=False, place='/'):
         with self._lock:
             if number <= self._left.get(page_id, -1):
                 return
-            self._pages[page_id] = {'seen': self._clock(), 'waiting': waiting}
+            self._pages[page_id] = {'waiting': waiting, 'tab': tab}
             self._empty_since, self._loading_until = None, 0
-            self.last_beat = self._clock()
+            self.last_beat, self.place = self._clock(), safe_place(place)
 
-    def leave(self, page_id, number=0, waiting=0):
+    def leave(self, page_id, number=0, waiting=0, tab=False, place='/'):
         with self._lock:
-            self._left[page_id] = max(number, self._left.get(page_id, -1))
-            while len(self._left) > 200:
-                self._left.pop(next(iter(self._left)))
-            if self._pages.pop(page_id, None) is not None:
-                self._emptied(waiting)
+            known = page_id in self._pages or page_id in self._left
+            self._forget(page_id, max(number, self._left.get(page_id, -1)))
+            if known:
+                self.place = safe_place(place)
+            if self._pages.pop(page_id, None) is not None and not self._pages:
+                self._empty_since, self.waiting = self._clock(), waiting
 
-    def _emptied(self, waiting):
-        if not self._pages:
-            self._empty_since, self.waiting = self._clock(), waiting
+    def _forget(self, page_id, number):
+        self._left[page_id] = number
+        while len(self._left) > 200:
+            self._left.pop(next(iter(self._left)))
 
     def loading(self):
         """An app page was requested; it registers itself once it has loaded."""
@@ -63,24 +77,27 @@ class WindowTracker:
         with self._lock:
             return bool(self._pages)
 
-    def closed(self, window_there=None):
-        """True once, when the last page is gone. ``window_there``: an app window exists (None: unknown)."""
+    def closed(self, window_there=False):
+        """True once, when the last window or tab is gone."""
         with self._lock:
-            now = self._clock()
             if window_there:
-                self._window_seen, self._window_gone = True, None
+                self._window_seen = True
                 return False
             if self._window_seen:
-                # Chrome may end without a goodbye from the page, for example when it crashes.
-                self._window_gone = self._window_gone or now
-                if now - self._window_gone >= CLOSE_GRACE:
-                    silent = [key for key, page in self._pages.items() if now - page['seen'] > STALE_AFTER]
-                    waiting = sum(self._pages.pop(key)['waiting'] for key in silent)
-                    if silent:
-                        self._emptied(waiting)
+                self._window_seen = False
+                gone = [key for key, page in self._pages.items() if not page['tab']]
+                if gone:
+                    self.waiting = sum(self._pages.pop(key)['waiting'] for key in gone)
+                for key in gone:
+                    self._forget(key, float('inf'))  # its last heartbeat may still be on the way
+                if self._pages:
+                    return False
+                self._empty_since = None
+                return True
+            now = self._clock()
             if self._empty_since is None or now - self._empty_since < CLOSE_GRACE or now < self._loading_until:
                 return False
-            self._empty_since, self._window_seen, self._window_gone = None, False, None
+            self._empty_since = None
             return True
 
 
@@ -94,6 +111,23 @@ def save_choice(path, choice):
         raise ValueError('Choose ask, keep or exit.')
     data = read_json_with_recovery(path, dict, lambda value: isinstance(value, dict)) if os.path.exists(path) else {}
     write_json_with_backup(path, {**data, 'on_close': choice}, lambda value: isinstance(value, dict))
+
+
+# Choices the pages keep in the browser. "setting_browser" is only which login to use, never the login itself.
+PREFERENCE = re.compile(r'setting_(browser|conv[A-Za-z]{1,30}|burnSubtitles|exportSubtitlesDownloader|injectExif|forceH264'
+                        r'|extractFrame|aiBypass|identifySong)|preferred_(video_quality|force_h264)|captionStyle'
+                        r'|agy\.pipelineDefaults\.v1|mg\.notice\.[a-z_]{1,40}')
+
+
+def save_preferences(path, values):
+    """Keep a copy of the pages' choices in the app's folder, so another window can take them over."""
+    if not isinstance(values, dict):
+        raise ValueError('Expected the choices by name.')
+    kept = {key: value for key, value in values.items()
+            if PREFERENCE.fullmatch(key) and isinstance(value, str) and len(value) <= 20000}
+    if kept:
+        write_json_with_backup(path, kept, lambda value: isinstance(value, dict))
+    return kept
 
 
 def question_text(work, waiting=0):
@@ -132,12 +166,17 @@ class ExitControl:
     """
 
     def __init__(self, settings_path, work, cancel, release, title='Media Grabber', page_titles=(), open_window=None):
+        # open_window(place) starts the browser; everything that opens the app goes through show_window()
         self.settings_path = Path(settings_path)
         self.work, self.cancel, self.release = work, cancel, release
         self.title, self.page_titles, self.open_window = title, tuple(page_titles) or (title,), open_window
         self.pages = WindowTracker()
         self.windows = self.tray = self.question = None
         self.ending = False
+        self._own_windows = {}      # window -> its process; a title can change while a page loads
+        self._open_lock = threading.Lock()
+        self._starting_until = 0
+        self._before_start = set()
         self._exit_lock = threading.Lock()
         self._question_lock = threading.Lock()
 
@@ -155,26 +194,58 @@ class ExitControl:
         self.tray.start()
         threading.Thread(target=self._watch, args=(tip,), name='app-windows', daemon=True).start()
 
+    def app_windows(self):
+        if not self.windows:
+            return []
+        for hwnd in self.windows.app_windows(self.page_titles):
+            self._own_windows.setdefault(hwnd, self.windows.window_process(hwnd))
+        for hwnd, process in list(self._own_windows.items()):
+            if not process or self.windows.window_process(hwnd) != process:
+                self._own_windows.pop(hwnd, None)
+        return list(self._own_windows)
+
     def _watch(self, tip):
+        rounds = 0
         while True:
-            time.sleep(0.5)
+            time.sleep(LOOK_EVERY)
             try:
-                self.tray.set_tip(tip())
-                closed = self.pages.closed(bool(self.windows.app_windows(self.page_titles)))
-                if self.pages.is_open():
-                    self.question.dismiss()
-                if closed and not self.ending:
-                    threading.Thread(target=self.window_closed, daemon=True).start()
+                self._look()
+                rounds += 1
+                if rounds % 5 == 0:
+                    self.tray.set_tip(tip())
             except Exception as exc:
                 print(f'[exit] {exc}', flush=True)
 
-    def show_window(self, title=None):
-        """Bring the open app window forward (the one called ``title`` if given), or open one."""
-        found = self.windows.app_windows((title,) if title else self.page_titles) if self.windows else []
-        if found:
-            self.windows.bring_forward(found[0])
-        else:
-            self.open_window()
+    def _look(self):
+        with self._open_lock:
+            windows = self.app_windows()
+            started = [hwnd for hwnd in windows if hwnd not in self._before_start]
+            if started and self._starting_until:
+                self._starting_until = 0
+                self.windows.bring_forward(started[-1])
+        closed = self.pages.closed(bool(windows))
+        if windows or self.pages.is_open():
+            self.question.dismiss()
+        if closed and not self.ending:
+            threading.Thread(target=self.window_closed, daemon=True).start()
+
+    def show_window(self, place='/', title=None):
+        """The one way to open the app: bring its window forward, wait for one that is starting, or start one.
+
+        With ``title``, only a window that shows that screen will do.
+        """
+        with self._open_lock:
+            if self.ending:
+                return
+            found = self.app_windows()
+            if title and found:
+                found = self.windows.app_windows((title,))
+            if found:
+                self.windows.bring_forward(found[0])
+            elif time.monotonic() >= self._starting_until:
+                self._before_start = set(self._own_windows)
+                self._starting_until = time.monotonic() + START_LIMIT
+                self.open_window(safe_place(place))
 
     def notify(self, title, text):
         if self.tray and not self.ending:
@@ -182,12 +253,12 @@ class ExitControl:
 
     # --- Questions ---
 
-    def _ask(self, checkbox=None, waiting=0):
-        """(exit?, remember?), or None when the question is already on screen."""
+    def _ask(self, checkbox=None, waiting=0, cancel=False):
+        """('exit' | 'keep' | 'cancel' | 'dismissed', remember?), or None when the question is already on screen."""
         if not self._question_lock.acquire(blocking=False):
             return None
         try:
-            return self.question.ask('Exit Media Grabber?', question_text(self.work(), waiting), checkbox)
+            return self.question.ask('Exit Media Grabber?', question_text(self.work(), waiting), checkbox, cancel)
         finally:
             self._question_lock.release()
 
@@ -198,19 +269,22 @@ class ExitControl:
         if choice == 'exit' and not self.work():
             self.exit()
             return
-        answer = self._ask('Remember my choice' if choice == 'ask' else None, self.pages.waiting)
+        answer = self._ask('Remember my choice' if choice == 'ask' else None, self.pages.waiting, cancel=True)
         if answer is None:
             return
-        leave, remember = answer
-        if remember:
-            save_choice(self.settings_path, 'exit' if leave else 'keep')
-        if leave:
+        picked, remember = answer
+        if picked == 'cancel':
+            self.show_window(self.pages.place)
+            return
+        if remember and picked in ('exit', 'keep'):
+            save_choice(self.settings_path, picked)
+        if picked == 'exit':
             self.exit()
 
     def exit_from_tray(self):
         if self.work():
             answer = self._ask()
-            if answer is None or not answer[0]:
+            if answer is None or answer[0] != 'exit':
                 return
         self.exit()
 
@@ -221,14 +295,14 @@ class ExitControl:
         if not self.windows:
             return True
         asked = time.monotonic()
-        self.windows.close_windows(self.windows.app_windows(self.page_titles))
-        while self.windows.app_windows(self.page_titles):
+        self.windows.close_windows(self.app_windows())
+        while self.app_windows():
             time.sleep(0.2)
             # The browser's "Leave app?" question stops the page, so hearing from it again means "Cancel".
             # After "Leave" the page can also send one last heartbeat while its window closes.
             if self.pages.last_beat > asked + 3 or time.monotonic() - asked > 600:
                 time.sleep(1.5)
-                return not self.windows.app_windows(self.page_titles)
+                return not self.app_windows()
         return True
 
     def exit(self):
@@ -260,7 +334,7 @@ class ExitControl:
         self.ending = True
         self._attempt(self.cancel)
         if self.windows:
-            self._attempt(lambda: self.windows.close_windows(self.windows.app_windows(self.page_titles)))
+            self._attempt(lambda: self.windows.close_windows(self.app_windows()))
         self._attempt(self.stop_helpers)
         self._stop_process()
 

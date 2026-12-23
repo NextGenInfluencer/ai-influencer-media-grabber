@@ -44,6 +44,9 @@
   // The app asks "exit or keep running?" once the last window is gone.
   const pageId = (crypto.randomUUID?.() || String(Math.random()).slice(2));
   const page = window.location.pathname === '/' ? 'home' : 'other';
+  const tab = window.matchMedia('(display-mode: browser)').matches; // a normal browser tab, not the app's own window
+  // Where "Cancel" in the exit question opens the window again
+  const place = () => window.currentPlace?.() || window.location.pathname + window.location.hash;
   const nativeFetch = window.__nativeFetch || window.fetch.bind(window);
   let messageNumber = 0, refreshing = false;
 
@@ -55,7 +58,7 @@
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', 'X-Media-Token': tokenTag()?.content || '' },
-      body: JSON.stringify({ id: pageId, n: messageNumber, page, waiting: window.waitingDownloads?.() || 0, leaving }),
+      body: JSON.stringify({ id: pageId, n: messageNumber, page, tab, place: place(), waiting: window.waitingDownloads?.() || 0, leaving }),
     });
   }
 
@@ -74,6 +77,21 @@
     }
   }
 
+  // Copy of the choices kept in this browser, so the app can hand them to another window later. The app
+  // accepts only the same known names; drafts and anything else stay here.
+  const PREFERENCE = /^(setting_|preferred_|captionStyle$|agy\.pipelineDefaults\.v1$|mg\.notice\.)/;
+  let savedPreferences = '{}';
+
+  async function copyPreferences() {
+    const found = Object.keys(localStorage).filter(key => PREFERENCE.test(key)).sort();
+    const body = JSON.stringify(Object.fromEntries(found.map(key => [key, localStorage.getItem(key)])));
+    if (body === savedPreferences) return;
+    const response = await nativeFetch('/api/preferences', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Media-Token': tokenTag()?.content || '' }, body,
+    });
+    if (response.ok) savedPreferences = body;
+  }
+
   async function heartbeat() {
     try {
       let response = await tellApp(false);
@@ -81,6 +99,7 @@
       if (!response.ok) return;
       const { link } = await response.json();
       if (link) window.showDownloadLink?.(link);
+      await copyPreferences();
     } catch { /* the app is restarting or closed */ }
   }
 

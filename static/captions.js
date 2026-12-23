@@ -3141,6 +3141,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             new ResizeObserver(()=>{fitVideo();drawTimeline();}).observe(centerEl);
         }
     }
+    window.currentPlace=()=>project?.id?`/captions?project=${encodeURIComponent(project.id)}`:'/captions';
     window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
     document.addEventListener('keydown',e=>{
         if(document.querySelector('dialog[open]')) {
