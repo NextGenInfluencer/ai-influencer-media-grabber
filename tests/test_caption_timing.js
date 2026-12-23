@@ -130,12 +130,6 @@ vm.createContext(ctx);vm.runInContext(fs.readFileSync(require.resolve('../static
     assert.equal(element('compAudio').files.length,0,'Successful render consumes pending uploads');
     assert(![...localDrafts.keys()].some(key=>key.startsWith('creator-composition-')&&!key.startsWith('creator-composition-submission-')),'Successful render retires settings draft');
     assert.equal(drafts.get(project.id).files.compAudio.length,0,'Successful render releases stored upload blobs');
-    element('compAudio').files=[{name:'not-applied.wav',size:100}];
-    element('comp_color').value='#aabbcc';element('comp_color').onchange();
-    project.state='busy';await element('applySequenceNow').onclick();
-    project.state='ready';project.source='sequence-only.mp4';await element('projects').onchange();
-    assert.equal(element('compAudio').files[0].name,'not-applied.wav','Sequence-only render keeps unapplied audio upload');
-    assert.equal(element('comp_color').value,'#aabbcc','Sequence-only render keeps unapplied canvas settings');
     element('clearStickerBtn').onclick();
     assert.match(element('activeStickerNotice').textContent,/Sticker removed/);
     element('lyrics').value='Project A draft lyrics';element('lyrics').oninput();

@@ -31,6 +31,40 @@ class TranslationRecordTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), [lyric_tracks.source_hash(s) for s in samples])
         self.assertEqual(lyric_tracks.normalize_ws(' a \n\t b '), 'a b')
 
+    def test_same_words_rule_is_identical_on_server_and_client(self):
+        pairs = [('Baby tonight', 'Baby, tonight!'), ("I'm here", 'im here'), ('사랑해', '사랑해.'), ('사랑해', 'I love you'),
+                 ('ΑΓΑΠΗ', 'αγαπη'), ('!!', '??'), ('!!', '!!'), ('사랑해 baby', 'I love you baby')]
+        script = ('const {sameWords}=require("./static/captions.js");'
+                  f'console.log(JSON.stringify({json.dumps(pairs)}.map(p=>sameWords(...p))));')
+        result = subprocess.run(['node', '-e', script], cwd=ROOT, capture_output=True, text=True, check=True)
+        expected = [True, True, True, False, True, False, True, False]
+        self.assertEqual(json.loads(result.stdout), expected)
+        self.assertEqual([lyric_tracks.same_words(*p) for p in pairs], expected)
+
+    def test_korean_english_song_shows_english_only_under_lines_with_korean(self):
+        from ai_core import translate
+        from captions import ass_text
+        texts = {'k': '너를 사랑해', 'e': 'Baby tonight', 'm': '사랑해 baby stay', 'o': 'Shawty, bounce', 'g': 'Σε αγαπώ'}
+        asked = []
+        def answer(role, system, lines, *_):
+            asked.extend(line['id'] for line in lines)
+            replies = {'k': 'I love you', 'm': 'I love you baby stay', 'o': 'Shawty bounce', 'g': 'I love you so'}
+            return {line['id']: {'text': replies[line['id']], 'note': ''} for line in lines}
+        with patch.object(translate, '_batch', side_effect=answer), \
+             patch.object(translate.llm, 'resolve', return_value={'model': 'x', 'backend': 'y'}):
+            done = translate.translate_lines([dict(id=k, text=t) for k, t in texts.items()], 'en')
+        self.assertNotIn('e', asked)
+        self.assertEqual([k for k, v in done.items() if v['route'] == 'same'], ['e', 'o'])
+        style = {**DEFAULT_STYLE, 'track_mode': 'both', 'layout_enabled': True, 'font': 'Montserrat'}
+        cues = [dict(id=k * 8, start=i, end=i + 1, text=t, words=[], translations={'en': lyric_tracks.make_translation(done[k]['text'], t)})
+                for i, (k, t) in enumerate(texts.items())]
+        shown = {c['id'][0]: [r['text'] for r in layout_rows(c, style, 1080, 1920) if r['track'] == 'translation'] for c in cues}
+        self.assertEqual(shown, {'k': ['I love you'], 'e': [], 'm': ['I love you baby stay'], 'o': [], 'g': ['I love you so']})
+        self.assertEqual(ass_text(dict(cues=cues, style=style, width=1080, height=1920)).lower().count('bounce'), 1)
+        fonts = {c['id'][0]: [run['font'] for run in layout_rows(c, style, 1080, 1920)[0]['runs']] for c in cues}
+        self.assertEqual(fonts, {'k': ['Noto Sans KR'], 'e': ['Montserrat'], 'm': ['Noto Sans KR', 'Montserrat'],
+                                 'o': ['Montserrat'], 'g': ['Roboto']})
+
     def test_legacy_raw_hash_stays_approved_and_is_rewritten(self):
         text = 'Γεια σου\nκόσμε'
         legacy = hashlib.sha256(text.encode()).hexdigest()

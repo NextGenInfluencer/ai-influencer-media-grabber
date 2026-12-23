@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import threading
 import time
 import urllib.parse
@@ -20,6 +21,7 @@ from typing import Any
 
 import unicodedata
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 import cv2
 import imageio_ffmpeg
@@ -321,8 +323,35 @@ def sync_file(source, target):
     return True
 
 
+def windows_line_height(path):
+    """winAscent + winDescent of a font file in ems, or None when it has no such record."""
+    with open(path, 'rb') as handle:
+        header = handle.read(12)
+        tables = {}
+        for _ in range(struct.unpack('>H', header[4:6])[0]):
+            tag, _checksum, offset, _length = struct.unpack('>4sIII', handle.read(16))
+            tables[tag] = offset
+        if b'OS/2' not in tables or b'head' not in tables:
+            return None
+        handle.seek(tables[b'head'] + 18)
+        units = struct.unpack('>H', handle.read(2))[0]
+        handle.seek(tables[b'OS/2'] + 74)
+        return sum(struct.unpack('>HH', handle.read(4))) / units or None
+
+
+@lru_cache(maxsize=64)
+def _font_scale(path, modified):
+    try:
+        height = windows_line_height(path)
+        if height:
+            return height
+    except (struct.error, ZeroDivisionError):
+        pass
+    return sum(ImageFont.truetype(path, 1000).getmetrics()) / 1000
+
+
 def font_scale(name):
-    """ASS sizes the font's ascender+descender; CSS sizes its em square."""
+    """The video renderer sizes a font by its Windows line height; the preview sizes its em square."""
     files = {'Arial':'arial.ttf', 'Verdana':'verdana.ttf', 'Georgia':'georgia.ttf',
              'Impact':'impact.ttf', 'Trebuchet MS':'trebuc.ttf'}
     try:
@@ -332,8 +361,7 @@ def font_scale(name):
             path = CUSTOM_FONT_DIR / CUSTOM_FONTS[name]
         else:
             path = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / files[name]
-        font = ImageFont.truetype(str(path), 1000)
-        return sum(font.getmetrics()) / 1000
+        return _font_scale(str(path), path.stat().st_mtime_ns)
     except (OSError, KeyError):
         return 1.0
 
@@ -1139,6 +1167,103 @@ def distribute_words_in_cue(words_text: list[str], cue_start: float, cue_end: fl
     return words
 
 
+def match_lyrics_to_heard_words(cues, lyrics, duration):
+    """Give supplied lyric lines the times of the transcribed words they match.
+
+    Works word by word, so lyric lines may break in other places than the transcription did.
+    Returns None when there are too few word times, or the texts differ too much, to trust the result.
+    """
+    heard = [(normalize_lyric_text(w['text']), w['start'], w['end']) for c in cues for w in c.get('words') or []]
+    if not heard or sum(bool(c.get('words')) for c in cues) < len(cues) * .8:
+        return None
+    lines = [line.split() for line in lyrics]
+    if not all(lines):
+        return None
+    supplied = [(i, normalize_lyric_text(word)) for i, words in enumerate(lines) for word in words]
+    rows, columns = len(supplied), len(heard)
+    if rows * columns > 1_500_000:
+        return None
+
+    cache: dict[tuple[str, str], float] = {}
+    def similarity(a, b):
+        if a == b:
+            return 1.0
+        key = (a, b)
+        if key not in cache:
+            cache[key] = SequenceMatcher(None, a, b).ratio() if a and b else 0.0
+        return cache[key]
+
+    # Global alignment: a supplied word takes a heard word's time, or either one is skipped.
+    skip_supplied, skip_heard = .15, .10
+    previous = [-skip_heard * j for j in range(columns + 1)]
+    moves = [bytearray([2] * (columns + 1))]
+    for i in range(1, rows + 1):
+        word, current, move = supplied[i-1][1], [previous[0] - skip_supplied], bytearray(columns + 1)
+        move[0] = 1
+        for j in range(1, columns + 1):
+            pair = previous[j-1] + similarity(word, heard[j-1][0]) * 2 - .5
+            up, left = previous[j] - skip_supplied, current[j-1] - skip_heard
+            best = max(pair, up, left)
+            current.append(best)
+            move[j] = 0 if best == pair else 1 if best == up else 2
+        moves.append(move)
+        previous = current
+    times: list[Any] = [None] * rows
+    i, j = rows, columns
+    while i or j:
+        step = moves[i][j]
+        if step == 0:
+            i, j = i - 1, j - 1
+            times[i] = (heard[j][1], heard[j][2], similarity(supplied[i][1], heard[j][0]))
+        elif step == 1:
+            i -= 1
+        else:
+            j -= 1
+    if sum(t[2] for t in times if t) / rows < .4:
+        return None
+
+    # Words that were not heard share the silence around them, at a normal singing pace.
+    k = 0
+    while k < rows:
+        if times[k]:
+            k += 1
+            continue
+        first = k
+        while k < rows and not times[k]:
+            k += 1
+        left, right = (times[first-1][1] if first else 0.0), (times[k][0] if k < rows else duration)
+        count = k - first
+        pace = min(.45, (right - left) / count)
+        if pace < .08:
+            return None
+        # Keep the words next to the line they belong to.
+        joins_next = k < rows and supplied[k][0] == supplied[k-1][0] and (not first or supplied[first-1][0] != supplied[first][0])
+        base = right - pace * count if joins_next else left
+        for n in range(count):
+            times[first+n] = (base + pace * n, base + pace * (n + 1), 0.0)
+
+    result, position = [], 0
+    originals = {normalize_lyric_text(c['text']): c for c in cues}
+    for text, words in zip(lyrics, lines):
+        own = times[position:position+len(words)]
+        position += len(words)
+        confidence = sum(t[2] for t in own) / len(own)
+        info = dict(state='aligned', note='Timed from the words the app heard.')
+        if confidence < .55:
+            info = dict(state='review', note='The app heard something different here. Listen and check the timing.')
+        elif any(t[1] - t[0] > 4 for t in own):
+            info = dict(state='review', note='One word is very long. Listen and check the timing.')
+        same = originals.get(normalize_lyric_text(text))
+        if same and same.get('karaoke') and confidence > .99 and abs(same['start'] - own[0][0]) < .05:
+            info = copy.deepcopy(same['karaoke'])
+        result.append(dict(start=own[0][0], end=own[-1][1], text=text,
+                           words=[dict(text=w, start=t[0], end=t[1]) for w, t in zip(words, own)], karaoke=info))
+    try:
+        return validate_edit(dict(cues=result), duration)['cues']
+    except ValueError:
+        return None
+
+
 def match_lyrics_to_transcription(cues, lyrics, duration):
     """Match user's supplied lyrics to existing timed transcription cues using global sequence alignment.
 
@@ -1149,6 +1274,9 @@ def match_lyrics_to_transcription(cues, lyrics, duration):
         raise ValueError('No existing transcription lines to match against. Transcribe the audio first.')
     if not lyrics:
         raise ValueError('Paste your correct lyrics first.')
+    by_word = match_lyrics_to_heard_words(cues, lyrics, duration)
+    if by_word:
+        return by_word
 
     N = len(lyrics)
     M = len(cues)
@@ -2025,7 +2153,7 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
             except Exception:
                 for path in added: path.unlink(missing_ok=True)
                 raise
-            return launch(data,'Preparing editable composition…',composition_work(pid,assets,settings,added))
+            return launch(data,'Updating your video…',composition_work(pid,assets,settings,added))
 
     @bp.post('/api/captions/<pid>/restore-composition')
     def restore_composition(pid):
@@ -2499,8 +2627,9 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
                 propose_lyrics(d, matched, options)
                 if not options.get('review'):
                     flagged = sum(c.get('karaoke', {}).get('state') == 'review' for c in matched)
-                    d['_completion_notice'] = f'Transcription updated with your lyrics ({len(matched)} lines). {flagged} lines need timing review.'
-            return launch(data, 'Matching your lyrics to the existing transcription timings…', work)
+                    d['_completion_notice'] = 'Your lyrics are in, with the timing kept.' + (
+                        f' {flagged} line{"" if flagged == 1 else "s"} to check, marked with a yellow dot.' if flagged else '')
+            return launch(data, 'Putting your lyrics in…', work)
 
     @bp.post('/api/captions/<pid>/render')
     def render(pid):
@@ -2756,7 +2885,8 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
                         if not isinstance(entry,dict): raise ValueError('Invalid translation.')
                         if c.get('translations',{}).get(language,{}).get('locked'): continue
                         c.setdefault('translations',{})[language]=lyric_tracks.make_translation(
-                            str(entry.get('text','')),c['text'],'approved',entry.get('locked',False),entry.get('note',''))
+                            str(entry.get('text','')),c['text'],'review' if entry.get('status')=='review' else 'approved',
+                            entry.get('locked',False),entry.get('note',''))
                 updated=validate_edit(dict(cues=updated),d['duration'])['cues']
                 d['karaoke_backup']=dict(cues=copy.deepcopy(d['cues']),timing=d['timing'])
                 d['cues']=updated

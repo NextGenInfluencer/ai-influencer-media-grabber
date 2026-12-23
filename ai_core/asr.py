@@ -23,6 +23,7 @@ _INVENTED_CREDITS = re.compile(
     r'(υπότιτλοι|subtitles by|sous-titres|untertitel|subtítulos|sottotitoli|legendas)\b.*\b(authorwave|amara\.org|zdf|ard|qtss)\b.*'
     r'|υπότιτλοι authorwave', re.IGNORECASE)
 PREFERENCE = ('whisper-large-v3', 'whisper-large-v3-turbo', 'whisper-small', 'whisper-base')
+LIGHT_PREFERENCE = ('whisper-small', 'whisper-base', 'whisper-large-v3-turbo', 'whisper-large-v3')
 _state = {'name': None, 'model': None, 'device': None}
 _lock = threading.RLock()
 
@@ -38,11 +39,13 @@ def speech_item():
         return catalog.get(item_id)
     profile = hardware.current_profile()
     recommended = catalog.recommended(profile, 'speech', hardware.detect())
-    for item_id in [i for i in recommended if i.startswith('whisper-')] + list(PREFERENCE):
+    # Without a strong graphics card the large models take many times the length of the video, so go light first.
+    fallback = PREFERENCE if profile.startswith('gpu') else LIGHT_PREFERENCE
+    for item_id in [i for i in recommended if i.startswith('whisper-')] + list(fallback):
         if models.installed(item_id):
             return catalog.get(item_id)
     hint = next((i for i in recommended if i.startswith('whisper-')), 'whisper-base')
-    raise ModelMissing('No speech model is installed. Install one from AI Setup to transcribe and time lyrics.',
+    raise ModelMissing("The app can't listen to videos on this PC yet. It needs a speech model, which you download once.",
                        setup_hint=hint)
 
 

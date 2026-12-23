@@ -7,7 +7,8 @@ from PIL import ImageFont
 
 @lru_cache(maxsize=32)
 def _font(path, modified):
-    return ImageFont.truetype(path, 32)
+    # The basic layout never builds a missing accented letter from two others, so 'ά' is reported as missing.
+    return ImageFont.truetype(path, 32, layout_engine=ImageFont.Layout.BASIC)
 
 
 @lru_cache(maxsize=8192)

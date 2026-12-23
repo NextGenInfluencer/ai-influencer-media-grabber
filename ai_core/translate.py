@@ -6,6 +6,8 @@ import json
 import re
 import unicodedata
 
+from assets.lyric_tracks import same_words
+
 from . import llm
 from .errors import AIUnavailable
 
@@ -40,6 +42,15 @@ STOPWORDS = {
     'it': {'il', 'la', 'che', 'e', 'di', 'io', 'tu', 'non', 'mi', 'ti', 'sei', 'una', 'un', 'per', 'con', 'amore', 'sono'},
     'pt': {'o', 'a', 'os', 'que', 'e', 'de', 'eu', 'você', 'voce', 'não', 'nao', 'meu', 'minha', 'com', 'uma', 'um', 'amor'},
 }
+# Only used for lines without any stopword, such as "Baby tonight".
+ENGLISH_LYRIC_WORDS = set('''again alone always away baby bad beautiful better boy break breathe bring call chance change
+close come crazy cry dance dark day deep dream dreams drive easy ever every eyes face fall falling far fast feel feeling
+find fire fly forever free friend get girl give go goes going gone gonna good got gotta hard heart hearts heaven hello
+here high hold home hot kiss know last leave life light lights little lonely long look lose lost lucky make maybe mind
+moment money moon more morning move music need new night nights one only open over party play please pretty rain ready
+real right road run running same save say see shine show sing sky slow smile somebody someone song soul star stars stay
+still stop story strong summer sun sweet take talk tears tell think time together tomorrow tonight touch true try turn
+two under wait wake walk walking wanna want wasted watch water way whole wild world wrong young'''.split())
 INTERJECTIONS = {'oh', 'ohh', 'ooh', 'oooh', 'ah', 'ahh', 'yeah', 'yeh', 'hey', 'la', 'na', 'da', 'mm', 'mmm',
                  'uh', 'woah', 'whoa', 'eh', 'ay', 'ayy', 'yo'}
 _WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
@@ -91,7 +102,9 @@ def _latin_language(words, target_code=None):
     scores = {code: sum(1 for w in latin if w in vocab) for code, vocab in STOPWORDS.items()}
     best = max(scores, key=scores.get)
     ranked = sorted(scores.values(), reverse=True)
-    if ranked[0] == 0: return None
+    if ranked[0] == 0:
+        familiar = sum(1 for w in latin if w in ENGLISH_LYRIC_WORDS)
+        return 'en' if familiar * 2 > len(latin) else None
     if len(ranked) > 1 and ranked[0] == ranked[1]: return target_code if target_code in scores and scores[target_code] == ranked[0] else None
 
     return best
@@ -260,6 +273,8 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
             translated[key] = {**value, 'route': 'helper'}
     for entry in unique.values():
         value = translated[entry['id']]
+        if same_words(value['text'], entry['text']):  # nothing to translate; do not show the line twice
+            value = {'text': entry['text'], 'note': 'Same as original', 'route': 'same'}
         for line_id in entry['ids']:
             results[line_id] = dict(value)
     return {line['id']: results[line['id']] for line in lines}

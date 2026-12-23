@@ -113,29 +113,20 @@ Cleanse AI-generated images, videos, and audio files in batch or folder mode whi
 
 ---
 
-### 4. 🎬 Captions Studio Tab (Creator Video Studio, Karaoke & Local Translations)
+### 4. 🎬 Captions Studio (captions, lyrics and translation)
 
-![Captions Studio 4-zone editor](assets/ui_captions.png)
+![Captions Studio with Korean lyrics and an English translation](assets/ui_captions.png)
 
-A dedicated 4-zone desktop video editor for building music videos, lyric videos, and captioned Reels/Shorts from local videos or MP3/WAV songs.
+One screen for captioned Reels, Shorts and lyric videos. Captions are on the left, the video is in the middle, the settings for whatever you click are on the right, and the timeline is at the bottom.
 
-- **Create Videos from a Song or Video**:
-  - Start from any video clip or click **`🎵 Create from Song`** (`MP3`, `WAV`, `M4A`, `FLAC`, `OGG`) in **Portrait (`9:16`)**, **Square (`1:1`)**, or **Landscape (`16:9`)**.
-  - Stitch up to **30 video/photo clips** on the storyboard with 2-row clip cards, per-clip speed (`0.25×–4×`), source-start offsets, **`✂️ Split at Playhead` (`Ctrl+B`)**, **`⚡ Cut to Beat`** (auto-snaps cuts to musical beats), and **`xfade` transitions** (*Dissolve*, *Fade to Black*, *Flash White*, *Slide*, *Zoom*, *Wipe*).
-- **Integrated Free Stock Videos & Social Clip Grabber**:
-  - Search **Mixkit HD Stock** (1,370+ free HD clips) and **YouTube Shorts / Google** directly inside the studio with **no API key needed**, or connect free **Pixabay** / **Pexels** keys, or paste any TikTok/Reel/Short URL to grab and append it directly to your sequence.
-- **Visual FX, Audio Visualizer & AR Face-Snapping Stickers**:
-  - Apply TikTok/Snapchat visual filters (*Beauty Glow*, *VHS 90s*, *Teal & Orange*, *Vaporwave*, *KiraKira*, *Fish-Eye*, *Film Noir*), B-roll Picture-in-Picture overlays, audio-reactive **Spectrum Bars / Waveform** visualizers, and emojis/custom PNG stickers with **OpenCV Face Snapping (`🎯 Snap to Face`)**.
-- **Karaoke Timing & Reviewable Lyric Sync**:
-  - Paste your own lyrics and choose **`Correct lyrics, keep timing`** or **`Sync lyrics to audio`** (powered by Whisper + `stable-ts`, supporting Greek, English, French, Korean, and mixed-language songs).
-  - Review proposed changes before applying; uncertain lines, words stretched `> 4.0s` across instrumental gaps, and mixed-script lines are automatically flagged for listening checks.
-  - Fine-tune word timings by dragging blocks on the waveform timeline, nudging with arrow keys, or typing exact timestamps, and combine **Karaoke Highlight**, **Cumulative Highlight**, **Active Word Pop (`115%`)**, and 60fps animations (*Typewriter*, *Pop*, *Fade*, *Slide Up*, *Zoom In*).
-- **Offline AI Lyric Translation & Shared Layout**:
-  - Translate lyrics locally with song context, glossaries, ambiguity notes and chorus reuse. **Auto** picks the best installed model for your PC: lines already in the target language are kept, single-language lines go to the Translator (TranslateGemma when installed), mixed-language lines (e.g. Greek + English) go to the Helper. **A/B this line** compares both. Lyrics are never sent to the cloud.
-  - Model translations arrive as a reviewable proposal. Lines whose original changed show **⚠ Needs review** with **Keep** / **Retranslate**, and exports warn before leaving any line out.
-  - Export **Original**, **Translated**, or **Bilingual (Original + Translation)** videos (`MP4`), styled subtitles (`ASS`), or `SRT` with bundled open-license fonts (**Montserrat**, **Roboto**, **Noto Sans KR**, **Oswald**, **Lobster**, **Bangers**) and smart glyph fallback (`Roboto` for Greek, `Noto Sans KR` for Korean).
-- **🎧 Multi-Track MP3 Mixer, Live Preview & Short-Form Viral Reflow**:
-  - Layer background MP3 music (`music.mp3`) with live in-browser stage sync & **`▶ Audition MP3`** preview, trim/offset/loop/fade controls, cue-based voice ducking, and viral caption presets (*Hormozi*, *Neon Cyber*, *Glass Pill*, *Minimal Luxe*, `Reflow 2–3w`).
+- **Start** from a video, one of your downloads, or a song (`MP3`, `WAV`, `M4A`, `FLAC`, `OGG`), in 9:16, 16:9 or 1:1.
+- **Get captions** by letting the app listen (Whisper), by pasting lyrics that it matches to the singing (`stable-ts`), or from an `SRT` or `LRC` file. Lines it is unsure about are marked for you to check.
+- **Edit in place:** click a line and type. The translation sits right under it. Press Enter for the next line.
+- **Translate** on your own PC. Results go straight under each line, translations you wrote yourself are never replaced, and lines the translator is unsure about stay marked **Check** until you keep them. Lyrics are never sent to the cloud.
+- **Timeline:** drag a caption to move it, drag its ends to make it shorter or longer, and zoom with the slider or `Ctrl` + mouse wheel. On the video, drag the caption to move it or its corner dot to change the text size.
+- **Looks:** ready-made caption styles, word-by-word highlight, animations, fonts (**Montserrat**, **Roboto**, **Noto Sans KR**, **Oswald**, **Lobster**, **Bangers**, or your own), colors, outline and box.
+- **+ Add** puts in a video clip (your files, your downloads, a TikTok, Instagram or YouTube link, or free stock video), music, a title, a sticker or a picture on top. Up to 30 clips, with transitions, speed and cuts on the beat. Press **Update video** to put these changes in.
+- **Export** the video with the original, the translation or both, or save subtitle files (`SRT`, `ASS`). **Try 5 seconds first** shows a quick sample.
 
 ---
 

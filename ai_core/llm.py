@@ -122,7 +122,8 @@ def resolve(role, model=None):
             if item.get('backend') == 'builtin' and role in item.get('roles', []) and models.installed(item['id']):
                 return _builtin_choice(item, role, profile)
     hint = recommended[0] if recommended else 'ai_setup'
-    raise AIUnavailable(f'No local model for the {role} role is installed on this PC.', setup_hint=hint)
+    raise AIUnavailable('There is no translator on this PC yet.' if role == 'translator'
+                        else f'No local model for the {role} role is installed on this PC.', setup_hint=hint)
 
 
 def available_models():

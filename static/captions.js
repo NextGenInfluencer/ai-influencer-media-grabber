@@ -185,6 +185,12 @@ const CaptionTiming = (() => {
     const WHITESPACE=/[ \t\n\r\f\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/g;
     const TRANSLATION_STATUSES=['approved','review','stale'];
     function normalizeWs(text){return String(text??'').replace(WHITESPACE,' ').replace(/^ +| +$/g,'');}
+    /** Same line apart from capitals, spaces and punctuation. Same rule as same_words in assets/lyric_tracks.py. */
+    function sameWords(first,second){
+        if(normalizeWs(first)===normalizeWs(second))return true;
+        const words=text=>String(text??'').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+        return Boolean(words(first))&&words(first)===words(second);
+    }
     async function sourceHash(text){
         const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalizeWs(text)));
         return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
@@ -206,8 +212,8 @@ const CaptionTiming = (() => {
     function translationState(cue,lang,style={}){
         const entry=cue?.translations?.[lang];
         const hasText=Boolean(entry?.text?.trim());
-        const duplicate=hasText&&normalizeWs(entry.text)===normalizeWs(cue.text);
-        return {entry,hasText,pending:hasText&&entry.status!=='approved',
+        const duplicate=hasText&&sameWords(entry.text,cue.text);
+        return {entry,hasText,duplicate:duplicate&&entry.status==='approved',pending:hasText&&entry.status!=='approved',
             hiddenDuplicate:duplicate&&entry.status==='approved'&&style.track_mode==='both'&&style.hide_duplicate_translation!==false&&!cue.show_duplicate_translation};
     }
     function chunkCues(cues,maxWords=3,makeId){
@@ -385,7 +391,7 @@ const CaptionTiming = (() => {
     }
     return {validate, visualizerBars, detectBeats, splitSequence, splitCaption, mergeCaptions,
         chunkCues, transformCuesText, closeGapsAndFixOverlaps, computeLiveMusicState,
-        normalizeWs, sourceHash, setCueTranslation, translationState, ANIM_DEFAULTS, mergeAnimConstants, entranceScale};
+        normalizeWs, sameWords, sourceHash, setCueTranslation, translationState, ANIM_DEFAULTS, mergeAnimConstants, entranceScale};
 })();
 if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
 /* Local caption editor. All imported text is rendered through textContent. */
@@ -395,6 +401,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     const $ = id => document.getElementById(id), video = $('video');
     const token = document.querySelector('meta[name="media-token"]').content;
     const copy = value => JSON.parse(JSON.stringify(value));
+    /** The chosen font, then the fonts the exported video falls back to for Greek and Korean. */
+    const fontStack=font=>`"${font}",${font==='Impact'?'"Black Han Sans",':''}Roboto,"Noto Sans KR",sans-serif`;
     const styleKeys = ['layout_enabled','line_spacing','letter_spacing','box_width','horizontal','alignment','box_padding','box_radius','track_mode','translation_language','translation_size','translation_color','translation_gap','hide_duplicate_translation','font','size','color','highlight','outline','outline_color','shadow','shadow_color','position','background','background_color','background_opacity','karaoke','cumulative','word_pop','word_box','animation','glow','visualizer','visualizer_style','visualizer_position','visualizer_height','visualizer_sensitivity','visualizer_color','video_filter','vignette','film_grain','sharpen','chromatic','noise_cancel','voice_isolation','audio_effect'];
     const styleChecks = ['layout_enabled','hide_duplicate_translation','background','karaoke','cumulative','word_pop','word_box','visualizer','vignette','noise_cancel','voice_isolation'];
     const styleNumbers = ['line_spacing','letter_spacing','box_width','horizontal','box_padding','box_radius','translation_size','translation_gap','size','outline','shadow','position','background_opacity','glow','visualizer_height','visualizer_sensitivity','film_grain','sharpen','chromatic'];
@@ -424,7 +432,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     let project = null, selected = -1, history = [], future = [], dirty = false;
     let compFilledSource = null;
-    let saveTimer, pollTimer, saving = null, generation = 0, busy = false, dragging = false, pendingPreview = false;
+    let saveTimer, pollTimer, saving = null, generation = 0, busy = false, dragging = false, pendingPreview = false, pendingExport = false;
     const clockNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
     let animPreviewStart = 0, animPreviewType = null;
     function triggerAnimationPreview(type) {
@@ -433,6 +441,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         drawCaption();
     }
     const say = (text, error = false) => {
+        if(text==='Ready') text='';
         $('status').textContent = text; $('status').classList.toggle('error', error);
         document.querySelectorAll('dialog[open] .dialogStatus').forEach(node=>{node.textContent=error?text:'';});
     };
@@ -442,7 +451,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'status-setup';
-        button.textContent = 'Set up AI';
+        button.textContent = 'Set it up';
         button.onclick = () => window.openAISetup(hint);
         $('status').append(' ', button);
     }
@@ -470,7 +479,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if (redraw) {
             const cue=current();project.cues.sort((a,b)=>a.start-b.start);selected=project.cues.indexOf(cue);
         }
-        dirty=true; generation++;storeDraft('captions',{revision:project.revision,data:snapshot()}); $('saveStatus').textContent='Unsaved changes';
+        dirty=true; generation++;storeDraft('captions',{revision:project.revision,data:snapshot()}); $('saveStatus').textContent='Saving…';
         clearTimeout(saveTimer); saveTimer=setTimeout(() => save().catch(e=>say(e.message,true)),900);
         if (redraw) { drawTimeline(); drawList(); fillSelection(); }
         drawCaption();drawKaraokeSummary();
@@ -498,23 +507,45 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         $('saveStatus').textContent='Saving…';
         saving=api(`/api/captions/${pid}`,'PUT',payload).then(data=>{
             project.revision=data.revision;
-            if(version===generation) { dirty=false;storeDraft('captions',null); $('saveStatus').textContent='All changes saved'; }
-        }).catch(e=>{ $('saveStatus').textContent='Not saved — check the message'; throw e; }).finally(()=>{saving=null;});
+            if(version===generation) { dirty=false;storeDraft('captions',null); $('saveStatus').textContent='Saved'; }
+        }).catch(e=>{ $('saveStatus').textContent='Not saved'; throw e; }).finally(()=>{saving=null;});
         await saving;
         if(dirty) return save();
     }
     function setBusy(value) {
         busy=value;
-        for(const node of document.querySelectorAll('.style input,.style select,.style button,#selection input,#selection textarea,#selection button,.toolbar button,.toolbar select,#export,#renderCheck,#srt,#save,#paste,#subtitleFile,#videoFile,#openLibrary,#projects,#reload,#undo,#redo')) node.disabled=value || !project;
-        for(const node of document.querySelectorAll('#sequenceList input,#sequenceList select,#sequenceList button,#compSequenceList input,#compSequenceList select,#compSequenceList button'))node.disabled=value||!project;
-        $('videoFile').disabled=value; $('projects').disabled=value; $('openLibrary').disabled=value;$('newSong').disabled=value;
-        for(const id of ['editComposition','restoreComposition','duplicateProject','recoverEdits']) $(id).disabled=value||!project;
+        document.body?.classList.toggle('is-busy',Boolean(value));
+        document.body?.classList.toggle('no-project',!project);
+        for(const node of document.querySelectorAll('.style input,.style select,.style button,[data-line-tools] input,[data-line-tools] textarea,[data-line-tools] button,.toolbar button,.toolbar input,#translateBar button,#translateBar select,[data-track],[data-shape-pill],#transcribe,#export,#renderCheck,#srt,#translationSrt,#bilingualSrt,#styledAss,#save,#paste,#subtitleFile,#reload,#undo,#redo,#add,#splitHere,#deleteHere')) node.disabled=value || !project;
+        for(const node of document.querySelectorAll('#sequenceList input,#sequenceList select,#sequenceList button'))node.disabled=value||!project;
+        for(const id of ['videoFile','projects','openLibrary','newSong','applyComposition','resetCompositionDraft']) $(id).disabled=value;
+        for(const id of ['restoreComposition','duplicateProject','recoverEdits']) $(id).disabled=value||!project;
     }
     async function listProjects() {
         const items=await api('/api/captions');
         $('projects').replaceChildren(new Option('Saved projects…',''),...items.map(p=>new Option(p.name,p.id)));
         if(project) $('projects').value=project.id;
+        drawRecentProjects(items);
         return items;
+    }
+    /** Start screen card with a still frame from the video. */
+    function videoCard(name,detail,src,open) {
+        const card=document.createElement('button');card.type='button';card.className='card';
+        const frame=document.createElement('video');frame.muted=true;frame.preload='metadata';frame.src=src+'#t=1';frame.tabIndex=-1;
+        const title=document.createElement('strong');title.textContent=name;title.title=name;
+        const info=document.createElement('small');info.textContent=detail;
+        card.append(frame,title,info);card.onclick=act(open);
+        return card;
+    }
+    function drawRecentProjects(items) {
+        $('recentSection').hidden=!items.length;
+        $('recentProjects').replaceChildren(...items.slice(0,12).map(p=>videoCard(p.name.replace(/\.[a-z0-9]+$/i,''),
+            p.lines?`${p.lines} caption${p.lines===1?'':'s'}`:'No captions yet',`/api/captions/${p.id}/media/preview.mp4`,()=>load(p.id))));
+    }
+    async function showStart() {
+        await save();video.pause();
+        document.body.classList.add('no-project');
+        await listProjects();
     }
     async function load(pid) {
         await save(); video.pause(); clearTimeout(pollTimer);
@@ -525,6 +556,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         project=nextProject; selected=project.cues.length?0:-1;
         history=[];future=[];dirty=false;generation=0;
         if(project.width) mountVideo();
+        fitZoom();switchDock('style');$('getCaptions').hidden=project.cues.length>0;
         const ts=project.translation_settings||{};
         $('translationNotes').value=ts.notes||'';$('translationGlossary').value=ts.glossary||'';
         restoringUploads=true;
@@ -532,6 +564,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         await finishCompositionSubmission();
         await listProjects();
         if(project.state==='busy') poll();
+        else if(project.translation_proposal) await applyTranslations();
     }
     function mountVideo() {
         const url=media(project.preview||'preview.mp4');
@@ -543,21 +576,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const stage = $('stage');
         if (!stage) return;
         const parent = stage.parentElement;
-        const parentW = (parent && parent.clientWidth) ? parent.clientWidth : (window.innerWidth || 1200);
-        const parentH = (parent && parent.clientHeight) ? parent.clientHeight : 600;
-
-        const statusRow = parent?.querySelector ? parent.querySelector('.centerStatusRow') : null;
-        const transport = parent?.querySelector ? parent.querySelector('.transport') : null;
-        const playingHint = $('playingCaption');
-
-        const statusH = (statusRow?.offsetHeight || 26);
-        const transportH = (transport?.offsetHeight || 44);
-        const hintH = (playingHint && playingHint.offsetHeight && playingHint.textContent ? playingHint.offsetHeight : 0);
-        const pad = 24;
-
-        const availH = Math.max(180, parentH - statusH - transportH - hintH - pad);
-        const availW = Math.max(200, parentW - 32);
-
+        const availW = Math.max(160, (parent?.clientWidth || window.innerWidth || 1200) - 24);
+        const availH = Math.max(160, (parent?.clientHeight || 600) - 24);
         const ratio = (project && project.width && project.height) ? (project.width / project.height) : (16 / 9);
 
         let h, w;
@@ -592,9 +612,9 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             }
             if(styleChecks.includes(key)) $(key).checked=!!project.style[key]; else if(project.style[key]!==undefined) $(key).value=project.style[key];
         }
-        $('saveStatus').textContent=dirty?'Unsaved changes':'All changes saved';
+        $('saveStatus').textContent=dirty?'Saving…':'Saved';
         $('timingNote').textContent=({
-            manual:'Add captions, paste lyrics, or transcribe the audio.',
+            manual:'',
             estimated:'Evenly spaced estimates — adjust timing while listening. These lyrics have not been aligned to the audio.',
             automatic:'Automatic transcription — review words and timing, especially for songs.',
             aligned:'Lyrics matched to audio — review timing, especially sustained notes and repeated choruses. Every word remains editable.',
@@ -604,7 +624,9 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         say(project.status,project.state==='error');
         if(project.state==='error')offerSetup(project.setup_hint);
         drawTimeline();drawList();fillSelection();drawDownloads();drawCaption();drawKaraokeSummary();drawComposition();
+        document.body?.classList.toggle('has-lines',project.cues.length>0);
         $('reviewLyrics').hidden=!project.lyric_proposal;
+        $('lyricsOffer').hidden=project.timing!=='automatic'||!project.cues.length;
     }
     function poll() {
         clearTimeout(pollTimer);
@@ -618,9 +640,19 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 if(pendingPreview && project.last_render && project.last_render.startsWith('check_') && project.state==='ready') {
                     $('renderVideo').src=media(project.last_render); $('renderDialog').showModal();
                 }
-                pendingPreview=false;
+                if(pendingExport && project.state==='ready') {
+                    say('Your video is ready.');
+                    $('exportedLink').href=media(project.last_render||project.exports.at(-1))+'?download=1';
+                    // A finished export is already in the Exports folder, so offer the folder instead of a second copy.
+                    const saved=Boolean(project.last_export_path);
+                    $('openExported').hidden=!saved;$('exportedLink').hidden=saved;
+                    $('exportDoneText').textContent=saved?'Your video is ready, in Exports > Captions Studio':'Your video is ready';
+                    $('exportDone').hidden=false;$('exportDialog').showModal();
+                }
+                pendingPreview=pendingExport=false;
                 if(project.state==='ready' && project.lyric_proposal) showLyricReview();
-                if(project.state==='ready' && project.translation_proposal) showTranslationReview();
+                if(project.state==='ready' && project.translation_proposal) await applyTranslations();
+                if(project.cues.length) $('getCaptions').hidden=true;
                 await listProjects();
             } catch(e) {say(e.message,true);setBusy(false);}
         },1000);
@@ -702,7 +734,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             Object.assign(line.style,{position:'absolute',left:(row.x/project.width*100)+'%',top:(row.y/project.height*100)+'%',
                 transformOrigin:`${originX} calc(100% - ${rowPadding}px)`,
                 boxSizing:'content-box',width:s.background?h*row.width/project.height+'px':'max-content',
-                transform:`translate(${xShift},-100%)`,fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:h*row.size/100+'px',whiteSpace:'pre',lineHeight:'1',marginLeft:s.background?(row.alignment==='left'?-1:row.alignment==='right'?1:0)*h*(s.box_padding||0)/100+'px':'0',marginTop:s.background?h*(s.box_padding||0)/100+'px':'0',
+                transform:`translate(${xShift},-100%)`,fontFamily:fontStack(s.font),fontSize:h*row.size/100+'px',whiteSpace:'pre',lineHeight:'1',marginLeft:s.background?(row.alignment==='left'?-1:row.alignment==='right'?1:0)*h*(s.box_padding||0)/100+'px':'0',marginTop:s.background?h*(s.box_padding||0)/100+'px':'0',
                 letterSpacing:h*(row.letter_spacing??s.letter_spacing??0)/100+'px',color:row.color,textAlign:row.alignment,
                 webkitTextStroke:`${2*h*(s.outline??2)/360}px ${s.outline_color||'#000000'}`,textShadow:composeTextShadow(s,h),
                 background:s.background?hexToRgba(s.background_color||'#0a0c14',s.background_opacity??78):'transparent',padding:s.background?h*(s.box_padding||0)/100+'px':'0',borderRadius:h*(s.box_radius||0)/100+'px'});
@@ -859,13 +891,13 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 animTransform=`translateY(calc(-100% + ${dy.toFixed(1)}px))`;
             }
         }
-        Object.assign(box.style,{fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:h*s.size/100+'px',color:s.color,
+        Object.assign(box.style,{fontFamily:fontStack(s.font),fontSize:h*s.size/100+'px',color:s.color,
             top:s.position+'%',webkitTextStroke:`${2*h*s.outline/360}px ${s.outline_color||'#000000'}`,
             transform:animTransform,opacity:animOpacity,filter:animFilter,textShadow:composeTextShadow(s,h)});
         if(isPreviewing && cue) {
             $('playingCaption').textContent = `Previewing animation: ${activeAnim} · ${cue.text}`;
         } else {
-            $('playingCaption').textContent=cue ? 'Playing: '+cue.text+((s.karaoke||s.cumulative||s.word_pop||s.word_box)&&!cue.words?.length?' · No word timings — use Add karaoke timing.':'') : (showTitle ? 'Title card: '+compSet.title_text : '');
+            $('playingCaption').textContent=cue ? 'Playing: '+cue.text+((s.karaoke||s.cumulative||s.word_pop||s.word_box)&&!cue.words?.length?'':'') : (showTitle ? 'Title card: '+compSet.title_text : '');
         }
         if(!cue) return;
         const content=document.createElement('span');
@@ -972,7 +1004,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const spec=ANIM.title,t=video.currentTime,duration=Number(compSet.title_duration)||0;
         card.textContent=compSet.title_text;
         Object.assign(card.style,{position:'absolute',left:'50%',top:(spec.y*100)+'%',transform:'translate(-50%,-50%)',
-            fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:(h*s.size/100*spec.scale)+'px',color:s.color,
+            fontFamily:fontStack(s.font),fontSize:(h*s.size/100*spec.scale)+'px',color:s.color,
             padding:`${spec.pad_y}em ${spec.pad_x}em`,borderRadius:spec.radius+'em',background:'rgba(10,12,20,.78)',
             lineHeight:'1.2',whiteSpace:'nowrap',pointerEvents:'none',zIndex:'4',webkitTextStroke:`${2*h*s.outline/360}px black`,
             opacity:String(Math.max(0,Math.min(1,t/spec.fade_in,(duration-t)/spec.fade_out)))});
@@ -992,61 +1024,96 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const note=$('duplicateNote');
         if(note){
             const duplicate=Boolean(c&&state.hasText&&state.entry.status==='approved'&&project.style.track_mode==='both'&&project.style.hide_duplicate_translation!==false
-                &&CaptionTiming.normalizeWs(state.entry.text)===CaptionTiming.normalizeWs(c.text));
+                &&CaptionTiming.sameWords(state.entry.text,c.text));
             note.hidden=!duplicate;
             if($('showDuplicateTranslation'))$('showDuplicateTranslation').checked=Boolean(c?.show_duplicate_translation);
         }
     }
+    /** Moving a focused field makes the browser fire its change event halfway through a redraw, so finish it first. */
+    function finishTyping() {
+        const field=document.activeElement;
+        if(field&&$('selection').contains?.(field)) field.blur();
+    }
     function select(index,seek=true) {
+        if(index!==selected) finishTyping();
+        if(activePane!=='style') switchDock('style');
         selected=index;
         drawList();fillSelection();drawTimeline();drawCaption();
-        $('cueList').children[selected]?.scrollIntoView?.({block:'nearest'});
+        listRows.find(r=>r.index===selected)?.row.scrollIntoView?.({block:'nearest'});
         if(seek&&current()&&Number.isFinite(current().start)) video.currentTime=Math.max(0,Math.min(project.duration,current().start+.01));
     }
+    /* The caption list is edited in place: the one editor node lives inside the selected row. Rows are reused so
+       that a redraw never takes the cursor away from someone who is typing. */
+    let listRows=[];
+    function captionRow() {
+        const row=document.createElement('div');row.className='cue';
+        const time=document.createElement('button');time.type='button';time.className='cueTime';
+        const body=document.createElement('div');body.className='cueBody';
+        const text=document.createElement('p');text.className='cueText';
+        const trans=document.createElement('p');trans.className='cueTranslation';
+        body.append(text,trans);row.append(time,body);
+        const parts={row,time,body,text,trans,index:-1,key:''};
+        const open=(field)=>{if(parts.index===selected&&row.className.includes('active')&&!field)return;select(parts.index);if(field)focusEnd(field);};
+        time.onclick=()=>select(parts.index);
+        text.onclick=()=>open('text');
+        trans.onclick=()=>open('sideTranslationText');
+        return parts;
+    }
+    function focusEnd(id) {
+        const field=$(id);field?.focus?.();
+        if(field?.setSelectionRange) field.setSelectionRange(field.value.length,field.value.length);
+    }
+    function growEditor() {
+        for(const id of ['text','sideTranslationText']) {
+            const field=$(id);if(!field?.style||!field.scrollHeight) continue;
+            field.style.height='auto';field.style.height=field.scrollHeight+'px';
+        }
+    }
+    const shortTime=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+    const languageName=code=>[...($('translation_language').options||[])].find(o=>o.value===code)?.textContent||code;
     function drawList() {
-        const list=$('cueList');list.replaceChildren();
-        if(!project){if($('cueCountBadge'))$('cueCountBadge').textContent='0 lines';return;}
-        const q=String($('cueSearch')?.value||'').trim().toLowerCase();
-        let shown=0;
-        project.cues.forEach((c,i)=>{
-            if(q){
-                const hitText=String(c.text||'').toLowerCase().includes(q);
-                const hitTrans=Object.values(c.translations||{}).some(tr=>String(tr?.text||'').toLowerCase().includes(q));
-                if(!hitText&&!hitTrans) return;
-            }
-            shown++;
-            const row=document.createElement('button');row.className='cue'+(i===selected?' active':'');
-            const time=document.createElement('time');
-            time.textContent=`#${i+1}  ${fmt(c.start)} → ${fmt(c.end)}`;
-            const textWrap=document.createElement('div');
-            textWrap.style.display='flex';textWrap.style.flexDirection='column';textWrap.style.gap='2px';textWrap.style.minWidth='0';textWrap.style.flex='1';
-            const text=document.createElement('span');text.textContent=(needsReview(c)?'⚑ ': '')+c.text;
-            textWrap.append(text);
-            const trState=CaptionTiming.translationState(c,project?.style?.translation_language||'en',project?.style);
-            const trans=trState.entry;
-            if(trState.hasText && (trState.pending || CaptionTiming.normalizeWs(trans.text)!==CaptionTiming.normalizeWs(c.text))){
-                const sub=document.createElement('small');
-                sub.className='cueTranslation'+(trState.pending?' pending':'');
-                sub.style.color='#c084fc';sub.style.fontSize='11px';sub.style.opacity=trState.pending?'0.55':'0.95';
-                sub.style.overflow='hidden';sub.style.textOverflow='ellipsis';sub.style.whiteSpace='nowrap';
-                sub.style.cursor='pointer';
-                sub.title=trState.pending?'Needs review: not exported until you Keep it. Click to review.':'Click to edit translated subtitle';
-                sub.textContent=(trState.pending?'⚠ Needs review · ':'🌐 ') + trans.text;
-                sub.onclick=(e)=>{
-                    e.stopPropagation();
-                    select(i);
-                    const st=$('sideTranslationText');
-                    if(st){
-                        st.focus();
-                        if(typeof st.scrollIntoView === 'function') st.scrollIntoView({behavior:'smooth', block:'center'});
-                    }
-                };
-                textWrap.append(sub);
-            }
-            row.append(time,textWrap);
-            row.onclick=()=>select(i);list.append(row);
+        const list=$('cueList'),cues=project?.cues||[];
+        const q=String($('cueSearch')?.value||'').trim().toLowerCase(),lang=project?.style?.translation_language||'en';
+        const shown=cues.map((c,i)=>[c,i]).filter(([c,i])=>!q||i===selected||c.text.toLowerCase().includes(q)
+            ||Object.values(c.translations||{}).some(tr=>String(tr?.text||'').toLowerCase().includes(q)));
+        const before=listRows.length;
+        while(listRows.length<shown.length) listRows.push(captionRow());
+        listRows.length=shown.length;
+        if(before!==shown.length||list.children.length!==shown.length) list.replaceChildren(...listRows.map(r=>r.row));
+        const editor=$('selection');
+        let editorPlaced=false;
+        shown.forEach(([c,i],n)=>{
+            const parts=listRows[n],active=i===selected,state=CaptionTiming.translationState(c,lang,project.style);
+            parts.index=i;
+            parts.row.className='cue'+(active?' active':'')+(state.pending?' pending':'')+(c.karaoke?.state==='review'?' unsure':'');
+            parts.time.textContent=shortTime(c.start);
+            parts.time.title=`${fmt(c.start)} to ${fmt(c.end)}`;
+            parts.text.textContent=c.text;
+            parts.trans.textContent=state.hiddenDuplicate?`Already in ${languageName(lang)}`:state.hasText?state.entry.text:'Add a translation';
+            parts.trans.classList?.toggle('empty',!state.hasText||state.hiddenDuplicate);
+            if(active){editorPlaced=true;if(editor.parentElement!==parts.body){finishTyping();parts.body.append(editor);}}
         });
-        if($('cueCountBadge'))$('cueCountBadge').textContent=q?`${shown}/${project.cues.length} lines`:`${project.cues.length} line${project.cues.length===1?'':'s'}`;
+        editor.hidden=!editorPlaced;
+        $('cueCountBadge').textContent=q?`${shown.length} of ${cues.length}`:`${cues.length} line${cues.length===1?'':'s'}`;
+        document.body?.classList.toggle('has-lines',cues.length>0);
+        growEditor();
+    }
+    /** Mark the line being sung and keep it in view while the video plays. */
+    let playingRow=null;
+    function followPlayback() {
+        const t=video.currentTime,index=project.cues.findIndex(c=>c.start<=t&&c.end>t);
+        const parts=index<0?null:listRows.find(r=>r.index===index);
+        if(parts?.row!==playingRow) {
+            playingRow?.classList?.toggle('now',false);
+            playingRow=parts?.row||null;
+            playingRow?.classList?.toggle('now',true);
+            if(!video.paused) playingRow?.scrollIntoView?.({block:'nearest'});
+        }
+        const scroll=$('timelineScroll'),width=$('timeline').clientWidth;
+        if(!video.paused&&width>scroll.clientWidth+4) {
+            const x=t/project.duration*width;
+            if(x<scroll.scrollLeft||x>scroll.scrollLeft+scroll.clientWidth*.9) scroll.scrollLeft=x-scroll.clientWidth*.1;
+        }
     }
     function syncRangeBadges() {
         for(const key of styleNumbers){
@@ -1064,31 +1131,19 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             }
             syncRangeBadges();
         }
-        if($('workspace_translation_language') && project?.style?.translation_language) $('workspace_translation_language').value=project.style.translation_language;
-        if($('workspace_track_mode') && project?.style?.track_mode) $('workspace_track_mode').value=project.style.track_mode;
         const tr=c?.translations?.[project?.style.translation_language||'en'];
-        const trDraft=c?readDraft('translation-'+c.id+'-'+(project.style.translation_language||'en')):null;
-        const trVal=trDraft?.text??tr?.text??'';
-        if($('translationText')) $('translationText').value=trVal;
-        if($('sideTranslationText')) $('sideTranslationText').value=trVal;
-        if($('translationLocked')) $('translationLocked').checked=!!tr?.locked;
-        if($('selectedCueBadge')) $('selectedCueBadge').textContent = c ? `Line #${selected + 1}` : 'None';
-        if(project?.state==='busy' && project.status?.includes('Translat')) {
-            $('translationState').textContent='⏳ '+project.status;
-        } else {
-            $('translationState').textContent=tr?`Translation: ${tr.status}${tr.note?' · '+tr.note:''}`:'No translation for this line yet.';
+        $('sideTranslationText').value=tr?.text??'';
+        for(const b of document.querySelectorAll('[data-track]')) {
+            b.classList.toggle('active',b.dataset.track===(project?.style?.track_mode||'original'));
+            b.setAttribute('aria-pressed',String(b.dataset.track===(project?.style?.track_mode||'original')));
         }
         drawTranslationReview(c);
-        $('lineReview').textContent=c?.karaoke?.note || (c?.words?.length ? 'Word timings available — listen and adjust if needed.' : 'No word timings yet.');
+        $('lineReview').textContent=c?.karaoke?.note || (c?.words?.length ? 'Drag a word to change when it lights up.' : 'This line has no word timing yet.');
         $('text').value=c?.text||'';$('start').value=c?.start.toFixed(2)||'';$('end').value=c?.end.toFixed(2)||'';
-        for(const node of document.querySelectorAll('#selection textarea,#selection input,#selection button')) node.disabled=!c||busy;
+        for(const node of document.querySelectorAll('[data-line-tools] textarea,[data-line-tools] input,[data-line-tools] button')) node.disabled=!c||busy;
         $('words').replaceChildren();
-        if(c&&!c.words?.length) {
-            const note=document.createElement('p');note.className='hint';
-            note.textContent='This line has no word timings, so karaoke cannot highlight it yet. Estimate timings for this line, or use Paste lyrics → Use current caption text → Sync lyrics to audio.';
-            $('words').append(note);
-        }
-        const lane=$('wordLane');lane.replaceChildren();
+        growEditor();
+        const lane=$('wordLane');lane.replaceChildren();lane.hidden=!c?.words?.length;
         if(c)for(const [index,w] of (c.words||[]).entries()){
             const block=document.createElement('button');block.type='button';block.className='wordTimingBlock';block.textContent=w.text;
             block.style.left=((w.start-c.start)/(c.end-c.start)*100)+'%';block.style.width=((w.end-w.start)/(c.end-c.start)*100)+'%';
@@ -1135,7 +1190,9 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     function drawTimeline() {
         if(!project?.duration || dragging) return;
-        const timeline=$('timeline');const width=Math.max(400,$('timelineScroll').clientWidth)*Number($('zoom').value);
+        const timeline=$('timeline');const base=Math.max(400,$('timelineScroll').clientWidth);
+        // Browsers stop drawing canvases wider than about 32,000 pixels.
+        const width=Math.min(30000,base*(Number($('zoom').value)||1));
         timeline.style.width=width+'px';
         const ruler=$('timelineRuler');
         if(ruler){
@@ -1146,70 +1203,89 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const steps=[0.5,1,2,5,10,15,30,60,120];
             const majorStep=steps.find(s=>s*pxPerSec>=64)||120;
             const minorStep=majorStep/5;
-            if(rctx.font!==undefined) rctx.font='10px "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace';
+            if(rctx.font!==undefined) rctx.font='11px "Segoe UI",system-ui,sans-serif';
             for(let t=0;t<=project.duration+0.0001;t+=minorStep){
                 const px=Math.round(t/project.duration*width);
                 const ratio=t/majorStep;
                 const isMajor=Math.abs(ratio-Math.round(ratio))<0.01;
-                rctx.fillStyle=isMajor?'rgba(125,211,252,0.75)':'rgba(148,163,184,0.28)';
+                rctx.fillStyle=isMajor?'rgba(255,255,255,0.6)':'rgba(255,255,255,0.2)';
                 rctx.fillRect(px,isMajor?9:15,1,isMajor?13:7);
                 if(isMajor && rctx.fillText){
-                    rctx.fillStyle='rgba(203,213,225,0.88)';
-                    rctx.fillText(fmt(t),Math.min(width-42,px+4),10);
+                    rctx.fillStyle='#b4b6bc';
+                    rctx.fillText(majorStep<1?fmt(t+.001):shortTime(t+.001),Math.min(width-42,px+4),10);
                 }
             }
         }
-        const vLane=$('videoTrackLane');
-        if(vLane) {
-            vLane.replaceChildren();
-            const cs=project.studio?.settings||project.composition||{};
-            const assets=project.studio?.assets||{};
-            const bgClips=project.studio?.tracks?.[0]?.clips||[];
-            if(bgClips.length>=2) {
-                bgClips.forEach((clip,idx)=>{
-                    const cb=document.createElement('div');cb.className='trackBlock'+(idx%2===1?' clipAlt':'');
-                    cb.style.left=(clip.start/project.duration*100)+'%';
-                    cb.style.width=(clip.duration/project.duration*100)+'%';
-                    const clipAsset=assets[clip.asset]||{};
-                    const isMuted=(cs.background_volume===0)||(clipAsset.kind==='image')||(clipAsset.has_audio===false);
-                    const audioIcon=isMuted?'🔇':'🔊';
-                    cb.textContent=`${audioIcon} Clip ${idx+1}: ${clip.name||clip.asset} (${clip.duration.toFixed(1)}s)`;
-                    cb.title=`Clip ${idx+1}: ${clip.name||clip.asset} (${fmt(clip.start)} → ${fmt(clip.start+clip.duration)}) [${isMuted?'Muted/No audio':'Audio active'}]`;
-                    cb.onclick=()=>{switchDock('media');video.currentTime=clip.start;};
-                    vLane.append(cb);
-                });
-            } else {
-                const bgBlock=document.createElement('div');bgBlock.className='trackBlock';
-                const bgDur=cs.background_duration>0?Math.min(project.duration,cs.background_duration):project.duration;
-                bgBlock.style.left='0%';bgBlock.style.width=(bgDur/project.duration*100)+'%';
-                const bgKind=assets.background?.kind||'Colour';
-                const isMuted=(cs.background_volume===0)||(bgKind==='image')||(assets.background?.has_audio===false);
-                const audioIcon=isMuted?'🔇':'🔊';
-                bgBlock.textContent=`${audioIcon} Video: ${bgKind} (${cs.shape||'portrait'}${cs.background_speed&&cs.background_speed!==1?' · '+cs.background_speed+'×':''})`;
-                bgBlock.onclick=()=>switchDock('media');
-                vLane.append(bgBlock);
+        drawVideoLanes();
+        drawAudioTrackLane(width);
+        drawWaveform(width);
+        drawCaptionLanes(width);
+        placePlayhead();
+    }
+    function laneBlock(className,start,duration,text,pane,onOpen) {
+        const block=document.createElement('button');block.type='button';block.className=className+(activePane===pane?' selected':'');
+        block.style.left=(Math.max(0,start)/project.duration*100)+'%';
+        block.style.width=(Math.min(project.duration-start,duration)/project.duration*100)+'%';
+        block.textContent=text;block.title=text;
+        block.onclick=()=>{onOpen?.();switchDock(pane);drawTimeline();};
+        return block;
+    }
+    /** Clips as they will play, including changes that are not in the rendered video yet. */
+    function plannedClips() {
+        const total=project.duration,fixed=clipSequence.reduce((n,c)=>n+Math.max(0,Number(c.duration)||0),0);
+        const autos=clipSequence.filter(c=>!(Number(c.duration)>0)).length;
+        const auto=autos?Math.max(.2,total>fixed?(total-fixed)/autos:total/clipSequence.length):0;
+        const plan=[];let t=0;
+        do {
+            for(const [index,c] of clipSequence.entries()) {
+                if(t>=total-.05||plan.length>=60) break;
+                const duration=Math.min(Number(c.duration)>0?Number(c.duration):auto,total-t);
+                plan.push({index,start:t,duration,name:c.name||`Clip ${index+1}`});t+=duration;
             }
-            if(cs.title_text && cs.title_duration>0) {
-                const tb=document.createElement('div');tb.className='trackBlock titleCard';
-                tb.style.left='0%';tb.style.width=(Math.min(project.duration,cs.title_duration)/project.duration*100)+'%';
-                tb.textContent='Title: '+cs.title_text;tb.onclick=()=>openCompositionEditor();
-                vLane.append(tb);
-            }
-            if(project.studio?.assets?.broll && cs.broll_duration>0) {
-                const bb=document.createElement('div');bb.className='trackBlock broll';
-                bb.style.left=(Math.min(project.duration,cs.broll_start||0)/project.duration*100)+'%';
-                bb.style.width=(Math.min(project.duration-(cs.broll_start||0),cs.broll_duration)/project.duration*100)+'%';
-                bb.textContent='B-Roll ('+(cs.broll_scale||100)+'%)';bb.onclick=()=>openCompositionEditor();
-                vLane.append(bb);
-            }
-            if(project.studio?.assets?.sticker && cs.sticker_duration>0) {
-                const sb=document.createElement('div');sb.className='trackBlock sticker';
-                sb.style.left=(Math.min(project.duration,cs.sticker_start||0)/project.duration*100)+'%';
-                sb.style.width=(Math.min(project.duration-(cs.sticker_start||0),cs.sticker_duration)/project.duration*100)+'%';
-                sb.textContent='🎨 Sticker ('+(cs.sticker_scale||25)+'%)';sb.onclick=()=>switchDock('stickers');
-                vLane.append(sb);
-            }
+        } while($('comp_loop')?.checked&&!autos&&clipSequence.length&&t<total-.05&&plan.length<60);
+        return plan;
+    }
+    function drawVideoLanes() {
+        const lane=$('videoTrackLane'),extras=$('extrasLane');
+        const pending=sequenceHasChanges(),assets=project.studio?.assets||{},cs=project.studio?.settings||{};
+        const clips=clipSequence.length?plannedClips():[{index:0,start:0,duration:project.duration,name:assets.background?.file==='original.mp4'?project.name:'Plain colour'}];
+        lane.replaceChildren(...clips.map(clip=>{
+            const block=laneBlock('trackBlock'+(pending?' waiting':''),clip.start,clip.duration,clip.name,'video',()=>{selectedClip=clip.index;video.currentTime=Math.min(project.duration,clip.start+.01);});
+            block.classList?.toggle('selected',activePane==='video'&&clip.index===selectedClip);
+            if(clipSequence.length>1) addClipEdge(block,clip);
+            return block;
+        }));
+        const top=[];
+        if(compFilledSource!==null||project.studio) {
+            const live=compFilledSource!==null?compositionSettings():cs;
+            if(live.title_text&&live.title_duration>0) top.push(laneBlock('trackBlock extra',0,live.title_duration,live.title_text,'title'));
+            if((assets.broll||$('compBroll')?.files?.length||$('compBrollLibrary')?.value)&&live.broll_duration>0) top.push(laneBlock('trackBlock extra',live.broll_start||0,live.broll_duration,'Picture on top','broll'));
+            if((assets.sticker||selectedEmoji||$('stickerFile')?.files?.length)&&!clearStickerPending&&live.sticker_duration>0) top.push(laneBlock('trackBlock extra',live.sticker_start||0,live.sticker_duration,`Sticker ${selectedEmoji||''}`.trim(),'stickers'));
         }
+        extras.replaceChildren(...top);
+        extras.hidden=!top.length;$('extrasLabel').hidden=!top.length;
+    }
+    /** Dragging the right end of a clip sets how long it plays. */
+    function addClipEdge(block,clip) {
+        const edge=document.createElement('span');edge.className='edge right';edge.title='Drag to change how long this clip plays';block.append(edge);
+        edge.onclick=e=>e.stopPropagation();
+        edge.onpointerdown=e=>{
+            if(busy)return;
+            e.preventDefault();e.stopPropagation();dragging=true;edge.setPointerCapture?.(e.pointerId);
+            const startX=e.clientX,width=$('timeline').clientWidth;let next=null;
+            edge.onpointermove=ev=>{
+                if(next===null&&Math.abs(ev.clientX-startX)<3)return;
+                next=Math.round(Math.max(.2,Math.min(project.duration-clip.start,clip.duration+(ev.clientX-startX)/width*project.duration))*10)/10;
+                block.style.width=(next/project.duration*100)+'%';
+            };
+            const finish=()=>{
+                edge.onpointermove=edge.onpointerup=edge.onpointercancel=null;dragging=false;
+                if(next!==null){checkpointSequence();clipSequence[clip.index].duration=next;}
+                selectedClip=clip.index;switchDock('video');drawSequenceLists();
+            };
+            edge.onpointerup=finish;edge.onpointercancel=finish;
+        };
+    }
     function drawAudioTrackLane(width) {
         const lane=$('audioTrackLane');
         if(!lane||!project) return;
@@ -1219,21 +1295,13 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const cs=studio.settings||{};
         const assets=studio.assets||{};
         const dur=Math.max(0.1,Number(project.duration)||1);
-        const primaryEl=document.createElement('div');
-        primaryEl.className='audioBlock audioBlockPrimary';
-        const pVol=Math.round(Number(cs.volume??1)*100);
-        const pName=assets.audio?.file||'Primary Audio';
-        primaryEl.style.left='0%';
-        primaryEl.style.width='100%';
-        primaryEl.textContent=`🎙️ Main Audio (${pVol}%) · ${pName}`;
-        lane.append(primaryEl);
         const musicPendingFile=$('musicFile')?.files?.[0];
         const musicLibPath=$('musicLibrary')?.value||'';
         const savedMusic=assets.music;
         const hasMusic=Boolean(musicPendingFile||musicLibPath||(savedMusic&&!clearMusicPending));
         if(hasMusic) {
             const mb=document.createElement('div');
-            mb.className='audioBlock audioBlockMusic';
+            mb.className='audioBlock'+(activePane==='audio'?' selected':'');
             const off=Math.max(0,Number($('comp_music_offset')?.value??cs.music_offset??0)||0);
             const rawDur=Number($('comp_music_duration')?.value??cs.music_duration??0)||0;
             const spanDur=rawDur>0?Math.min(dur-off,rawDur):Math.max(0.25,dur-off);
@@ -1241,8 +1309,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const mName=musicPendingFile?`${musicPendingFile.name} (pending)`:musicLibPath?`${musicLibPath.split(/[\\/]/).pop()} (pending)`:savedMusic.file;
             mb.style.left=(Math.min(dur,off)/dur*100)+'%';
             mb.style.width=Math.max(4,Math.min(100,(spanDur/dur*100)))+'%';
-            mb.title='Drag horizontally to offset when MP3 starts (click to open Audio Mixer)';
-            mb.textContent=`🎵 ${mName} · ${mVol}% (${off.toFixed(1)}s)`;
+            mb.title=`${mName}, volume ${mVol}%. Drag to change when it starts.`;
+            mb.textContent=mName;
             mb.onpointerdown=e=>{
                 if(busy) return;
                 e.preventDefault();e.stopPropagation();
@@ -1254,7 +1322,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                     if(Math.abs(dx)>3) moved=true;
                     const next=Math.max(0,Math.min(Math.max(0,dur-0.25),Math.round((origOffset+(dx/Math.max(1,width))*dur)*10)/10));
                     mb.style.left=(next/dur*100)+'%';
-                    mb.textContent=`🎵 ${mName} · ${mVol}% (${next.toFixed(1)}s)`;
+                    mb.textContent=`${mName}, starts at ${next.toFixed(1)} s`;
                     if($('comp_music_offset')) $('comp_music_offset').value=next.toFixed(1);
                 };
                 const finish=()=>{
@@ -1266,38 +1334,32 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 mb.onpointercancel=finish;
             };
             lane.append(mb);
-        } else {
-            const addPrompt=document.createElement('div');
-            addPrompt.className='audioBlock audioBlockMusic isEmpty';
-            addPrompt.style.left='2%';
-            addPrompt.style.width='28%';
-            addPrompt.textContent='+ Add MP3 / Music Track';
-            addPrompt.onclick=()=>switchDock('audio');
-            lane.append(addPrompt);
         }
+        lane.hidden=!hasMusic;$('musicLabel').hidden=!hasMusic;
     }
-    const canvas=$('waveform');canvas.width=width;canvas.height=54;
-        const ctx=canvas.getContext('2d');ctx.fillStyle='#72cfc5';
+    function drawWaveform(width) {
+        const canvas=$('waveform'),height=36;canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#8f97b8';
         const peaks=project.peaks||[], max=Math.max(.01,...peaks);
-        peaks.forEach((p,i)=>{const h=p/max*46;ctx.fillRect(i/peaks.length*width,27-h/2,Math.max(1,width/peaks.length),h);});
-        const beats=CaptionTiming.detectBeats(peaks, project.duration);
-        if(beats.length) {
-            ctx.fillStyle='#ffd166aa';
-            beats.forEach(b=>{const bx=Math.round((b/project.duration)*width);ctx.fillRect(bx,0,2,8);ctx.fillRect(bx,46,2,8);});
-        }
-        drawAudioTrackLane(width);
+        peaks.forEach((p,i)=>{const h=Math.max(1,p/max*(height-8));ctx.fillRect(i/peaks.length*width,(height-h)/2,Math.max(1,width/peaks.length),h);});
+    }
+    function drawCaptionLanes(width) {
+        const lang=project.style?.translation_language||'en';
+        const translations=[],twins=new Map();
         $('blocks').replaceChildren();
         project.cues.forEach((c,i)=>{
-            const block=document.createElement('div');block.className='block'+(selected===i?' selected':'');block.textContent=c.text;
+            const block=document.createElement('div');block.className='block'+(selected===i?' selected':'');block.textContent=c.text;block.title=c.text;
             block.style.left=c.start/project.duration*100+'%';block.style.width=(c.end-c.start)/project.duration*100+'%';
             for(const side of ['left','right']) {const edge=document.createElement('span');edge.className='edge '+side;block.append(edge);}
             block.onpointerdown=e=>{
                 if(busy)return;
-                e.preventDefault();video.pause();selected=i;fillSelection();drawList();
+                e.preventDefault();video.pause();selected=i;switchDock('style');fillSelection();drawList();
+                document.querySelectorAll('.block.selected,.trBlock.selected').forEach(n=>n.classList.remove('selected'));block.classList.add('selected');twins.get(i)?.classList.add('selected');
                 const original=copy(c), x=e.clientX, side=e.target.classList.contains('left')?'start':e.target.classList.contains('right')?'end':'move';
-                checkpoint();dragging=true;block.setPointerCapture(e.pointerId);
+                checkpoint();dragging=true;let moved=false;block.setPointerCapture(e.pointerId);
                 const before=i?project.cues[i-1].end:0, after=i+1<project.cues.length?project.cues[i+1].start:project.duration;
                 block.onpointermove=ev=>{
+                    if(!moved&&Math.abs(ev.clientX-x)<3)return;
                     const delta=(ev.clientX-x)/width*project.duration;
                     if(side==='move') {
                         const rawStart=snapTime(original.start+delta, before, after-(original.end-original.start));
@@ -1310,13 +1372,24 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                         c.words=[];
                     }
                     block.style.left=c.start/project.duration*100+'%';block.style.width=(c.end-c.start)/project.duration*100+'%';
-                    video.currentTime=c.start;drawCaption();
+                    moved=true;twins.get(i).style.left=block.style.left;twins.get(i).style.width=block.style.width;
+                    video.currentTime=side==='end'?Math.max(c.start,c.end-.02):c.start;drawCaption();
                 };
-                const end=()=>{dragging=false;block.onpointermove=null;block.onpointerup=null;block.onpointercancel=null;changed();};
+                const end=()=>{dragging=false;block.onpointermove=null;block.onpointerup=null;block.onpointercancel=null;
+                    if(moved)changed();else{history.pop();select(i);}};
                 block.onpointerup=end;block.onpointercancel=end;
             };
+            const state=CaptionTiming.translationState(c,lang,project.style);
+            const twin=document.createElement('button');twin.type='button';twin.className='trBlock'+(selected===i?' selected':'')+(state.hasText?'':' empty')+(state.pending?' pending':'');
+            twin.textContent=state.hasText?state.entry.text:'';twin.title=state.hasText?state.entry.text:'No translation yet';
+            twin.style.left=block.style.left;twin.style.width=block.style.width;
+            twin.onclick=()=>{switchDock('style');select(i);focusEnd('sideTranslationText');};
+            twins.set(i,twin);translations.push(twin);
             $('blocks').append(block);
         });
+        $('trBlocks').replaceChildren(...translations);
+    }
+    function placePlayhead() {
         const phPct=video.currentTime/Math.max(0.01,project.duration)*100;
         $('playhead').style.left=phPct+'%';
         if($('playheadBadge')){
@@ -1329,27 +1402,32 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         $('downloads').replaceChildren();
         (project?.exports||[]).slice().reverse().forEach((name,i)=>{
             const link=document.createElement('a');link.href=media(name)+'?download=1';
-            link.textContent=(name.startsWith('check_')?'Preview':'Captioned video')+' · '+(project.exports.length-i);
+            link.textContent=(name.startsWith('check_')?'5-second try-out ':'Video ')+(project.exports.length-i);
             $('downloads').append(link);
         });
+        $('pastExports').hidden=!project?.exports?.length;
+        const saved=project?.last_export_path||'';
+        $('exportFolder').hidden=!saved;$('exportPath').textContent=saved?`Saved to ${saved}`:'';
     }
+    $('openExported').onclick=$('openExportFolder').onclick=act(()=>api('/api/open_folder','POST',{path:project.last_export_path}));
     async function create(form) {
         await save();clearTimeout(uploadDraftTimer);await saveUploadDraft();
         video.pause();setBusy(true);say('Copying video and preparing your project…');
         try {
             const created=await api('/api/captions','POST',form);
             clearUploadInputs();project=created;dirty=false;history=[];future=[];selected=-1;
+            video.removeAttribute?.('src');$('empty').hidden=false;$('empty').style.display='';
+            $('getCaptions').hidden=false;switchDock('style');
             refresh();poll();
         }
         catch(e){setBusy(false);throw e;}
     }
     const selectedStock={song:null,composition:null};
-    let stockTarget='composition';
+    let activePane='style',selectedClip=0,savedComposition='';
     let clipSequence=[];
     let appliedSequence='[]';
     const sequenceHasChanges=()=>JSON.stringify(clipSequence)!==appliedSequence;
     let clipSequenceSource=null;
-    let reopenCompAfterStock=false;
     function syncSequenceFromProject(force=false) {
         if(!project?.studio){clipSequence=[];clipSequenceSource=null;return;}
         const sig=`${project.id}:${project.source}`;
@@ -1368,7 +1446,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const bg=project.studio.assets.background;
             clipSequence=[{
                 asset:'background',
-                name:bg.name||bg.provenance?.attribution||bg.file||'Current background',
+                name:bg.name||bg.provenance?.attribution||(bg.file==='original.mp4'?project.name:bg.file)||'Current video',
                 duration:0,
                 speed:1
             }];
@@ -1388,16 +1466,16 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         container.replaceChildren();
         if(!clipSequence.length) {
             const hint=document.createElement('span');hint.className='hint';
-            hint.textContent='No clips in sequence (plain colour background). Click "+ Add clip from Pixabay" or "+ Upload clips" to add multiple videos!';
+            hint.textContent='No clips. The video shows a plain colour.';
             container.append(hint);
             return;
         }
         clipSequence.forEach((item,idx)=>{
-            const pill=document.createElement('div');pill.className='seqItem';
+            const pill=document.createElement('div');pill.className='seqItem'+(idx===selectedClip?' selected':'');
 
             // Row 1: Header (Badge, Title, Reorder Controls, Delete Button)
             const row1=document.createElement('div');row1.className='seqHeader';
-            const num=document.createElement('span');num.className='seqBadge';num.textContent=`#${idx+1}`;
+            const num=document.createElement('span');num.className='seqBadge';num.textContent=String(idx+1);
             const name=document.createElement('span');name.className='seqName';name.textContent=item.name||`Clip ${idx+1}`;name.title=item.name||'';
 
             const actions=document.createElement('div');actions.className='seqActions';
@@ -1416,15 +1494,15 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const row2=document.createElement('div');row2.className='seqControls';
 
             const durWrap=document.createElement('div');durWrap.className='seqField';
-            const durIcon=document.createElement('span');durIcon.className='seqFieldIcon';durIcon.textContent='⏱';
+            const durIcon=document.createElement('span');durIcon.className='seqFieldIcon';durIcon.textContent='Length';
             const durInput=document.createElement('input');durInput.type='number';durInput.min='0';durInput.max='1200';durInput.step='0.5';
             durInput.value=String(item.duration||0);durInput.title='Clip duration in seconds (0 = Auto split song evenly)';durInput.disabled=busy;
             durInput.onchange=()=>{checkpointSequence();item.duration=Math.max(0,Number(durInput.value)||0);drawSequenceLists();};
-            const durUnit=document.createElement('span');durUnit.className='seqFieldUnit';durUnit.textContent=(Number(item.duration)>0?'s':'s (Auto)');
+            const durUnit=document.createElement('span');durUnit.className='seqFieldUnit';durUnit.textContent=(Number(item.duration)>0?'s':'s, auto');
             durWrap.append(durIcon,durInput,durUnit);
 
             const spdWrap=document.createElement('div');spdWrap.className='seqField';
-            const spdIcon=document.createElement('span');spdIcon.className='seqFieldIcon';spdIcon.textContent='⚡';
+            const spdIcon=document.createElement('span');spdIcon.className='seqFieldIcon';spdIcon.textContent='Speed';
             const spdSel=document.createElement('select');spdSel.className='seqSpeed';spdSel.title='Clip playback speed';spdSel.disabled=busy;
             [{l:'0.25× Slow',v:0.25},{l:'0.5× Slow',v:0.5},{l:'0.75×',v:0.75},{l:'1× Normal',v:1},{l:'1.25×',v:1.25},{l:'1.5×',v:1.5},{l:'2× Fast',v:2},{l:'4× Hyper',v:4}].forEach(o=>{
                 const opt=new Option(o.l,String(o.v));
@@ -1437,7 +1515,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const source=document.createElement('input');source.type='number';source.min='0';source.max='7200';source.step='.01';
             source.value=String(item.source_start||0);source.title='Source start (seconds)';source.setAttribute('aria-label','Source start (seconds)');source.disabled=busy;
             source.onchange=()=>{checkpointSequence();item.source_start=Math.max(0,Number(source.value)||0);drawSequenceLists();};
-            const sourceRow=document.createElement('label');sourceRow.className='seqControls';sourceRow.textContent='Source start (s)';source.style.width='80px';sourceRow.append(source);
+            const sourceRow=document.createElement('label');sourceRow.className='seqControls';sourceRow.textContent='Skip first (s)';source.style.width='80px';sourceRow.append(source);
             row2.append(durWrap,spdWrap);
             pill.append(row1,row2,sourceRow);
             container.append(pill);
@@ -1445,20 +1523,12 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     function drawSequenceLists() {
         if(project) {
-            const saved=project.studio?.settings?.sequence||[];
-            const pending=sequenceHasChanges();
-            let notice=$('sequenceNotice');
-            if(!notice){notice=document.createElement('p');notice.id='sequenceNotice';notice.className='hint';$('sequenceList')?.after(notice);}
-            notice.textContent=pending?'Sequence edits are not applied. Apply the sequence before export.':'';
             if(!clipSequence.some(c=>c.file))storeDraft('sequence',{source:project.source,clips:clipSequence});
         }
         scheduleUploadDraft();
         renderSequenceBox($('sequenceList'));
-        renderSequenceBox($('compSequenceList'));
-        if($('applyStockSequence')) {
-            $('applyStockSequence').hidden=!project?.studio || !clipSequence.length;
-            $('applyStockSequence').textContent=`Apply ${clipSequence.length} clip(s) to video now`;
-        }
+        syncApplyBar();
+        drawTimeline();
     }
     let uploadDraftTimer=null,restoringUploads=false,selectedEmoji=null,clearStickerPending=false,clearMusicPending=false;
     let liveMusicBlobUrl=null,liveMusicBlobFile=null,liveMusicSourceKey='',auditioningMusic=false;
@@ -1503,10 +1573,10 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             auditioningMusic=false;
             audioEl?.pause?.();
         }
-        if($('auditionMusicBtn')) $('auditionMusicBtn').textContent='▶ Audition MP3';
+        if($('auditionMusicBtn')) $('auditionMusicBtn').textContent='Play song';
     }
     function isStageLiveMixEnabled(src){
-        return Boolean(project && src && (src.kind==='pending-file'||src.kind==='pending-lib') && !project?.studio?.assets?.music && ($('liveMusicPreviewToggle')?.checked!==false) && !auditioningMusic);
+        return Boolean(project && src && (src.kind==='pending-file'||src.kind==='pending-lib') && !project?.studio?.assets?.music && !auditioningMusic);
     }
     function syncLiveMusicAudioSource(src){
         const audioEl=$('liveMusicAudio');
@@ -1535,7 +1605,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const src=resolveLiveMusicSource();
         syncLiveMusicAudioSource(src);
         if(auditioningMusic){
-            if(badge){badge.textContent='🎧 Auditioning MP3';badge.classList.toggle('is-active',true);badge.classList.toggle('is-baked',false);}
+            if(badge){badge.textContent='Playing the song';badge.classList.toggle('is-active',true);badge.classList.toggle('is-baked',false);}
             return;
         }
         if(!isStageLiveMixEnabled(src)){
@@ -1545,10 +1615,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 if(src?.kind==='baked' || (src && project?.studio?.assets?.music)){
                     badge.textContent='Baked in video · ▶ Audition / Apply';
                     badge.classList.toggle('is-baked',true);
-                    badge.classList.toggle('is-active',false);
-                } else if(src && $('liveMusicPreviewToggle')?.checked===false){
-                    badge.textContent='Live sync muted';
-                    badge.classList.toggle('is-baked',false);
                     badge.classList.toggle('is-active',false);
                 } else {
                     badge.textContent='Standby';
@@ -1600,16 +1666,17 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const savedMusic=project?.studio?.assets?.music;
         const badge=$('activeMusicBadge');
         if(badge) {
-            badge.textContent=pendingFile?`🎵 Pending: ${pendingFile.name}`
-                :pendingLib?`🎵 Pending: ${pendingLib.split(/[\\/]/).pop()}`
-                :clearMusicPending?'MP3 Removed (Click Apply)'
-                :savedMusic?`🎵 Active: ${savedMusic.file}`
-                :'Primary Audio Only';
+            badge.textContent=pendingFile?`${pendingFile.name} (not in the video yet)`
+                :pendingLib?`${pendingLib.split(/[\\/]/).pop()} (not in the video yet)`
+                :clearMusicPending?'Music will be removed'
+                :savedMusic?savedMusic.file
+                :'No music added.';
         }
         if($('clearMusicBtn')) $('clearMusicBtn').hidden=!(savedMusic||pendingFile||pendingLib)||clearMusicPending;
         const activeShape=$('comp_shape')?.value||project?.studio?.settings?.shape||'portrait';
         document.querySelectorAll('[data-shape-pill]').forEach(b=>b.classList.toggle('active',b.dataset.shapePill===activeShape));
         syncLiveMusicToVideo(false);
+        syncApplyBar();
     }
     function clearUploadInputs(){
         stopAuditionMusic();
@@ -1661,22 +1728,21 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             selectedStock.composition=draft.selections?.stockComposition||null;
             if($('activeStickerNotice')){
                 const sf=$('stickerFile')?.files?.[0];
-                $('activeStickerNotice').textContent=selectedEmoji?`Active sticker: Emoji ${selectedEmoji} (Click Apply to save)`:sf?`Active sticker: File "${sf.name}" (Click Apply to upload)`:clearStickerPending?'Sticker removed. Click Apply to save.':'';
+                $('activeStickerNotice').textContent=selectedEmoji?`Sticker: ${selectedEmoji}`:sf?`Sticker: ${sf.name}`:clearStickerPending?'Sticker removed.':'';
             }
             if($('compStockNotice')&&selectedStock.composition?.provenance?.attribution){
                 $('compStockNotice').hidden=false;
-                $('compStockNotice').textContent=`Added to sequence: ${selectedStock.composition.provenance.attribution}`;
+                $('compStockNotice').textContent=`Added: ${selectedStock.composition.provenance.attribution}`;
             }
             if(draft.sequence.some(c=>c.file)){clipSequence=draft.sequence;drawSequenceLists();}
             syncMusicMixerUi();
         }catch{say('Could not restore uploaded draft files. Saved project media is still available.',true);}
         finally{restoringUploads=false;}
     }
-    for(const id of ['compAudio','compBackground','compBroll','stickerFile'])$(id)?.addEventListener('change',scheduleUploadDraft);
-    for(const id of ['compLibrary','compBrollLibrary','compClear','compClearBroll'])$(id)?.addEventListener('change',scheduleUploadDraft);
+    for(const id of ['compAudio','compBackground','compBroll','stickerFile'])$(id)?.addEventListener('change',()=>{scheduleUploadDraft();syncApplyBar();drawTimeline();});
+    for(const id of ['compLibrary','compBrollLibrary','compClear','compClearBroll'])$(id)?.addEventListener('change',()=>{scheduleUploadDraft();syncApplyBar();drawTimeline();});
     $('musicFile')?.addEventListener('change',()=>{if($('musicFile')?.files?.length){clearMusicPending=false;if($('musicLibrary'))$('musicLibrary').value='';}scheduleUploadDraft();syncMusicMixerUi();drawTimeline();});
     $('musicLibrary')?.addEventListener('change',()=>{if($('musicLibrary')?.value){clearMusicPending=false;if($('musicFile'))$('musicFile').value='';}scheduleUploadDraft();syncMusicMixerUi();drawTimeline();});
-    if($('liveMusicPreviewToggle')) $('liveMusicPreviewToggle').onchange=()=>syncLiveMusicToVideo(true);
     if($('auditionMusicBtn')) $('auditionMusicBtn').onclick=()=>{
         const src=resolveLiveMusicSource(), audioEl=$('liveMusicAudio');
         if(!src || !audioEl) return;
@@ -1693,7 +1759,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         try{audioEl.volume=Math.max(0.05,Math.min(1,cfg.musicVol));}catch(_){}
         const p=audioEl.play?.();
         if(p && typeof p.catch==='function') p.catch(()=>{});
-        $('auditionMusicBtn').textContent='⏹ Stop Audition';
+        $('auditionMusicBtn').textContent='Stop song';
         syncLiveMusicToVideo(false);
     };
     if($('liveMusicAudio')){
@@ -1709,12 +1775,15 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             ...entries.filter(e=>e.type==='audio'&&e.folder!=='Caption Projects'),
             ...entries.filter(e=>e.type==='video'&&e.folder!=='Caption Projects'),
         ];
-        $('library').replaceChildren(new Option('Choose from library…',''),...entries.filter(e=>e.type==='video'&&e.folder!=='Caption Projects').map(e=>new Option(e.name,e.full_path)));
+        $('library').replaceChildren(new Option('Choose…',''),...entries.filter(e=>e.type==='video'&&e.folder!=='Caption Projects').map(e=>new Option(e.name,e.full_path)));
         $('compLibrary').replaceChildren(new Option('Keep current / choose clip…',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
-        if($('seqLibrarySelect')) $('seqLibrarySelect').replaceChildren(new Option('+ Add clip from library…',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
-        $('compBrollLibrary').replaceChildren(new Option('Keep current B-roll',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
-        $('songLibrary').replaceChildren(new Option('Use colour / uploaded background',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
-        if($('musicLibrary')) $('musicLibrary').replaceChildren(new Option('Choose saved MP3 / song…',''),...audioItems.map(e=>new Option(`${e.type==='audio'?'🎵':'🎬'} ${e.name}`,e.full_path)));
+        if($('seqLibrarySelect')) $('seqLibrarySelect').replaceChildren(new Option('Choose…',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
+        $('compBrollLibrary').replaceChildren(new Option('Keep the current one',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
+        $('songLibrary').replaceChildren(new Option('Plain colour',''),...mediaItems.map(e=>new Option(e.name,e.full_path)));
+        if($('musicLibrary')) $('musicLibrary').replaceChildren(new Option('Choose…',''),...audioItems.map(e=>new Option(e.name,e.full_path)));
+        const videos=entries.filter(e=>e.type==='video'&&e.folder!=='Caption Projects');
+        $('downloadsSection').hidden=!videos.length;
+        $('recentDownloads').replaceChildren(...videos.slice(0,8).map(e=>videoCard(e.name,e.folder||'',`/api/preview_file?path=${encodeURIComponent(e.full_path)}`,async()=>{const f=new FormData();f.append('path',e.full_path);await create(f);})));
         if(prevLib)$('library').value=prevLib;
         if(prevComp)$('compLibrary').value=prevComp;
         if(prevBroll)$('compBrollLibrary').value=prevBroll;
@@ -1774,39 +1843,48 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const input=$('comp_'+key);
         if(input && input.addEventListener) input.addEventListener('input',()=>drawCaption());
     }
+    /** Show the settings for what is selected: caption style, video, sound, or something being added. */
     function switchDock(name) {
-        document.querySelectorAll('[data-dock]').forEach(b=>b.classList.toggle('active',b.dataset.dock===name));
+        const changed=activePane!==name;
+        activePane=name;
+        document.body?.classList.toggle('other-pane',name!=='style');
         document.querySelectorAll('[data-dock-pane]').forEach(p=>p.classList.toggle('active',p.dataset.dockPane===name));
+        if(changed) {const panes=document.querySelector('.panes');if(panes)panes.scrollTop=0;}
         if(name==='stock') {
+            const shape=$('comp_shape').value||project?.studio?.settings?.shape;
+            if(['portrait','landscape','square'].includes(shape)) $('stockOrientation').value=shape;
             syncStockKeyStatus();
-            if($('stockResults') && !$('stockResults').children.length) {
-                if(!$('stockQuery').value.trim()) $('stockQuery').value='dance';
-                runStockSearch().catch(()=>{});
-            }
         }
-        setTimeout(fitVideo, 30);
+        if((name==='stickers'||name==='broll')&&project) {
+            // A new sticker or picture starts at the red line and stays for a few seconds.
+            const prefix=name==='stickers'?'comp_sticker_':'comp_broll_',has=project.studio?.assets?.[name==='stickers'?'sticker':'broll'];
+            if(!has&&!(Number($(prefix+'duration').value)>0)) {$(prefix+'duration').value='4';$(prefix+'start').value=Math.max(0,Math.min(video.currentTime,project.duration-4)).toFixed(1);}
+        }
+        if(name==='title'&&project&&!(Number($('comp_title_duration').value)>0)) $('comp_title_duration').value='3';
     }
-    document.querySelectorAll('[data-dock]').forEach(b=>{b.onclick=()=>switchDock(b.dataset.dock);});
-    document.querySelectorAll('[data-insp]').forEach(b=>{
-        b.onclick=()=>{
-            const mode=b.dataset.insp;
-            document.querySelectorAll('[data-insp]').forEach(t=>t.classList.toggle('active',t.dataset.insp===mode));
-            document.querySelectorAll('[data-insp-pane]').forEach(p=>{p.hidden=(mode!=='both' && p.dataset.inspPane!==mode);});
-            $('cueList')?.closest?.('.inspectorBody')?.setAttribute('data-insp-mode', mode);
-            setTimeout(fitVideo, 30);
-        };
-    });
-    for(const [id,dock] of [['songDialog','media'],['compositionDialog','canvas'],['stockDialog','stock'],['lyricsDialog','lyrics']]) {
-        const el=$(id);
-        if(el && typeof el.showModal!=='function') {
-            el.showModal=()=>{switchDock(dock);el.open=true;};
-            el.close=()=>{el.open=false;if(id==='stockDialog')switchDock('media');};
-        }
+    document.querySelectorAll('[data-dock]').forEach(b=>{b.onclick=()=>{switchDock(b.dataset.dock);drawTimeline();};});
+    /** One bar covers every change that needs the video to be rebuilt. */
+    function compositionPending() {
+        if(!project?.studio||compFilledSource===null) return false;
+        const now=compositionSettings();
+        if(!hasExtra('sticker')) for(const key of Object.keys(now)) if(key.startsWith('sticker_')) delete now[key];
+        if(!hasExtra('broll')) for(const key of Object.keys(now)) if(key.startsWith('broll_')) delete now[key];
+        if(!now.title_text) delete now.title_duration;
+        const before=savedComposition?JSON.parse(savedComposition):now;
+        return sequenceHasChanges()||clearStickerPending||clearMusicPending||Boolean(selectedEmoji)
+            ||uploadInputIds.some(id=>$(id)?.files?.length)||['compLibrary','compBrollLibrary','musicLibrary'].some(id=>$(id)?.value)
+            ||['compClear','compClearBroll'].some(id=>$(id)?.checked)
+            ||Object.keys(now).some(key=>!(key in liveStyleKeys)&&now[key]!==before[key]);
+    }
+    const liveStyleKeys=Object.fromEntries(['video_filter','vignette','film_grain','sharpen','chromatic','noise_cancel','voice_isolation','audio_effect'].map(k=>[k,true]));
+    const hasExtra=kind=>Boolean(project?.studio?.assets?.[kind]||(kind==='sticker'?selectedEmoji||$('stickerFile')?.files?.length:$('compBroll')?.files?.length||$('compBrollLibrary')?.value));
+    function syncApplyBar() {
+        const pending=compositionPending();
+        $('applyBar').hidden=!pending;
+        return pending;
     }
     function drawComposition() {
         const studio=project?.studio;
-        $('editComposition').disabled=busy||!studio;
-        $('openStockBrowser').disabled=busy;
         $('restoreComposition').disabled=busy||!project?.composition_backup;
         $('restoreNarrationBtn').hidden=!project?.narration_backup;
         $('recoverEdits').disabled=busy||!readDraft('captions');
@@ -1816,11 +1894,12 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(studio && compFilledSource!==`${project.id}:${project.source}`) {
             compFilledSource=`${project.id}:${project.source}`;
             const draft=readDraft('composition');
-            fillComposition(draft?.source===project.source?draft.settings:studio.settings);
+            fillComposition(studio.settings);savedComposition=JSON.stringify(compositionSettings());
+            if(draft?.source===project.source) fillComposition(draft.settings);
             const prov=studio.assets.background?.provenance;
             const broll=studio.assets.broll;
             const musicAsset=studio.assets.music;
-            $('compositionAssets').textContent='Primary audio: '+studio.assets.audio.file+(musicAsset?` · MP3 Track: ${musicAsset.file}`:'')+(prov?` · Background: ${prov.attribution} (${prov.license})`:'')+(broll?` · B-Roll: ${broll.file}`:'');
+            $('compositionAssets').textContent=[prov?`Video: ${prov.attribution} (${prov.license})`:'',musicAsset?`Music: ${musicAsset.file}`:'',broll?`Picture on top: ${broll.file}`:''].filter(Boolean).join('. ');
             $('alignStart').value=0;
             $('alignEnd').value=project.duration.toFixed(3);
             const lDraft=readDraft('lyrics');
@@ -1833,38 +1912,17 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         syncMusicMixerUi();
         document.querySelectorAll('[data-filter-pill]').forEach(b=>b.classList.toggle('active',b.dataset.filterPill===(project?.style?.video_filter||'none')));
-        const prov=studio?.assets?.background?.provenance;
-        const provText=prov?` · ${prov.attribution} (${prov.license})`:'';
-        const seqCount=(studio?.settings?.sequence||[]).length;
-        const seqText=seqCount>=2?` · ${seqCount}-clip sequence`:'';
-        const brollText=studio?.assets?.broll && studio?.settings?.broll_duration>0 ? ` · B-Roll ${studio.settings.broll_duration}s` : '';
-        const musicText=studio?.assets?.music ? ` · +MP3 (${studio.assets.music.file})` : '';
-        const fxParts=[];
-        if((project?.style?.video_filter||studio?.settings?.video_filter||'none')!=='none') fxParts.push(`filter: ${project?.style?.video_filter||studio?.settings?.video_filter}`);
-        if(project?.style?.voice_isolation||studio?.settings?.voice_isolation) fxParts.push('voice isolation');
-        else if(project?.style?.noise_cancel||studio?.settings?.noise_cancel) fxParts.push('noise cancel');
-        if((project?.style?.audio_effect||studio?.settings?.audio_effect||'none')!=='none') fxParts.push(`audio FX: ${project?.style?.audio_effect||studio?.settings?.audio_effect}`);
-        const fxText=fxParts.length ? ` · ${fxParts.join(', ')}` : '';
-        $('compositionSummary').textContent=studio ? `${studio.settings.shape} · ${studio.assets.background?.kind||'Colour'} background${seqText}${provText}${brollText}${musicText}${fxText} · song ${fmt(studio.settings.start)}–${fmt(studio.settings.end)} · ${studio.settings.offset}s delay`+(project.missing_assets?.length?` · Missing media: ${project.missing_assets.join(', ')}. Open Canvas & PiP to relink.`:'') : 'Open a prepared project to edit its clips, background, and audio.';
+        $('compositionSummary').textContent=(project?.missing_assets||[]).length?`Missing files: ${project.missing_assets.join(', ')}`:'';
+        syncApplyBar();
     }
-    function openCompositionEditor() {
-        if(!project?.studio)return;
-        video.pause();const draft=readDraft('composition');
-        fillComposition(draft?.source===project.source?draft.settings:project.studio.settings);
-        drawSequenceLists();
-        const prov=project.studio.assets.background?.provenance;
-        const broll=project.studio.assets.broll;
-        const musicAsset=project.studio.assets.music;
-        $('compositionAssets').textContent='Primary audio: '+project.studio.assets.audio.file+(musicAsset?` · MP3 Track: ${musicAsset.file}`:'')+(prov?` · Background: ${prov.attribution} (${prov.license})`:'')+(broll?` · B-Roll: ${broll.file}`:'')+(project.missing_assets?.length?' · Missing: '+project.missing_assets.join(', ')+'. Upload the original file again.':'');
-        $('compositionDialog').showModal();
-    }
-    $('editComposition').onclick=act(openCompositionEditor);
     for(const key of compositionKeys) if($('comp_'+key)) $('comp_'+key).onchange=()=>{
         if(!project)return;
         if(previousComposition){history.push({_composition:copy(previousComposition)});if(history.length>80)history.shift();future=[];}
         previousComposition=compositionSettings();storeDraft('composition',{source:project.source,settings:previousComposition});
         syncMusicMixerUi();drawCaption();drawTimeline();
     };
+    // Number boxes and sliders show what they will do while you drag.
+    document.querySelectorAll('.settingsPanel .slide input[id^="comp_"]').forEach(input=>input.addEventListener('input',()=>{syncRangeBadges();drawCaption();}));
     const bindMixerSlider=(rangeId,compId,valId)=>{
         if(!$(rangeId)||!$(compId)) return;
         $(rangeId).oninput=()=>{
@@ -1883,8 +1941,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const shape=btn.dataset.shapePill;
             if($('comp_shape')) {$('comp_shape').value=shape;$('comp_shape').dispatchEvent(new Event('change'));}
             document.querySelectorAll('[data-shape-pill]').forEach(b=>b.classList.toggle('active',b.dataset.shapePill===shape));
-            if(project?.studio&&!busy) await applyCompositionChanges(true);
-            else say(`Aspect ratio set to ${btn.textContent}.`);
+            if(project?.studio&&!busy) await applyCompositionChanges();
         });
     });
     if($('clearMusicBtn')) $('clearMusicBtn').onclick=()=>{
@@ -1892,10 +1949,11 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if($('musicLibrary')) $('musicLibrary').value='';
         clearMusicPending=true;
         scheduleUploadDraft();syncMusicMixerUi();drawTimeline();
-        say('MP3 track marked for removal — click Apply Multi-Track Audio Mix to save.');
+        
     };
-    $('resetCompositionDraft').onclick=()=>{fillComposition(project.studio.settings);syncSequenceFromProject(true);drawSequenceLists();storeDraft('composition',null);};
-    $('closeComposition').onclick=()=>$('compositionDialog').close();
+    $('resetCompositionDraft').onclick=()=>{
+        if(!project?.studio)return;
+        clearUploadInputs();fillComposition(project.studio.settings);syncSequenceFromProject(true);drawSequenceLists();storeDraft('composition',null);storeDraft('sequence',null);drawCaption();};
     async function finishCompositionSubmission() {
         const submitted=readDraft('composition-submission');
         if(!submitted||project.state==='busy')return;
@@ -1918,13 +1976,13 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         storeDraft('composition-submission',null);
     }
-    async function applyCompositionChanges(fromDialog=true) {
+    async function applyCompositionChanges() {
         if(!project||busy)return;
         await save();stopAuditionMusic();video.pause();
-        const settings=fromDialog?compositionSettings():{...project.studio.settings};
-        const bg=fromDialog?$('compBackground').files[0]:null;
-        const libBg=fromDialog?$('compLibrary').value:'';
-        const clearBg=fromDialog?$('compClear').checked:(clipSequence.length===0);
+        const settings=compositionSettings();
+        const bg=$('compBackground').files[0];
+        const libBg=$('compLibrary').value;
+        const clearBg=$('compClear').checked||(clipSequence.length===0&&!bg&&!libBg);
         const uploadFiles=[];
         let seqPayload=[];
         if(!clearBg && !((bg||libBg) && clipSequence.length<=1 && clipSequence[0]?.asset==='background')) {
@@ -1952,12 +2010,17 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             form.append('background_path',libBg);
             if(selectedStock.composition?.path===libBg && selectedStock.composition?.provenance) form.append('stock_provenance',JSON.stringify(selectedStock.composition.provenance));
         }
-        const stickerFile=fromDialog?$('stickerFile')?.files?.[0]:null; if(stickerFile) form.append('sticker', stickerFile);
+        const stickerFile=$('stickerFile')?.files?.[0]; if(stickerFile) form.append('sticker', stickerFile);
 
-        if(fromDialog&&selectedEmoji) form.append('emoji_sticker', selectedEmoji);
-        form.append('clear_sticker', fromDialog?clearStickerPending:false);
+        if(selectedEmoji) form.append('emoji_sticker', selectedEmoji);
+        form.append('clear_sticker', clearStickerPending);
 
-        if(fromDialog) {
+        // A sticker or picture that was never chosen must not leave its timing behind.
+        if(!hasExtra('sticker')||clearStickerPending) settings.sticker_duration=0;
+        if(!hasExtra('broll')||$('compClearBroll').checked) settings.broll_duration=0;
+        if(!settings.title_text) settings.title_duration=0;
+        form.set?.('settings',JSON.stringify(settings));
+        {
             const audio=$('compAudio').files[0],broll=$('compBroll').files[0];
             const music=$('musicFile')?.files?.[0],musicLib=$('musicLibrary')?.value||'';
             if(broll)form.append('broll',broll);
@@ -1967,36 +2030,22 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             else if(musicLib)form.append('music_path',musicLib);
             form.append('clear_broll',$('compClearBroll').checked);
             form.append('clear_music',clearMusicPending&&!music&&!musicLib);
-        } else {
-            form.append('clear_broll',false);
-            form.append('clear_music',false);
         }
         form.append('clear_background',clearBg);
         $('applyComposition').disabled=true;
-        if($('applyAudioComp')) $('applyAudioComp').disabled=true;
-        if($('applyMusicMixBtn')) $('applyMusicMixBtn').disabled=true;
-        if($('applySequenceNow')) $('applySequenceNow').disabled=true;
         try{
             // Keep retryable drafts until the background render actually succeeds.
             clearTimeout(uploadDraftTimer);await saveUploadDraft();
-            if(fromDialog)storeDraft('composition',{source:project.source,settings});
-            storeDraft('composition-submission',{source:project.source,full:fromDialog});
+            storeDraft('composition',{source:project.source,settings});
+            storeDraft('composition-submission',{source:project.source,full:true});
             project=await api(`/api/captions/${project.id}/composition`,'POST',form);
             dirty=false;
-            if($('compositionDialog').open)$('compositionDialog').close();
             refresh();poll();
         } finally {
             $('applyComposition').disabled=false;
-            if($('applyAudioComp')) $('applyAudioComp').disabled=false;
-            if($('applyMusicMixBtn')) $('applyMusicMixBtn').disabled=false;
-            if($('applySequenceNow')) $('applySequenceNow').disabled=false;
         }
     }
-    $('applyComposition').onclick=act(()=>applyCompositionChanges(true));
-    if($('applyAudioComp')) $('applyAudioComp').onclick=act(()=>applyCompositionChanges(true));
-    if($('applyMusicMixBtn')) $('applyMusicMixBtn').onclick=act(()=>applyCompositionChanges(true));
-    if($('applySequenceNow')) $('applySequenceNow').onclick=act(()=>applyCompositionChanges(false));
-    if($('seqBrowseStock')) $('seqBrowseStock').onclick=()=>openStockDialog('composition');
+    $('applyComposition').onclick=act(applyCompositionChanges);
     function handleClipUpload(input) {
         if(!input?.files?.length) return;
         checkpointSequence();
@@ -2004,10 +2053,9 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const count=input.files.length;
         input.value='';
         drawSequenceLists();
-        say(`Added ${count} uploaded clip(s) to sequence (${clipSequence.length} total). Click "Apply clip sequence" to render.`);
+        say(`Added ${count} clip${count===1?'':'s'}.`);switchDock('video');
     }
     if($('seqUploadInput')) $('seqUploadInput').onchange=()=>handleClipUpload($('seqUploadInput'));
-    if($('compSeqUpload')) $('compSeqUpload').onchange=()=>handleClipUpload($('compSeqUpload'));
     if($('seqLibrarySelect')) $('seqLibrarySelect').onchange=()=>{
         const sel=$('seqLibrarySelect');
         if(!sel.value) return;
@@ -2016,19 +2064,13 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         clipSequence.push({path:sel.value,name:opt?.textContent||sel.value,duration:0});
         sel.value='';
         drawSequenceLists();
-        say(`Added "${opt?.textContent||'library clip'}" to sequence (${clipSequence.length} total). Click "Apply clip sequence" to render.`);
+        say(`Added ${opt?.textContent||'the clip'}.`);switchDock('video');
     };
     if($('seqEvenSplit')) $('seqEvenSplit').onclick=()=>{
         checkpointSequence();
         clipSequence.forEach(c=>{c.duration=0;});
         drawSequenceLists();
-        say('All clips set to 0s (Auto — song duration split evenly across all clips).');
-    };
-    if($('seqCycle10')) $('seqCycle10').onclick=()=>{
-        checkpointSequence();
-        clipSequence.forEach(c=>{c.duration=10;});
-        drawSequenceLists();
-        say('All clips set to 10s each (clips will cycle every 10 seconds across the song).');
+        say('Every clip now has the same length.');
     };
     function splitClipAtPlayhead() {
         if(!project) {
@@ -2051,12 +2093,11 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
 
         try {
             const split=CaptionTiming.splitSequence(clipSequence,totalDuration,currTime,project.studio.settings.loop);
-            checkpointSequence();clipSequence=split;drawSequenceLists();switchDock('media');
-            say('Clip split. Apply the sequence to update the preview and export.');
+            checkpointSequence();clipSequence=split;selectedClip=split.findIndex((c,i)=>split.slice(0,i+1).reduce((n,x)=>n+x.duration,0)>currTime);drawSequenceLists();switchDock('video');drawTimeline();
+            say('Clip split.');
         } catch(error) { say(error.message,true); }
 
     }
-    if($('seqSplitAtPlayhead')) $('seqSplitAtPlayhead').onclick=()=>splitClipAtPlayhead();
     if($('splitClip')) $('splitClip').onclick=()=>splitClipAtPlayhead();
     if($('seqSyncBeats')) $('seqSyncBeats').onclick=()=>{
         if(!project?.duration || clipSequence.length < 2) {
@@ -2087,7 +2128,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         clipSequence[K - 1].duration = Math.max(0.1, Math.round((D - lastCut) * 100) / 100);
         drawSequenceLists();
-        say(`⚡ Synced ${K} clips to musical beats! Click "Apply clip sequence" to bake.`);
+        say('Clips now change on the beat.');
     };
 
 
@@ -2096,7 +2137,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         btn.onclick = () => {
             selectedEmoji = btn.dataset.emoji;
             clearStickerPending = false;
-            if ($('activeStickerNotice')) $('activeStickerNotice').textContent = `Active sticker: Emoji ${selectedEmoji} (Click Apply to save)`;
+            if ($('activeStickerNotice')) $('activeStickerNotice').textContent = `Sticker: ${selectedEmoji}`;
             scheduleUploadDraft();
             if ($('stickerFile')) $('stickerFile').value = '';
             // Auto-align AR face target based on prop category
@@ -2105,7 +2146,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 else if (['👑','😇','🐶','🐱','🐰'].includes(selectedEmoji)) $('snapTarget').value = 'head';
                 else if (['🎭','💖'].includes(selectedEmoji)) $('snapTarget').value = 'center';
             }
-            drawCaption();
+            syncApplyBar();drawTimeline();drawCaption();
         };
     });
     if ($('snapToFaceBtn')) {
@@ -2125,7 +2166,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                     $('comp_sticker_duration').value = '4';
                     $('comp_sticker_start').value = Math.max(0, video.currentTime).toFixed(1);
                 }
-                const msg = `🎯 Sticker placed on the face (${target}) found at ${data.time}s — ${data.x}%, ${data.y}%, scale ${data.scale}%. It stays at this spot; press Apply to save.`;
+                const msg = `🎯 Sticker placed on the face (${target}) found at ${data.time}s — ${data.x}%, ${data.y}%, scale ${data.scale}%. It stays at this spot.`;
                 if ($('snapFaceStatus')) $('snapFaceStatus').textContent = msg;
                 say(msg);
                 drawCaption();
@@ -2142,7 +2183,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if (f) {
                 selectedEmoji = null;
                 clearStickerPending = false;
-                if ($('activeStickerNotice')) $('activeStickerNotice').textContent = `Active sticker: File "${f.name}" (Click Apply to upload)`;
+                if ($('activeStickerNotice')) $('activeStickerNotice').textContent = `Sticker: ${f.name}`;
                 drawCaption();
             }
         };
@@ -2151,58 +2192,25 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         $('clearStickerBtn').onclick = () => {
             selectedEmoji = null;
             clearStickerPending = true;
-            if ($('activeStickerNotice')) $('activeStickerNotice').textContent = 'Sticker removed. Click Apply to save.';
+            if ($('activeStickerNotice')) $('activeStickerNotice').textContent = 'Sticker removed.';
             scheduleUploadDraft();
             if ($('comp_sticker_duration')) $('comp_sticker_duration').value = '0';
-            drawCaption();
+            syncApplyBar();drawTimeline();drawCaption();
         };
     }
-    if ($('applyStickerBtn')) $('applyStickerBtn').onclick = act(() => applyCompositionChanges(true));
     async function syncStockKeyStatus() {
         try {
             const prov=$('stockProvider').value;
-            document.querySelectorAll('[data-stock-provider]').forEach(b=>b.classList.toggle('active',b.dataset.stockProvider===prov));
             if(prov==='youtube'||prov==='mixkit') {
-                $('stockKeySummary').textContent=`✅ No API Key Needed (${prov==='youtube'?'YouTube Shorts / Google':'Mixkit HD Stock'} is free)`;
+                $('stockKeySummary').textContent='No key needed';
                 if($('stockKeyDetails')) $('stockKeyDetails').open=false;
                 return;
             }
             const keys=await api('/api/captions/stock/keys');
-            $('stockKeySummary').textContent=keys[prov]?`API key setup (${prov.toUpperCase()} key saved ✓)`:'API key setup (paste your free API key below)';
+            $('stockKeySummary').textContent=keys[prov]?'API key saved':'This site needs a free API key';
             if($('stockKeyDetails')) $('stockKeyDetails').open=!keys[prov];
         } catch {}
     }
-    function openStockDialog(target) {
-        stockTarget=target;
-        reopenCompAfterStock=!!$('compositionDialog')?.open;
-        if(reopenCompAfterStock) $('compositionDialog').close();
-        $('stockStatus').textContent='';
-        const shape=target==='song'?$('songShape').value:($('comp_shape').value||project?.studio?.settings?.shape||'portrait');
-        if(['portrait','landscape','square'].includes(shape)) $('stockOrientation').value=shape;
-        drawSequenceLists();
-        syncStockKeyStatus();
-        $('stockDialog').showModal();
-        if($('stockResults') && !$('stockResults').children.length) {
-            if(!$('stockQuery').value.trim()) $('stockQuery').value='dance';
-            runStockSearch().catch(()=>{});
-        }
-    }
-    $('browseStockSong').onclick=()=>openStockDialog('song');
-    $('browseStockComp').onclick=()=>openStockDialog('composition');
-    $('openStockBrowser').onclick=()=>openStockDialog(project?.studio?'composition':'song');
-    $('closeStock').onclick=()=>{
-        $('stockDialog').close();
-        if(reopenCompAfterStock && project?.studio) {
-            reopenCompAfterStock=false;
-            $('compositionDialog').showModal();
-            drawSequenceLists();
-        }
-    };
-    if($('applyStockSequence')) $('applyStockSequence').onclick=act(async()=>{
-        reopenCompAfterStock=false;
-        $('stockDialog').close();
-        await applyCompositionChanges(false);
-    });
     $('stockProvider').onchange=syncStockKeyStatus;
     $('saveStockKey').onclick=act(async()=>{
         const prov=$('stockProvider').value, key=$('stockApiKey').value.trim();
@@ -2212,7 +2220,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         $('stockStatus').textContent=key?`${prov.toUpperCase()} API key saved locally.`:`${prov.toUpperCase()} API key cleared.`;
     });
     async function runStockSearch() {
-        $('stockStatus').textContent='Searching stock backgrounds…';
+        $('stockStatus').textContent='Searching…';
         $('stockSearch').disabled=true;
         try {
             const payload={
@@ -2226,10 +2234,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const data=await api('/api/captions/stock/search','POST',payload);
             if(payload.api_key){$('stockApiKey').value='';syncStockKeyStatus();}
             const grid=$('stockResults');grid.replaceChildren();
-            if(!data.results?.length){$('stockStatus').textContent='No matching stock backgrounds found. Try another search term or orientation.';return;}
-            $('stockStatus').textContent=`Found ${data.results.length} stock backgrounds. Hover video cards to preview; click "+ Add clip to video" on as many clips as you want!`;
-            const isProjectMode = stockTarget !== 'song' && !!project?.studio;
-            const defaultBtnLabel = isProjectMode ? '+ Add clip to video' : 'Download & select';
+            if(!data.results?.length){$('stockStatus').textContent='Nothing found. Try another word or shape.';return;}
+            $('stockStatus').textContent=`${data.results.length} found. Point at one to play it.`;
             data.results.forEach(item=>{
                 const card=document.createElement('div');card.className='stockCard';
                 if(item.kind==='video' && item.provider!=='youtube') {
@@ -2246,35 +2252,21 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 const meta=document.createElement('small');
                 const link=document.createElement('a');link.href=item.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.attribution;
                 meta.append(link, ` · ${item.width}×${item.height} · ${item.license}`);
-                const useBtn=document.createElement('button');useBtn.type='button';useBtn.className='primary';useBtn.textContent=defaultBtnLabel;
+                const useBtn=document.createElement('button');useBtn.type='button';useBtn.className='primary';useBtn.textContent='Add';
                 let addedCount=0;
                 useBtn.onclick=act(async()=>{
                     useBtn.disabled=true;useBtn.textContent='Downloading…';
                     try {
                         const saved=await api('/api/captions/stock/download','POST',item);
                         await refreshLibraries();
-                        if(!isProjectMode) {
-                            selectedStock.song=saved;
-                            if(![...$('songLibrary').options].some(o=>o.value===saved.path)) $('songLibrary').append(new Option(saved.name,saved.path));
-                            $('songLibrary').value=saved.path;$('songBackground').value='';
-                            $('songStockNotice').hidden=false;
-                            $('songStockNotice').textContent=`Selected stock: ${saved.provenance.attribution} (${saved.provenance.license})`;
-                            $('stockDialog').close();
-                            if(!$('songDialog').open) $('songDialog').showModal();
-                        } else {
-                            selectedStock.composition=saved;
-                            checkpointSequence();clipSequence.push({path:saved.path,name:saved.name,duration:0,provenance:saved.provenance});
-                            addedCount++;
-                            drawSequenceLists();
-                            if(![...$('compLibrary').options].some(o=>o.value===saved.path)) $('compLibrary').append(new Option(saved.name,saved.path));
-                            $('compStockNotice').hidden=false;
-                            $('compStockNotice').textContent=`Added to sequence (${clipSequence.length} clips total): ${saved.provenance.attribution}`;
-                            $('stockStatus').textContent=`Added "${saved.name}" — ${clipSequence.length} clip(s) in your video sequence! Add more clips or click "Apply ${clipSequence.length} clip(s) to video now" below.`;
-                        }
-                        say(`Downloaded ${saved.name} (${saved.provenance.attribution}).`);
+                        selectedStock.composition=saved;
+                        checkpointSequence();clipSequence.push({path:saved.path,name:saved.name,duration:0,provenance:saved.provenance});
+                        addedCount++;
+                        drawSequenceLists();
+                        say(`Added ${saved.name} (${saved.provenance.attribution}).`);
                     } finally {
                         useBtn.disabled=false;
-                        useBtn.textContent=addedCount?`✓ Added (#${clipSequence.length}) · Add again`:defaultBtnLabel;
+                        useBtn.textContent=addedCount?'Added. Add again':'Add';
                     }
                 });
                 card.append(title,meta,useBtn);grid.append(card);
@@ -2283,26 +2275,12 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     $('stockSearch').onclick=act(runStockSearch);
     $('stockQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('stockSearch').click();}};
-    document.querySelectorAll('[data-stock-provider]').forEach(b=>{
-        b.onclick=()=>{
-            $('stockProvider').value=b.dataset.stockProvider;
-            syncStockKeyStatus();
-            if(!$('stockQuery').value.trim()) $('stockQuery').value='dance';
-            runStockSearch().catch(e=>say(e.message,true));
-        };
-    });
-    document.querySelectorAll('[data-stock-chip]').forEach(b=>{
-        b.onclick=()=>{
-            $('stockQuery').value=b.dataset.stockChip;
-            runStockSearch().catch(e=>say(e.message,true));
-        };
-    });
     async function grabSocialClip(inputEl, btnEl) {
         const url=(inputEl?.value||'').trim();
         if(!url) throw Error('Paste a TikTok, Instagram Reel, or YouTube Short URL first.');
         const origText=btnEl.textContent;
-        btnEl.disabled=true; btnEl.textContent='Grabbing…';
-        say('Downloading video clip without watermark…');
+        btnEl.disabled=true; btnEl.textContent='Getting it…';
+        say('Downloading the clip…');
         try {
             const saved=await api('/api/captions/stock/grab-url','POST',{url});
             inputEl.value='';
@@ -2310,12 +2288,11 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(project?.studio) {
                 checkpointSequence();clipSequence.push({path:saved.path,name:saved.title||saved.name,duration:0});
                 drawSequenceLists();
-                if($('stockStatus')) $('stockStatus').textContent=`Grabbed "${saved.title||saved.name}" and added to your clip sequence (${clipSequence.length} clips total)! Click "✨ Apply" to render.`;
-                say(`Grabbed "${saved.title||saved.name}" and added to your video sequence (${clipSequence.length} clips). Click "✨ Apply Clip Sequence to Video" to render!`);
+                say(`Added ${saved.title||saved.name}.`);switchDock('video');
             } else {
                 if(![...$('songLibrary').options].some(o=>o.value===saved.path)) $('songLibrary').append(new Option(saved.name,saved.path));
                 $('songLibrary').value=saved.path;
-                say(`Grabbed "${saved.title||saved.name}" into your library! Open or create a project to use it.`);
+                say(`Saved ${saved.title||saved.name} to your downloads.`);
             }
         } finally {
             btnEl.disabled=false; btnEl.textContent=origText;
@@ -2323,8 +2300,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     if($('grabClipBtn')) $('grabClipBtn').onclick=act(()=>grabSocialClip($('grabClipUrl'),$('grabClipBtn')));
     if($('grabClipUrl')) $('grabClipUrl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('grabClipBtn').click();}};
-    if($('grabStockBtn')) $('grabStockBtn').onclick=act(()=>grabSocialClip($('grabStockUrl'),$('grabStockBtn')));
-    if($('grabStockUrl')) $('grabStockUrl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('grabStockBtn').click();}};
 
     $('restoreComposition').onclick=act(async()=>{
         if(!project||!confirm('Restore the previous composition and its captions? The current version will become the restore point.'))return;
@@ -2343,9 +2318,13 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('projects').onchange=act(async()=>{if($('projects').value)await load($('projects').value);});
     $('reload').onclick=act(async()=>{if(!project)return;if(dirty&&!confirm('Discard unsaved edits and reload the saved project?'))return;dirty=false;await load(project.id);});
     $('save').onclick=act(save);
-    $('play').onclick=act(async()=>{if(video.paused)await video.play();else video.pause();});
-    video.onplay=()=>{$('play').textContent='❚❚ Pause';stopAuditionMusic();syncLiveMusicToVideo(true);};
-    video.onpause=()=>{$('play').textContent='▶ Play';syncLiveMusicToVideo(false);};
+    /** Pausing right after pressing Play rejects the play promise; that is not an error worth showing. */
+    async function startVideo() {
+        try {await video.play();} catch(error) {if(error.name!=='AbortError') throw error;}
+    }
+    $('play').onclick=act(async()=>{if(video.paused)await startVideo();else video.pause();});
+    video.onplay=()=>{$('play').textContent='Pause';stopAuditionMusic();syncLiveMusicToVideo(true);};
+    video.onpause=()=>{$('play').textContent='Play';syncLiveMusicToVideo(false);};
     video.addEventListener?.('seeking',()=>syncLiveMusicToVideo(true));
     video.addEventListener?.('seeked',()=>syncLiveMusicToVideo(true));
     video.addEventListener?.('ratechange',()=>syncLiveMusicToVideo(false));
@@ -2367,8 +2346,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     $('safe').onchange=()=>syncSafeGuides('checkbox');
     if($('safePreset')) $('safePreset').onchange=()=>syncSafeGuides('select');
-    $('zoom').oninput=drawTimeline;
-    $('waveform').onclick=e=>{if(project)video.currentTime=(e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth*project.duration;};
     function bindTimelineScrub(el) {
         if(!el) return;
         el.onpointerdown=e=>{
@@ -2389,25 +2366,24 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             el.onpointercancel=done;
         };
     }
-    bindTimelineScrub($('timelineRuler'));
+    for(const id of ['timelineRuler','soundLane']) bindTimelineScrub($(id));
+    // An empty spot on any other lane moves the playhead too.
+    for(const id of ['blocks','trBlocks','videoTrackLane','extrasLane','audioTrackLane']) if($(id)) $(id).onclick=e=>{
+        if(e.target!==e.currentTarget||!project)return;
+        const rect=e.currentTarget.getBoundingClientRect();video.currentTime=(e.clientX-rect.left)/rect.width*project.duration;
+    };
     bindTimelineScrub($('playheadBadge'));
     function tick() {
         if(project){
             if($('loop').checked && current() && !video.paused && (video.currentTime>=current().end || video.currentTime<current().start))video.currentTime=current().start;
-            $('time').textContent=fmt(video.currentTime)+' / '+fmt(project.duration);
-            const phPct=video.currentTime/Math.max(0.01,project.duration)*100;
-            $('playhead').style.left=phPct+'%';
-            if($('playheadBadge')){
-                $('playheadBadge').textContent=fmt(video.currentTime);
-                $('playheadBadge').style.left=phPct<4?'2px':'50%';
-                $('playheadBadge').style.transform=phPct<4?'none':phPct>96?'translateX(-100%)':'translateX(-50%)';
-            }
-            drawCaption();
+            $('time').textContent=shortTime(video.currentTime)+' / '+shortTime(project.duration);
+            placePlayhead();followPlayback();
+            drawCaption();placeCaptionHandle();
             syncLiveMusicToVideo(false);
         }
         requestAnimationFrame(tick);
     }
-    document.querySelectorAll('.style input[type="range"]').forEach(inp=>{
+    document.querySelectorAll('.settingsPanel input[type="range"]').forEach(inp=>{
         if(inp.nextElementSibling?.classList?.contains('rangeVal')) return;
         const span=document.createElement('span');
         span.className='rangeVal';
@@ -2429,14 +2405,51 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             else project.style[key]=val;
             const compMirror=key.startsWith('visualizer')?null:$('comp_'+key);
             if(compMirror) {if(styleChecks.includes(key))compMirror.checked=!!val;else compMirror.value=val;}
-            if(key==='translation_language' && $('workspace_translation_language')) $('workspace_translation_language').value=val;
-            if(key==='track_mode' && $('workspace_track_mode')) $('workspace_track_mode').value=val;
             if(key==='video_filter') document.querySelectorAll('[data-filter-pill]').forEach(b=>b.classList.toggle('active',b.dataset.filterPill===val));
             if(key==='animation') triggerAnimationPreview(val);
             },false);
+            // The list and timeline show the translation in the chosen language.
+            if(key==='translation_language'||key==='track_mode'){drawList();drawTimeline();fillSelection();}
         };
         $(key).oninput=updateStyle; $(key).onchange=updateStyle;
     }
+    /** The corner handle on the caption: drag it to make the text bigger or smaller. */
+    const sizeHandle=$('captionHandle');
+    function captionBox() {
+        const box=$('caption');
+        if(!box?.textContent||!document.createRange) return null;
+        const range=document.createRange();range.selectNodeContents(box);
+        const r=range.getBoundingClientRect();return r.width?r:null;
+    }
+    function placeCaptionHandle() {
+        if(!sizeHandle) return;
+        const box=project&&!busy&&video.paused?captionBox():null;
+        sizeHandle.hidden=!box;
+        if(!box) return;
+        const stage=$('stage').getBoundingClientRect();
+        sizeHandle.style.left=Math.min(stage.width-9,box.right-stage.left+6)+'px';
+        sizeHandle.style.top=Math.min(stage.height-9,box.bottom-stage.top+4)+'px';
+    }
+    if(sizeHandle) sizeHandle.onpointerdown=event=>{
+        const box=captionBox();if(!box||busy)return;
+        event.preventDefault();event.stopPropagation();sizeHandle.setPointerCapture?.(event.pointerId);
+        const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2,reach=e=>Math.hypot(e.clientX-cx,e.clientY-cy);
+        const from=Math.max(12,reach(event)),oneLine=$('styleScope').value==='selected'&&current(),before=snapshot();
+        const base=key=>Number((oneLine?current().style_override?.[key]:undefined)??project.style[key]);
+        const sizes={size:base('size'),translation_size:base('translation_size')||3.5};
+        let moved=false;
+        sizeHandle.onpointermove=e=>{
+            const scale=reach(e)/from;moved=true;
+            const target=oneLine?(current().style_override??={}):project.style;
+            for(const key of Object.keys(sizes)) {
+                target[key]=Math.round(Math.max(2,Math.min(12,sizes[key]*scale))*4)/4;
+                if($(key)) $(key).value=target[key];
+            }
+            syncRangeBadges();drawCaption();
+        };
+        const finish=()=>{sizeHandle.onpointermove=sizeHandle.onpointerup=sizeHandle.onpointercancel=null;if(moved){history.push(before);future=[];changed();}};
+        sizeHandle.onpointerup=finish;sizeHandle.onpointercancel=finish;
+    };
     let positionMode=false;
     $('placeCaption').onclick=()=>{positionMode=!positionMode;$('placeCaption').textContent=positionMode?'Click or drag on the preview…':'Place text on preview';};
     $('stage').addEventListener('pointerdown',event=>{
@@ -2475,10 +2488,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     });
     $('styleScope').onchange=()=>fillSelection();
     $('clearLineStyle').onclick=()=>{if(current())edit(()=>{delete current().style_override;});};
-    const prevAnimBtn = $('previewAnimBtn');
-    if(prevAnimBtn) {
-        prevAnimBtn.onclick = () => triggerAnimationPreview($('animation')?.value);
-    }
     document.querySelectorAll('[data-filter-pill]').forEach(b=>{
         b.onclick=()=>{
             if(!project||busy) return;
@@ -2486,25 +2495,38 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             $('video_filter').onchange();
         };
     });
-    const presetReset={outline:2,outline_color:'#000000',shadow:0,shadow_color:'#000000',background:false,background_color:'#0a0c14',background_opacity:78,karaoke:false,cumulative:false,word_pop:false,word_box:false,animation:'none',glow:0,visualizer:false};
+    const presetReset={outline:2,outline_color:'#000000',shadow:0,shadow_color:'#000000',background:false,background_color:'#0a0c14',background_opacity:78,karaoke:false,cumulative:false,word_pop:false,word_box:false,animation:'none',glow:0};
     const presets={
         hormozi_box:{font:'Montserrat',size:6.4,color:'#ffffff',highlight:'#ffe600',outline:3.2,outline_color:'#000000',shadow:2.5,shadow_color:'#000000',position:78,karaoke:true,word_pop:true,word_box:true,animation:'bounce'},
         opus_emerald:{font:'Montserrat',size:6.0,color:'#ffffff',highlight:'#10b981',outline:3.0,outline_color:'#05070b',shadow:2,shadow_color:'#000000',position:80,karaoke:true,word_pop:true,word_box:true,animation:'pop'},
         holo_glass:{font:'Roboto',size:5.0,color:'#f8fafc',highlight:'#38bdf8',outline:0,shadow:1.5,shadow_color:'#020617',position:84,background:true,background_color:'#0f172a',background_opacity:72,karaoke:true,word_box:false,animation:'blur_in',glow:3},
-        cyber_mirror:{font:'Montserrat',size:5.6,color:'#f5d0fe',highlight:'#22d3ee',outline:2.4,outline_color:'#1e1b4b',shadow:2,shadow_color:'#090a0f',position:80,karaoke:true,cumulative:true,word_pop:true,animation:'pop',glow:7,visualizer:true,visualizer_style:'mirror',visualizer_position:'bottom',visualizer_height:20,visualizer_sensitivity:1.35,visualizer_color:'#a855f7'},
-        mrbeast_bold:{font:'Montserrat',size:6.8,outline:3.8,position:78,background:false,karaoke:true,cumulative:false,word_pop:true,animation:'pop',color:'#ffe600',highlight:'#ffffff',visualizer:false},
-        cyberpunk_neon:{font:'Montserrat',size:5.5,outline:2.8,position:82,background:false,karaoke:true,cumulative:true,word_pop:true,animation:'typewriter',glow:8,color:'#00f0ff',highlight:'#ff0055',visualizer:true,visualizer_style:'spectrum',visualizer_position:'bottom',visualizer_height:20,visualizer_sensitivity:1.4,visualizer_color:'#00f0ff'},
-        frosted_vlog:{font:'Roboto',size:4.6,outline:0,position:86,background:true,karaoke:true,cumulative:false,word_pop:false,animation:'fade',color:'#f8f9fa',highlight:'#a5f3fc',visualizer:false},
-        sunset_glow:{font:'Montserrat',size:5.4,outline:2.2,position:80,background:false,karaoke:true,cumulative:true,word_pop:true,animation:'slide_up',glow:6,color:'#ffffff',highlight:'#ff7b54',visualizer:true,visualizer_style:'waveform',visualizer_position:'bottom',visualizer_height:16,visualizer_sensitivity:1.1,visualizer_color:'#ff7b54'},
-        neon_karaoke:{font:'Montserrat',size:5.5,outline:2.5,position:82,background:false,karaoke:true,cumulative:true,word_pop:true,color:'#ffffff',highlight:'#00f5d4',visualizer:true,visualizer_style:'spectrum',visualizer_position:'bottom',visualizer_height:18,visualizer_sensitivity:1.2,visualizer_color:'#00f5d4'},
-        cinematic_clean:{font:'Roboto',size:4.5,outline:1.5,position:88,background:true,karaoke:true,cumulative:false,word_pop:false,color:'#f8f9fa',highlight:'#ffd166',visualizer:false},
-        bold_pop:{font:'Montserrat',size:6.5,outline:3.5,position:78,background:false,karaoke:true,cumulative:false,word_pop:true,color:'#ffffff',highlight:'#ffdc55',visualizer:true,visualizer_style:'spectrum',visualizer_position:'bottom',visualizer_height:20,visualizer_sensitivity:1.3,visualizer_color:'#ffdc55'},
-        minimalist_lyric:{font:'Roboto',size:4.25,outline:1,position:85,background:false,karaoke:true,cumulative:true,word_pop:false,color:'#e9ecef',highlight:'#bba6ff',visualizer:true,visualizer_style:'waveform',visualizer_position:'bottom',visualizer_height:14,visualizer_sensitivity:1.0,visualizer_color:'#bba6ff'},
+        cyber_mirror:{font:'Montserrat',size:5.6,color:'#f5d0fe',highlight:'#22d3ee',outline:2.4,outline_color:'#1e1b4b',shadow:2,shadow_color:'#090a0f',position:80,karaoke:true,cumulative:true,word_pop:true,animation:'pop',glow:7},
+        mrbeast_bold:{font:'Montserrat',size:6.8,outline:3.8,position:78,background:false,karaoke:true,cumulative:false,word_pop:true,animation:'pop',color:'#ffe600',highlight:'#ffffff'},
+        cyberpunk_neon:{font:'Montserrat',size:5.5,outline:2.8,position:82,background:false,karaoke:true,cumulative:true,word_pop:true,animation:'typewriter',glow:8,color:'#00f0ff',highlight:'#ff0055'},
+        frosted_vlog:{font:'Roboto',size:4.6,outline:0,position:86,background:true,karaoke:true,cumulative:false,word_pop:false,animation:'fade',color:'#f8f9fa',highlight:'#a5f3fc'},
+        sunset_glow:{font:'Montserrat',size:5.4,outline:2.2,position:80,background:false,karaoke:true,cumulative:true,word_pop:true,animation:'slide_up',glow:6,color:'#ffffff',highlight:'#ff7b54'},
+        neon_karaoke:{font:'Montserrat',size:5.5,outline:2.5,position:82,background:false,karaoke:true,cumulative:true,word_pop:true,color:'#ffffff',highlight:'#00f5d4'},
+        cinematic_clean:{font:'Roboto',size:4.5,outline:1.5,position:88,background:true,karaoke:true,cumulative:false,word_pop:false,color:'#f8f9fa',highlight:'#ffd166'},
+        bold_pop:{font:'Montserrat',size:6.5,outline:3.5,position:78,background:false,karaoke:true,cumulative:false,word_pop:true,color:'#ffffff',highlight:'#ffdc55'},
+        minimalist_lyric:{font:'Roboto',size:4.25,outline:1,position:85,background:false,karaoke:true,cumulative:true,word_pop:false,color:'#e9ecef',highlight:'#bba6ff'},
         clean:{font:'Arial',size:5,outline:2,background:false,karaoke:false,cumulative:false,word_pop:false,color:'#ffffff'},
         bold:{font:'Impact',size:6,outline:3,background:false,karaoke:false,cumulative:false,word_pop:false,color:'#ffffff'},
         lyrics:{font:'Georgia',size:4.5,outline:1,background:false,karaoke:false,cumulative:false,word_pop:false,color:'#ffffff'},
         karaoke:{font:'Verdana',size:5,outline:2,karaoke:true,cumulative:false,word_pop:false,highlight:'#ffdc55'}
     };
+    document.querySelectorAll('[data-preset]').forEach(b=>{
+        const sample=b.querySelector?.('.presetSample'),look=presets[b.dataset.preset];
+        if(!sample||!look) return;
+        const text=document.createElement('span');text.textContent='Aa';
+        const line=(look.outline||0)*.7;
+        Object.assign(text.style,{fontFamily:`"${look.font}",sans-serif`,fontWeight:['Montserrat','Verdana'].includes(look.font)?'800':'500',fontSize:(12+look.size*2)+'px',
+            color:look.color||'#ffffff',webkitTextStroke:`${line}px ${look.outline_color||'#000000'}`,paintOrder:'stroke fill',padding:'0 8px',borderRadius:'5px',lineHeight:'1.5'});
+        if(look.word_box) Object.assign(text.style,{background:look.highlight});
+        else if(look.background) Object.assign(text.style,{background:'rgba(10,12,20,.78)'});
+        if(look.glow) text.style.textShadow=`0 0 ${look.glow+4}px ${look.highlight}`;
+        if(look.karaoke&&!look.word_box) {const a=document.createElement('span');a.textContent='a';a.style.color=look.highlight;text.textContent='A';text.append(a);}
+        sample.replaceChildren(text);
+    });
     document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
         const chosen=presets[b.dataset.preset];if(!chosen)return;
         edit(()=>Object.assign(project.style,presetReset,chosen));
@@ -2564,13 +2586,33 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             $('fontUploadInput').value = '';
         });
     }
+    // Typing in one field is one undo step, not one per letter.
+    let typing={key:'',at:0};
+    function typingCheckpoint(key) {
+        const now=clockNow();
+        if(typing.key!==key||now-typing.at>1500) checkpoint();
+        typing={key,at:now};
+    }
     $('text').oninput=()=>{
-        if(current()) {
-            edit(()=>{const c=current(),value=$('text').value;if(c.text.trim().split(/\s+/).join(' ')!==value.trim().split(/\s+/).join(' ')){c.words=[];for(const tr of Object.values(c.translations||{}))tr.status='stale';}c.text=value;},false);
-            drawTimeline();drawList();$('words').replaceChildren();
-        }
+        const c=current();if(!c||busy)return;
+        typingCheckpoint(`text:${c.id}`);
+        const value=$('text').value;
+        if(CaptionTiming.normalizeWs(c.text)!==CaptionTiming.normalizeWs(value)){c.words=[];for(const tr of Object.values(c.translations||{}))tr.status='stale';}
+        c.text=value;
+        changed(false);
+        growEditor();drawTimeline();drawTranslationReview(c);$('words').replaceChildren();$('wordLane').replaceChildren();
     };
-    $('text').onchange=()=>{drawTimeline();drawList();fillSelection();};
+    $('text').onchange=()=>{
+        const c=current();if(!c)return;
+        if(!c.text.trim()){say('A caption needs text. Use Delete to remove the line.',true);return;}
+        drawTimeline();drawList();
+    };
+    // Enter moves to the same field of the next line, so a whole song can be typed without the mouse.
+    for(const id of ['text','sideTranslationText']) $(id).onkeydown=e=>{
+        if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
+        e.preventDefault();
+        if(selected<project.cues.length-1){select(selected+1);focusEnd(id);}
+    };
     /** Editor wrapper around CaptionTiming.setCueTranslation: one undo step, autosave, redraw. */
     async function writeTranslation(cue,lang,text,options={}) {
         if(!project||busy||!cue)return null;
@@ -2588,14 +2630,12 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(!c||busy)return;
             const lang=project?.style?.translation_language||'en';
             const val=$('sideTranslationText').value;
-            storeDraft('translation-'+c.id+'-'+lang,{text:val});
-            if($('translationText')) $('translationText').value=val;
+            typingCheckpoint(`tr:${c.id}:${lang}`);growEditor();
             sideWrite=sideWrite.then(async()=>{
-                if(current()!==c)return;
-                checkpoint();
-                await CaptionTiming.setCueTranslation(c,lang,$('sideTranslationText').value,{status:'approved',locked:true});
+                if(!project.cues.includes(c))return;
+                await CaptionTiming.setCueTranslation(c,lang,val,{status:'approved',locked:Boolean(val.trim()),note:''});
                 changed(false);
-                drawTimeline();drawList();drawTranslationReview(c);
+                drawTimeline();if(current()===c)drawTranslationReview(c);
             }).catch(e=>say(e.message,true));
         };
         $('sideTranslationText').onchange=()=>{drawTimeline();drawList();drawCaption();};
@@ -2604,11 +2644,10 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const c=current(),lang=project?.style?.translation_language||'en',entry=c?.translations?.[lang];
         if(!entry?.text)throw Error('This line has no translation to keep.');
         await writeTranslation(c,lang,entry.text,{status:'approved',note:''});
-        say('Translation kept and approved for the current line.');
+        say('Translation kept.');
     });
     if($('retranslateLine')) $('retranslateLine').onclick=act(async()=>{
-        if(!current())throw Error('Select a lyric line first.');
-        await job('translate',{language:project.style.translation_language||'en',ids:[current().id]});
+        await translateLine();
     });
     if($('showDuplicateTranslation')) $('showDuplicateTranslation').onchange=()=>{
         const c=current();if(!c)return;
@@ -2621,9 +2660,10 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('setEnd').onclick=()=>{if(current())timingEdit(()=>{current().end=video.currentTime;current().words=[];});};
     $('add').onclick=act(()=>{
         if(!project)return;const t=video.currentTime;
-        if(project.cues.some(c=>c.start<=t&&c.end>t))throw Error('Move the playhead into a gap before adding a line.');
+        if(project.cues.some(c=>c.start<=t&&c.end>t))throw Error('There is already a caption here. Move the red line to an empty spot first.');
         const next=project.cues.find(c=>c.start>t),end=Math.min(t+2,next?.start??project.duration);
         if(end-t<.05)throw Error('There is no room for a caption here.');
+        $('getCaptions').hidden=true;switchDock('style');
         edit(()=>{const cue={start:t,end,text:'New caption',words:[]};project.cues.push(cue);project.cues.sort((a,b)=>a.start-b.start);selected=project.cues.indexOf(cue);});
     });
     $('delete').onclick=()=>{if(current())edit(()=>{project.cues.splice(selected,1);selected=Math.min(selected,project.cues.length-1);});};
@@ -2639,10 +2679,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         edit(()=>project.cues.forEach(c=>{c.start+=shift;c.end+=shift;c.words.forEach(w=>{w.start+=shift;w.end+=shift;});}));
     });
     if($('cueSearch')) $('cueSearch').oninput=()=>drawList();
-    if($('openTranslatorBtn')) $('openTranslatorBtn').onclick=()=>{
-        switchDock('lyrics');
-        const tp=$('translationPanel');
-        if(tp){tp.open=true;tp.scrollIntoView?.({behavior:'smooth',block:'start'});}
+    $('openTranslatorBtn').onclick=()=>{
+        $('translationPanel').showModal?.();
         if(!translationModelsLoaded) refreshTranslationModels();
     };
     if($('toggleFindReplace')) $('toggleFindReplace').onclick=()=>{
@@ -2670,7 +2708,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         say(hits?`Replaced across ${hits} caption line(s).`:'No matching caption text found.');
     });
-    for(const [id,maxWords,label] of [['chunk1w',2,'1–2w'],['chunk3w',3,'2–3w'],['chunk5w',5,'4–5w']]){
+    for(const [id,maxWords] of [['chunk1w',2],['chunk3w',3],['chunk5w',5]]){
         const btn=$(id);
         if(btn) btn.onclick=act(()=>{
             if(!project?.cues?.length)throw Error('Add or transcribe captions first.');
@@ -2681,7 +2719,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 project.cues=next;
                 selected=project.cues.length?Math.min(Math.max(0,selected),project.cues.length-1):-1;
             });
-            say(`Chunked captions into ${label} viral phrases (${project.cues.length} lines).`);
+            say(`You now have ${project.cues.length} lines.`);
         });
     }
     if($('closeGapsBtn')) $('closeGapsBtn').onclick=act(()=>{
@@ -2689,16 +2727,15 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const next=CaptionTiming.closeGapsAndFixOverlaps(project.cues,project.duration,0.35);
         CaptionTiming.validate(next,project.duration);
         edit(()=>{project.cues=next;});
-        say('Smoothed micro-gaps and resolved overlaps.');
+        say('Small gaps closed.');
     });
-    for(const [id,mode,desc] of [['caseUpperBtn','upper','UPPERCASE'],['caseTitleBtn','title','Title Case'],['caseLowerBtn','lower','lowercase'],['stripPunctBtn','strip_punct','clean punctuation']]){
+    for(const [id,mode] of [['caseUpperBtn','upper'],['caseTitleBtn','title'],['caseLowerBtn','lower'],['stripPunctBtn','strip_punct']]){
         const btn=$(id);
         if(btn) btn.onclick=act(()=>{
             if(!project?.cues?.length)throw Error('Add or transcribe captions first.');
             const next=CaptionTiming.transformCuesText(project.cues,mode);
             CaptionTiming.validate(next,project.duration);
             edit(()=>{project.cues=next;});
-            say(`Updated captions to ${desc}.`);
         });
     }
     function undo(redo=false) {
@@ -2721,7 +2758,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(!project)return;
         $('alignStart').value=0;
         $('alignEnd').value=project.duration.toFixed(3);
-        $('alignLanguage').value=$('language').value||'en';
+        $('alignLanguage').value=$('language').value||'auto';
         const draft=readDraft('lyrics');
         if(draft&&draft.text) {
             $('lyrics').value=draft.text;
@@ -2729,8 +2766,14 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(draft.start!==undefined)$('alignStart').value=draft.start;
             if(draft.end!==undefined)$('alignEnd').value=draft.end;
         }
+        // With captions already timed, keeping that timing is the usual choice. Otherwise the app has to listen.
+        const timed=project.cues.length>0;
+        $('correctLyrics').classList.toggle('primary',timed);$('alignLyrics').classList.toggle('primary',!timed);
+        $('alignLyrics').textContent=timed?'Listen again and match':'Match to the singing';
+        $('lyricsHint').hidden=!timed;
         $('lyricsDialog').showModal();
     };
+    $('fixWithLyrics').onclick=$('lyricsMenu').onclick=()=>$('paste').onclick();
     $('useCurrentLyrics').onclick=()=>{
         $('lyrics').value=project.cues.map(c=>c.text).join('\n');
         saveLyricsDraft();
@@ -2738,7 +2781,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('correctLyrics').onclick=act(async()=>{
         if(!$('lyrics').value.trim())throw Error('Paste your correct lyrics first.');
         if(!project.cues?.length)throw Error('Transcribe the audio or import subtitles first so we have line timings to match.');
-        const options={text:$('lyrics').value,language:$('alignLanguage').value,start:Number($('alignStart').value),end:Number($('alignEnd').value),review:true};
+        const options={text:$('lyrics').value,language:$('alignLanguage').value,start:Number($('alignStart').value),end:Number($('alignEnd').value)};
         $('correctLyrics').disabled=true;
         try {checkpoint();await job('correct-lyrics',options);$('lyricsDialog').close();}
         finally {$('correctLyrics').disabled=false;}
@@ -2771,7 +2814,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             const card=document.createElement('article');card.className='lyricReviewRow';
             const timing=document.createElement('button');timing.type='button';
             timing.textContent=`Listen ${cue.start.toFixed(2)}–${cue.end.toFixed(2)} s`;
-            timing.onclick=act(async()=>{$('loop').checked=false;lyricListenEnd=cue.end;video.currentTime=cue.start;await video.play();});
+            timing.onclick=act(async()=>{$('loop').checked=false;lyricListenEnd=cue.end;video.currentTime=cue.start;await startVideo();});
             const label=document.createElement('strong');label.textContent=needsReview(cue)?'Check timing':'Word timings available';
             const old=document.createElement('p');
             old.textContent='Current: '+(project.cues.filter(c=>c.start<cue.end && c.end>cue.start).map(c=>c.text).join(' / ')||'(No caption here)');
@@ -2793,14 +2836,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     $('applyLyricReview').onclick=act(()=>finishLyricReview('apply'));
     $('discardLyricReview').onclick=act(()=>finishLyricReview('discard'));
-    $('translationText').oninput=()=>{if(current())storeDraft('translation-'+current().id+'-'+(project.style.translation_language||'en'),{text:$('translationText').value});};
-    $('approveManualTranslation').onclick=act(async()=>{
-        const c=current();if(!c)throw Error('Select a caption line first.');
-        const text=$('translationText').value.trim();if(!text)throw Error('Enter a translation.');
-        const language=project.style.translation_language||'en';
-        storeDraft('translation-'+c.id+'-'+language,null);
-        await writeTranslation(c,language,text,{status:'approved',locked:$('translationLocked').checked,note:''});
-    });
     for(const id of ['translationNotes','translationGlossary','translationModel'])$(id).onchange=()=>{
         if(project)edit(()=>{project.translation_settings={notes:$('translationNotes').value,glossary:$('translationGlossary').value,model:$('translationModel').value};},false);
     };
@@ -2815,116 +2850,60 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 const currentVal=$('translationModel').value||(project?.translation_settings?.model||'');
                 const auto=data.auto||{};
                 translationSetup=data.setup||null;
-                const autoLabel=auto.available?`Auto (best for this PC): ${auto.model} · Local`:'Auto (best for this PC): no translator installed';
-                const label=m=>`${m.name} · ${(m.roles||[]).map(r=>ROLE_LABELS[r]||r).join(' / ')} · ${m.backend==='builtin'?'Built-in':'Ollama'} · Local`;
+                const autoLabel=auto.available?`Best for this PC: ${auto.model}`:'No translator installed yet';
+                const label=m=>`${m.name}, ${(m.roles||[]).map(r=>ROLE_LABELS[r]||r).join(' / ')}`;
                 $('translationModel').replaceChildren(new Option(autoLabel,''),...(data.models||[]).map(m=>new Option(label(m),m.name)));
                 if(currentVal&&(data.models||[]).some(m=>m.name===currentVal))$('translationModel').value=currentVal;
                 const size=translationSetup?.size_bytes?` (${(translationSetup.size_bytes/1e9).toFixed(1)} GB)`:'';
-                $('setupTranslationModel').textContent=translationSetup?`Set up ${translationSetup.name}${size}`:'Set up local translator';
+                $('setupTranslationModel').textContent=translationSetup?`Set up ${translationSetup.name}${size}`:'Set up a translator';
                 $('setupTranslationModel').hidden=Boolean(auto.available&&!translationSetup);
             }catch(e){say(e.message,true);}
             finally{translationModelsPending=null;}
         })();
         return translationModelsPending;
     }
-    if($('translationPanel')) $('translationPanel').addEventListener('toggle',()=>{
-        if($('translationPanel').open && !translationModelsLoaded) refreshTranslationModels();
-    });
-    if($('findTranslationModels')) $('findTranslationModels').onclick=act(async()=>{await refreshTranslationModels();say('Local translation models updated.');});
+    if($('findTranslationModels')) $('findTranslationModels').onclick=act(async()=>{await refreshTranslationModels();say('');});
     if($('setupTranslationModel')) $('setupTranslationModel').onclick=()=>{
         if(typeof window.openAISetup==='function')window.openAISetup(translationSetup?.item_id);
     };
-    function renderTranslationAB(result){
-        const box=$('translationAB');
-        const card=(role,title)=>{
-            const side=result[role]||{};
-            const node=document.createElement('div');
-            node.className='ab-side';
-            const heading=document.createElement('strong');
-            heading.textContent=side.model?`${title} · ${side.model} · Local`:title;
-            const body=document.createElement('p');
-            body.textContent=side.error||side.text||'';
-            node.append(heading,body);
-            if(side.note){const note=document.createElement('small');note.textContent=side.note;node.append(note);}
-            if(side.text){
-                const use=document.createElement('button');
-                use.type='button';
-                use.textContent='Use this translation';
-                use.onclick=act(async()=>{
-                    const cue=project.cues.find(c=>c.id===result.cue_id);
-                    if(!cue)throw Error('This line no longer exists.');
-                    await writeTranslation(cue,result.language,side.text,{status:'approved',note:side.note||'',origin:'ai'});
-                    box.hidden=true;say(`${title} translation approved for this line.`);
-                });
-                node.append(use);
-            }else if(side.setup_hint){
-                const setup=document.createElement('button');
-                setup.type='button';setup.textContent='Set up';
-                setup.onclick=()=>window.openAISetup?.(side.setup_hint);
-                node.append(setup);
-            }
-            return node;
-        };
-        box.replaceChildren(card('translator','Translator'),card('helper','Helper'));
-        box.hidden=false;
+    const translateJob=(ids=null,resume=false)=>job('translate',{language:project.style.translation_language||'en',ids,resume});
+    /** Translating one line on request replaces it even if it was typed by hand. */
+    async function translateLine() {
+        const c=current();if(!c)throw Error('Click a line first.');
+        const entry=c.translations?.[project.style.translation_language||'en'];
+        if(entry?.locked) edit(()=>{entry.locked=false;},false);
+        await translateJob([c.id]);
     }
-    $('compareTranslation').onclick=act(async()=>{
-        if(!project)throw Error('Open a project first.');
-        const cue=current();if(!cue)throw Error('Select a lyric line first.');
-        if(dirty)await save();
-        say('Comparing Translator and Helper on this line (local)…');
-        const result=await api(`/api/captions/${project.id}/translate-ab`,'POST',{cue_id:cue.id,language:project.style.translation_language||'en'});
-        renderTranslationAB(result);
-        say('Pick the version that reads best. Nothing is saved until you choose.');
+    $('translateAll').onclick=act(async()=>{
+        if(!project?.cues.length)throw Error('Add captions first, then translate them.');
+        await translateJob();
     });
-    const translateJob=(selectedOnly=false,resume=false)=>act(async()=>{
-        if(!project)throw Error('Open a project first.');
-        if(selectedOnly&&!current())throw Error('Select a lyric line first.');
-        await job('translate',{language:project.style.translation_language||'en',ids:selectedOnly?[current().id]:null,resume});
-    });
-    $('translateAll').onclick=translateJob();$('translateSelected').onclick=translateJob(true);$('resumeTranslation').onclick=translateJob(false,true);
-    if($('workspace_translation_language')){
-        $('workspace_translation_language').onchange=()=>{
-            const v=$('workspace_translation_language').value;
-            if($('translation_language')){$('translation_language').value=v;$('translation_language').dispatchEvent(new Event('change'));}
-        };
-    }
-    if($('workspace_track_mode')){
-        $('workspace_track_mode').onchange=()=>{
-            const v=$('workspace_track_mode').value;
-            if($('track_mode')){$('track_mode').value=v;$('track_mode').dispatchEvent(new Event('change'));}
-        };
-    }
-    function showTranslationReview(){
-        const proposal=project?.translation_proposal;if(!proposal){say('No translation proposal is ready.');return;}
-        const list=$('translationReviewRows');list.replaceChildren();
-        for(const cue of project.cues){const entry=proposal.lines[cue.id];if(!entry)continue;
-            const row=document.createElement('article');row.className='lyricReviewRow';
-            const original=document.createElement('p');original.textContent=cue.text;
-            const text=document.createElement('textarea');text.value=entry.text;text.maxLength=2000;text.dataset.cueId=cue.id;text.setAttribute('aria-label','Translation of '+cue.text);
-            const routeLabel={translator:'Translator',helper:'Helper (mixed language)',same:'Same as original'}[entry.route]||entry.route||'';
-            const note=document.createElement('p');note.textContent=[routeLabel,entry.note&&entry.note!==routeLabel?entry.note:''].filter(Boolean).join(' · ');row.dataset.route=entry.route||'';
-            const warning=document.createElement('small');
-            const lengthCheck=()=>{warning.textContent=Array.from(text.value).length/(cue.end-cue.start)>20?'Long for its display time. Consider shorter wording.':'';};text.oninput=lengthCheck;lengthCheck();
-            row.append(original,text,note,warning);list.append(row);
+    $('translateSelected').onclick=act(translateLine);
+    $('resumeTranslation').onclick=act(async()=>{$('translationPanel').close();await translateJob(null,true);});
+    $('closeTranslationPanel').onclick=()=>$('translationPanel').close();
+    /** Put a finished translation under its lines. Lines the translator was unsure about stay marked until kept. */
+    async function applyTranslations() {
+        const proposal=project?.translation_proposal;if(!proposal)return;
+        const lines=copy(proposal.lines);
+        // Translations someone typed or kept by hand are locked, and the server leaves those alone.
+        const open=Object.keys(lines).filter(id=>!project.cues.find(c=>c.id===id)?.translations?.[proposal.language]?.locked);
+        let unsure=0;
+        for(const id of open) if(lines[id].note&&lines[id].route!=='same'){lines[id].status='review';unsure++;}
+        checkpoint();
+        try {
+            project=await api(`/api/captions/${project.id}/translation-proposal`,'POST',{id:proposal.id,revision:project.revision,action:'apply',lines});
+        } catch(e) {
+            if(e.status!==409)throw e;
+            history.pop();
+            project=await api(`/api/captions/${project.id}/translation-proposal`,'POST',{id:proposal.id,revision:project.revision,action:'discard'});
+            refresh();say('Your captions changed while they were being translated. Press Translate again.',true);return;
         }
-        $('translationReviewDialog').showModal();
+        if(project.style.track_mode==='original'){project.style.track_mode='both';dirty=true;generation++;await save();}
+        refresh();
+        const same=open.filter(id=>lines[id].route==='same').length,total=open.length-same,kept=Object.keys(lines).length-open.length;
+        say(`${total} line${total===1?'':'s'} translated.${same?` ${same} already in ${languageName(proposal.language)}.`:''}${unsure?` ${unsure} marked to check.`:''}${kept?` Kept ${kept} you wrote yourself.`:''}`);
     }
-    $('reviewTranslation').onclick=showTranslationReview;
-    $('closeTranslationReview').onclick=()=>$('translationReviewDialog').close();
-    async function finishTranslation(action){
-        await save();const p=project.translation_proposal;if(!p)return;
-        const lines=copy(p.lines);
-        for(const input of $('translationReviewRows').querySelectorAll('textarea'))lines[input.dataset.cueId].text=input.value;
-        checkpoint();project=await api(`/api/captions/${project.id}/translation-proposal`,'POST',{id:p.id,revision:project.revision,action,lines});
-        if(action==='apply' && project?.style?.track_mode==='original'){
-            project.style.track_mode='both';
-            await save();
-        }
-        $('translationReviewDialog').close();refresh();
-    }
-    $('applyTranslationReview').onclick=act(()=>finishTranslation('apply'));
-    $('discardTranslationReview').onclick=act(()=>finishTranslation('discard'));
+    document.querySelectorAll('[data-track]').forEach(b=>{b.onclick=()=>{$('track_mode').value=b.dataset.track;$('track_mode').onchange();};});
     async function downloadCaptionFile(path, filename) {
         await save();
         const response = await fetch(`/api/captions/${project.id}/${path}`);
@@ -2953,17 +2932,19 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const pending=[...report.review,...report.stale],missing=report.missing;
         if(!pending.length&&!missing.length)return {proceed:true,skip:false};
         const total=pending.length+missing.length;
-        $('exportGuardTitle').textContent=`${total} line${total===1?'':'s'} need${total===1?'s':''} review`;
+        $('exportGuardTitle').textContent=pending.length?`${total} line${total===1?'':'s'} to check first`:`${total} line${total===1?' has':'s have'} no translation`;
+        $('exportGuardKeep').hidden=!pending.length;$('exportGuardSkip').textContent=pending.length?'Export without them':'Export anyway';
+        $('exportGuardSkip').classList.toggle('primary',!pending.length);$('exportGuardReview').textContent=pending.length?'Check them':'Add it now';
         const parts=[];
-        if(pending.length)parts.push(`${pending.length} translation${pending.length===1?' is':'s are'} waiting for review (suggested or written for an earlier version of the line).`);
-        if(missing.length)parts.push(`${missing.length} line${missing.length===1?' has':'s have'} no translation yet.`);
-        parts.push(mode==='translation'?'Lines without an approved translation are left out of a translation-only export.':'Unapproved lines export with the original text only.');
+        if(pending.length)parts.push(`${pending.length} translation${pending.length===1?'':'s'} may not match the line.`);
+        if(missing.length&&pending.length)parts.push(`${missing.length} line${missing.length===1?' has':'s have'} no translation yet.`);
+        parts.push(mode==='translation'?'These lines will be left out of the export.':'These lines will show only the original text.');
         $('exportGuardSummary').textContent=parts.join(' ');
         const rows=$('exportGuardRows');rows.replaceChildren();
         for(const item of [...pending,...missing].sort((a,b)=>a.index-b.index).slice(0,8)){
             const li=document.createElement('li');
             const badge=document.createElement('span');badge.className='trBadge '+(item.status||'missing');
-            badge.textContent=item.status==='missing'?'Missing':item.status==='stale'?'Changed line':'Needs review';
+            badge.textContent=item.status==='missing'?'No translation':item.status==='stale'?'Line changed':'Check';
             const label=document.createElement('span');label.textContent=`#${item.index+1} ${item.text}${item.translation?' → '+item.translation:''}`;
             li.append(badge,label);rows.append(li);
         }
@@ -3010,27 +2991,28 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(!lines.length||lines.length>5000)throw Error('Paste between 1 and 5,000 lines.');
         if(project.cues.length&&!confirm('Replace existing captions with these lyrics? You can undo this.'))return;
         edit(()=>{project.cues=lines.map((text,i)=>({text,start:project.duration*i/lines.length,end:project.duration*(i+1)/lines.length,words:[]}));project.timing='estimated';selected=0;});
-        $('lyricsDialog').close();$('timingNote').textContent='Evenly spaced lyric estimates — drag each line to match the vocals. These have not been aligned to the audio.';
+        $('lyricsDialog').close();$('getCaptions').hidden=true;$('timingNote').textContent='Evenly spaced lyric estimates — drag each line to match the vocals. These have not been aligned to the audio.';
     });
     $('subtitleFile').onchange=act(async()=>{
         const file=$('subtitleFile').files[0];if(!file||!project)return;
         if(file.size>2000000)throw Error('Use a subtitle file smaller than 2 MB.');
         const data=await api(`/api/captions/${project.id}/import`,'POST',{text:await file.text()});
         if(project.cues.length&&!confirm('Replace existing captions with this file? You can undo this.'))return;
-        edit(()=>{project.cues=data.cues;project.timing='imported';selected=0;});$('subtitleFile').value='';
+        edit(()=>{project.cues=data.cues;project.timing='imported';selected=0;});$('getCaptions').hidden=true;$('subtitleFile').value='';
     });
     async function job(kind,options) {
         if(!project)return;await save();
         project=await api(`/api/captions/${project.id}/${kind}`,'POST',{...options,revision:project.revision});
-        pendingPreview=kind==='render' && options.preview;
+        pendingPreview=kind==='render' && options.preview;pendingExport=kind==='render' && !options.preview;
         setBusy(true);say(project.status);poll();
     }
     function needsReview(c){return !c.words?.length || ['review','estimated','edited'].includes(c.karaoke?.state);}
     function drawKaraokeSummary() {
         if(!project)return;
         const total=project.cues.length, missing=project.cues.filter(c=>!c.words?.length).length;
-        const review=project.cues.filter(needsReview).length;
-        $('karaokeSummary').textContent=`${total-missing}/${total} lines have word timings · ${review} to review · ${missing} missing timings`+(project.style.karaoke?'':' · Enable Highlight the current word to preview karaoke.');
+        const wants=Boolean(project.style.karaoke||project.style.cumulative||project.style.word_pop||project.style.word_box);
+        $('karaokeHelp').hidden=!(wants&&missing&&total);
+        $('karaokeSummary').textContent=missing===total?'The app needs to find when each word is sung.':`${missing} line${missing===1?' has':'s have'} no word timing yet.`;
         $('restoreKaraoke').disabled=busy||!project.karaoke_backup;
     }
     async function addKaraoke(index, extra={}) {
@@ -3050,9 +3032,10 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         checkpoint();await job('transcribe',{language:$('language').value});
     });
     // A 5-second check is not an export: it renders approved translations only and never blocks on review.
-    $('renderCheck').onclick=act(()=>{if(sequenceHasChanges())throw Error('Apply your clip sequence changes before rendering.');return job('render',{preview:true,quality:$('renderQuality').value||'standard',force_cpu:$('renderCpu').checked,skip_unapproved:true,start:Math.min(video.currentTime,Math.max(0,project.duration-.1))});});
+    $('renderCheck').onclick=act(()=>{if(compositionPending())throw Error('Press "Update video" first, so your changes are in the video.');$('exportDialog').close();return job('render',{preview:true,quality:$('renderQuality').value||'standard',force_cpu:$('renderCpu').checked,skip_unapproved:true,start:Math.min(video.currentTime,Math.max(0,project.duration-.1))});});
     $('export').onclick=act(async()=>{
-        if(sequenceHasChanges())throw Error('Apply your clip sequence changes before exporting.');
+        if(compositionPending())throw Error('Press "Update video" first, so your changes are in the video.');
+        $('exportDialog').close?.();
         const guard=await exportGuard(project.style.track_mode||'original');if(!guard.proceed)return;
         return job('render',{preview:false,quality:$('renderQuality').value||'standard',force_cpu:$('renderCpu').checked,skip_unapproved:guard.skip});
     });
@@ -3068,7 +3051,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('closeRender').onclick=()=>{$('renderVideo').pause();$('renderDialog').close();};
     window.addEventListener('resize',()=>{fitVideo();drawTimeline();});
     if(typeof ResizeObserver !== 'undefined') {
-        const centerEl = document.querySelector('.capcutCenter');
+        const centerEl = document.querySelector('.stageWrap');
         if(centerEl) {
             new ResizeObserver(()=>{fitVideo();drawTimeline();}).observe(centerEl);
         }
@@ -3083,7 +3066,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             return;
         }
         if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-        if(e.code==='Space'){e.preventDefault();$('play').click();}
+        if(!project||document.body.classList.contains('no-project'))return;
+        if(e.code==='Space'){if(/BUTTON|SUMMARY/.test(e.target.tagName))e.target.blur();e.preventDefault();$('play').click();}
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);}
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();splitClipAtPlayhead();}
         if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();$('setStart')?.click?.();}
@@ -3120,7 +3104,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         if((e.key==='Delete' || e.key==='Backspace') && selected !== null && selected !== undefined && project?.cues?.[selected]){
             e.preventDefault();
-            $('delete').click();
+            deleteSelected();
         }
         if(e.key.toLowerCase()==='l' && !e.ctrlKey && !e.metaKey){
             e.preventDefault();
@@ -3150,30 +3134,64 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const d = $('shortcutsDialog');
         if(d) d.close?.();
     };
-    if($('shortcutsConfirm')) $('shortcutsConfirm').onclick = () => {
-        const d = $('shortcutsDialog');
-        if(d) d.close?.();
+    $('openExport').onclick=()=>{$('exportDone').hidden=true;$('exportDialog').showModal();};
+    $('closeExport').onclick=()=>$('exportDialog').close();
+    $('showStart').onclick=act(showStart);
+    $('openGetCaptions').onclick=()=>{$('getCaptions').hidden=!$('getCaptions').hidden;};
+    $('closeGetCaptions').onclick=()=>{$('getCaptions').hidden=true;};
+    // Split and Delete act on whatever is selected on the timeline.
+    $('splitHere').onclick=()=>{if(activePane==='video')splitClipAtPlayhead();else $('split').click();};
+    function deleteSelected() {
+        if(!project||busy)return;
+        if(activePane==='video') {
+            if(clipSequence.length<2){say('This is the only clip. To change it, use Replace the video.',true);return;}
+            checkpointSequence();clipSequence.splice(Math.min(selectedClip,clipSequence.length-1),1);selectedClip=0;drawSequenceLists();
+        } else if(activePane==='audio') {if(!$('clearMusicBtn').hidden)$('clearMusicBtn').click();}
+        else if(activePane==='stickers') $('clearStickerBtn').click();
+        else if(activePane==='broll') {$('compClearBroll').checked=true;$('compBroll').value='';$('compBrollLibrary').value='';$('comp_broll_duration').value='0';syncApplyBar();drawTimeline();}
+        else if(activePane==='title') {$('comp_title_text').value='';$('comp_title_text').onchange();}
+        else if(current()) $('delete').click();
+    }
+    $('deleteHere').onclick=deleteSelected;
+    // Menus close after a choice or a click elsewhere.
+    document.addEventListener('click',e=>{
+        for(const menu of document.querySelectorAll('details.menu[open]')) {
+            const inside=menu.contains(e.target);
+            if(!inside||e.target.closest('.menuPanel button')) menu.open=false;
+        }
+    });
+    // Drop a video on the start screen.
+    const dropTarget=$('dropTarget');
+    dropTarget.ondragover=e=>{e.preventDefault();dropTarget.classList.add('over');};
+    dropTarget.ondragleave=()=>dropTarget.classList.remove('over');
+    dropTarget.ondrop=act(async e=>{
+        e.preventDefault();dropTarget.classList.remove('over');
+        const file=e.dataTransfer?.files?.[0];if(!file||busy)return;
+        const form=new FormData();form.append('video',file);await create(form);
+    });
+    /** Long songs open zoomed in enough to read the captions. */
+    function fitZoom() {$('zoom').value=String(Math.max(1,Math.min(20,Math.round((project?.duration||0)/30))));}
+    $('timelineScroll').onwheel=e=>{
+        if(!project)return;
+        const scroll=$('timelineScroll');
+        if(e.ctrlKey||e.metaKey) {
+            e.preventDefault();
+            const x=e.clientX-scroll.getBoundingClientRect().left,at=(scroll.scrollLeft+x)/$('timeline').clientWidth;
+            $('zoom').value=String(Math.max(1,Math.min(20,Number($('zoom').value)*(e.deltaY<0?1.2:1/1.2))));
+            drawTimeline();scroll.scrollLeft=at*$('timeline').clientWidth-x;
+        } else if(!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)) {e.preventDefault();scroll.scrollLeft+=e.deltaY;}
     };
 
-    // Timeline Zoom Quick Actions
-    if($('zoomOutBtn')) $('zoomOutBtn').onclick = () => {
-        const z = $('zoom');
-        if(!z) return;
-        z.value = Math.max(1, Number(z.value) - 2);
-        z.dispatchEvent(new Event('input'));
-    };
-    if($('zoomInBtn')) $('zoomInBtn').onclick = () => {
-        const z = $('zoom');
-        if(!z) return;
-        z.value = Math.min(20, Number(z.value) + 2);
-        z.dispatchEvent(new Event('input'));
-    };
-    if($('zoomFitBtn')) $('zoomFitBtn').onclick = () => {
-        const z = $('zoom');
-        if(!z) return;
-        z.value = 1;
-        z.dispatchEvent(new Event('input'));
-    };
+    /** Zooming with the buttons or the slider keeps the red line in view. */
+    function setZoom(value) {
+        $('zoom').value=String(Math.max(1,Math.min(20,value)));drawTimeline();
+        const scroll=$('timelineScroll');
+        if(project?.duration) scroll.scrollLeft=video.currentTime/project.duration*$('timeline').clientWidth-scroll.clientWidth/2;
+    }
+    $('zoom').oninput=()=>setZoom(Number($('zoom').value));
+    $('zoomOutBtn').onclick=()=>setZoom(Number($('zoom').value)/1.5);
+    $('zoomInBtn').onclick=()=>setZoom(Number($('zoom').value)*1.5);
+    $('zoomFitBtn').onclick=()=>setZoom(1);
 
     $('restoreNarrationBtn').onclick = act(async () => {
         if(!project?.narration_backup || !confirm('Restore the original audio and caption timings from before the AI voiceover?')) return;
@@ -3219,7 +3237,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                     window.history.replaceState({}, '', `/captions?project=${encodeURIComponent(project.id)}`);
                 }
             } catch (err) {
-                say(err.message || 'Could not import clip into Creator Studio.', true);
+                say(err.message || 'Could not open that video in Captions Studio.', true);
             }
         }
         await refreshLibraries();

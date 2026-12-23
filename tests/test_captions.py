@@ -127,6 +127,30 @@ class CaptionDataTests(unittest.TestCase):
         for c in matched:
             self.assertTrue(all(w['end'] > w['start'] for w in c['words']))
 
+    def test_pasted_lyrics_take_the_times_of_the_words_that_were_heard(self):
+        def heard(start, *words):
+            timed = [dict(text=w, start=start + n * .5, end=start + n * .5 + .4) for n, w in enumerate(words)]
+            return dict(start=start, end=timed[-1]['end'], text=' '.join(words), words=timed)
+        # The app heard one long line and got two words wrong; the real lyrics are two lines.
+        cues = [heard(1, 'Πάλι', 'μόνος', 'μέσα', 'ξέρου', 'φταίω', 'εγώ'), heard(6, 'We', 'keep', 'walking', 'slow')]
+        lyrics = ['Πάλι μόνος μες', 'Ξέρω φταίω εγώ', 'We keep on walking slow']
+        matched = match_lyrics_to_transcription(cues, lyrics, 12)
+        self.assertEqual([c['text'] for c in matched], lyrics)
+        self.assertEqual([(c['start'], c['end']) for c in matched], [(1, 2.4), (2.5, 3.9), (6, 7.9)])
+        self.assertEqual([w['start'] for w in matched[1]['words']], [2.5, 3, 3.5])
+        self.assertEqual({w['text']: w['start'] for w in matched[2]['words']}['walking'], 7)
+        self.assertEqual([c['karaoke']['state'] for c in matched], ['aligned'] * 3)
+
+    def test_pasted_lyrics_mark_a_line_the_app_did_not_hear(self):
+        words = [dict(text=w, start=1 + n, end=1.8 + n) for n, w in enumerate(['one', 'two', 'three', 'four'])]
+        late = [dict(text=w, start=9 + n, end=9.8 + n) for n, w in enumerate(['five', 'six', 'seven', 'eight'])]
+        cues = [dict(start=1, end=4.8, text='one two three four', words=words),
+                dict(start=9, end=12.8, text='five six seven eight', words=late)]
+        matched = match_lyrics_to_transcription(cues, ['one two three four', 'missing words', 'five six seven eight'], 14)
+        self.assertEqual([c['karaoke']['state'] for c in matched], ['aligned', 'review', 'aligned'])
+        self.assertTrue(4.8 <= matched[1]['start'] < matched[1]['end'] <= 9)
+        self.assertEqual(matched[2]['start'], 9)
+
     def test_match_lyrics_to_transcription_unmatched_lines(self):
         transcribed = [
             dict(start=1.0, end=4.0, text='Πρώτη γραμμή τραγουδιού', words=[]),
