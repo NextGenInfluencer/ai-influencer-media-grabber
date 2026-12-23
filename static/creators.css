@@ -1,0 +1,32 @@
+/* Saved creators on the Download screen. Colours and controls come from app_shell.css. */
+.creators { margin-top: 40px; }
+.creators-head { display: flex; align-items: center; gap: 4px; min-height: 30px; margin-bottom: 12px; }
+.creators-head h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 650; }
+.creators-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+
+.creator { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border-radius: 14px; background: var(--mg-panel); }
+.creator-top { display: flex; align-items: center; gap: 14px; }
+.creator-picture { display: grid; place-items: center; flex-shrink: 0; width: 76px; height: 76px; border-radius: 50%; background: var(--mg-control); color: var(--mg-muted); font-size: 28px; overflow: hidden; }
+.creator-picture :is(img, video), .creator-shots :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+.creator-who { flex: 1; min-width: 0; }
+.creator-name { display: block; overflow: hidden; color: var(--mg-text); font-size: 16px; font-weight: 650; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.creator-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.creator-site { overflow: hidden; color: var(--mg-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.creator-site i { margin-right: 6px; }
+.creator-note { width: calc(100% + 12px); height: 28px; margin: 2px 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--mg-text); font: 400 13px/1.2 var(--mg-font); text-overflow: ellipsis; }
+.creator-note::placeholder { color: #9a9da5; opacity: 1; }
+.creator-note:hover { border-color: #4a4d54; }
+.creator-note:focus { border-color: var(--mg-text); outline: 0; background: var(--mg-ground); }
+
+.creator-shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.creator-shots > * { aspect-ratio: 4 / 5; border-radius: 6px; background: var(--mg-control); overflow: hidden; }
+.creator-shots.is-empty { display: flex; align-items: center; justify-content: center; min-height: 84px; border-radius: 6px; background: var(--mg-ground); }
+.creator-shots.is-empty > * { aspect-ratio: auto; background: none; }
+
+.creator-state { margin: 0; color: var(--mg-muted); font-size: 13px; overflow-wrap: anywhere; }
+.creator-state.is-bad { color: var(--mg-bad); }
+.creator-state.is-new { color: var(--mg-text); font-weight: 600; }
+.creator-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.creator-foot .push { margin-right: auto; }
+.creators-more { margin-top: 10px; }
+.creator-offer { align-self: flex-start; margin-top: 10px; }
