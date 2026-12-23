@@ -12,7 +12,6 @@ export default [
       globals: {
         ...globals.browser,
         // Tailwind Play CDN build loaded from static/vendor before the inline config block.
-        tailwind: "writable",
       },
     },
     linterOptions: {

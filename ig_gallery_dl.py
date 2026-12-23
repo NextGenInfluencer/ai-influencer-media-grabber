@@ -1,6 +1,7 @@
 """Resilient gallery-dl runner wrapper for Instagram profile Reels & extensionless video CDN URLs."""
 from __future__ import annotations
 
+import json
 import sys
 
 _LOGIN_ERROR_MARKERS = (
@@ -14,6 +15,7 @@ _LOGIN_ERROR_MARKERS = (
 )
 
 _PATCHED = False
+TIKTOK_POST_MARK = 'MGPOST '
 
 
 def _is_login_exception(exc: BaseException) -> bool:
@@ -71,10 +73,39 @@ def patch_gallery_dl_instagram() -> None:
     _PATCHED = True
 
 
+def patch_gallery_dl_tiktok() -> None:
+    """Add ``extractor.tiktok.list-only``: print a profile's posts without opening each one.
+
+    gallery-dl normally requests every post's own page, about half a second each, although
+    the profile listing already holds what the downloader needs.
+    """
+    from gallery_dl.extractor.tiktok import TiktokPostsExtractor
+
+    original_items = TiktokPostsExtractor.items
+
+    def _items(self):
+        if not self.config('list-only'):
+            return original_items(self)
+        posts = self.posts()
+        details = posts if isinstance(posts, dict) else {}
+        for url in posts:
+            item = details.get(url) or {}
+            print(TIKTOK_POST_MARK + json.dumps({
+                'id': url.rstrip('/').rsplit('/', 1)[-1],
+                'type': 'photo' if 'imagePost' in item else 'video',
+                'title': item.get('desc') or '',
+                'thumbnail': (item.get('video') or {}).get('cover') or '',
+            }), flush=True)
+        return iter(())
+
+    TiktokPostsExtractor.items = _items
+
+
 def main() -> int:
     import gallery_dl
 
     patch_gallery_dl_instagram()
+    patch_gallery_dl_tiktok()
     return int(gallery_dl.main() or 0)
 
 

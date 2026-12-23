@@ -32,7 +32,7 @@ class FullAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(b'https://cdn.tailwindcss.com', response.data)
         self.assertEqual(self.client.get('/api/health_check').json['version'], self.module.APP_VERSION)
-        with self.client.get('/static/vendor/tailwind-3.4.17.js') as asset:
+        with self.client.get('/static/vendor/css/fontawesome-6.4.0.min.css') as asset:
             self.assertEqual(asset.status_code, 200)
 
     def test_restart_detection_includes_caption_backend_and_editor(self):
