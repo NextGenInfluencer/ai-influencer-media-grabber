@@ -88,10 +88,11 @@ body.studio{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hi
 .no-project .needsProject{display:none!important}
 .busyOnly{display:none!important}.is-busy .busyOnly{display:inline-flex!important}
 .notice{flex:none;background:var(--check);color:#2a1c00;padding:8px 16px;font-weight:600;display:flex;gap:12px;align-items:center}
-.statusLine{flex:none;padding:6px 16px 7px;background:var(--panel);font-size:13px;color:#d6d7da;border-top:1px solid var(--ground);position:relative}
-.studio .statusLine:empty{display:none}
+/* The line keeps its height while it is empty, so a message never moves the buttons under it. */
+.statusLine{flex:none;box-sizing:border-box;min-height:34px;display:flex;align-items:center;padding:4px 16px;background:var(--panel);font-size:13px;color:#d6d7da;border-top:1px solid var(--ground);position:relative}
+.studio.no-project .statusLine:empty{display:none}
 .statusLine.error{background:#5a2320;color:#fff}
-.statusLine button{margin-left:10px;min-height:28px;border:0;border-radius:7px;background:var(--ink);color:var(--ground);font-family:inherit;font-size:13px;font-weight:600;padding:0 12px;cursor:pointer}
+.statusLine button{margin-left:10px;min-height:24px;border:0;border-radius:7px;background:var(--ink);color:var(--ground);font-family:inherit;font-size:13px;font-weight:600;padding:0 12px;cursor:pointer}
 .is-busy .statusLine::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:30%;background:var(--go);animation:working 1.4s ease-in-out infinite alternate}
 @keyframes working{to{left:70%}}
 @media(prefers-reduced-motion:reduce){.is-busy .statusLine::after{animation:none;width:100%}}
@@ -153,7 +154,9 @@ body:not(.has-lines) .lyricsOffer{display:none}
 #editor .lineEditor textarea{background:none;border:0;border-radius:4px;padding:0;min-height:0;line-height:1.45;resize:none;overflow:hidden;font-weight:600}
 #editor .lineEditor textarea:focus-visible{outline:0;box-shadow:0 0 0 4px var(--ground);background:var(--ground)}
 #editor #sideTranslationText{color:var(--tr);font-weight:400;margin-top:2px}
-.lineEditor .checkBox{margin-top:8px}
+.lineEditor .checkBox,.lineEditor .helpBox{margin-top:8px}
+#versionText{margin:0;color:var(--tr);font-size:14px}
+.lineTools{flex-wrap:wrap}
 .lineTools{margin-top:9px;gap:6px}#editor .lineTools button{min-height:28px;padding:0 10px;background:#47494f}
 #getCaptions{padding:4px 14px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:0 1 auto;min-height:0}
 #getCaptions:not([hidden])~#cueList,.captionsPanel:has(#getCaptions:not([hidden])) .panelTop>:not(.paneHead){display:none}

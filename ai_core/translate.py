@@ -180,6 +180,16 @@ SYSTEM_MIXED = (
     'Return exactly one item per requested ID. Leave note empty unless meaning is ambiguous (max 80 characters).')
 
 
+_JSON_LEFTOVER = re.compile(r"""\s*['"]?\s*,?\s*(?:['"](?:note|id|text)['"]\s*:|[{}\[\]]).*$""", re.DOTALL)
+
+
+def _strip_json(text, original):
+    """Cut pieces of the answer format, such as ``'}, {``, that a model left behind a translation."""
+    if any(c in original for c in '{}[]'):
+        return text
+    return _JSON_LEFTOVER.sub('', text).strip() or text
+
+
 def _batch_schema(ids):
     return {'type': 'object', 'properties': {'lines': {'type': 'array', 'minItems': len(ids), 'maxItems': len(ids),
             'items': {'type': 'object', 'properties': {'id': {'type': 'string', 'enum': ids}, 'text': {'type': 'string'},
@@ -203,6 +213,7 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
         items = json.loads(answer['content'])['lines']
     except (KeyError, TypeError, ValueError) as exc:
         raise AIUnavailable('The model returned incomplete translation data. Saved lyrics were kept.') from exc
+    originals = {line['id']: str(line['text']) for line in lines}
     cleaned = {}
     for entry in items if isinstance(items, list) else []:
         caller_id = id_map.get(entry.get('id')) if isinstance(entry, dict) else None
@@ -211,7 +222,7 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
             raise AIUnavailable('The model returned an unknown or duplicate lyric line. Saved lyrics were kept.')
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
             raise AIUnavailable('The model returned an empty or oversized translation. Saved lyrics were kept.')
-        cleaned[caller_id] = {'text': text.strip(), 'note': str(entry.get('note', ''))[:500]}
+        cleaned[caller_id] = {'text': _strip_json(text.strip(), originals[caller_id]), 'note': str(entry.get('note', ''))[:500]}
     if len(cleaned) != len(lines):
         if len(lines) == 1:
             raise AIUnavailable('The model omitted a lyric line. Retry this section.')
@@ -280,7 +291,7 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
     return {line['id']: results[line['id']] for line in lines}
 
 
-def compare_line(text, target, *, before='', after='', context='', glossary='', notes='', model=None):
+def compare_line(text, target, *, before='', after='', context='', glossary='', notes='', model=None, roles=('translator', 'helper')):
     """A/B one line: the Translator and the Helper outputs side by side.
 
     Each side reports its own error instead of a fabricated result; when neither side has a
@@ -292,7 +303,7 @@ def compare_line(text, target, *, before='', after='', context='', glossary='', 
     kind, source = classify_line(text, target)
     line = [{'id': 'line', 'text': text}]
     sides, errors = {}, {}
-    for role in ('translator', 'helper'):
+    for role in roles:
         try:
             choice = llm.resolve(role, model=model if role == 'translator' else None)
             if role == 'translator' and choice.get('prompt_format') == 'translategemma' and source:
@@ -308,6 +319,32 @@ def compare_line(text, target, *, before='', after='', context='', glossary='', 
         except AIUnavailable as exc:
             errors[role] = exc
             sides[role] = {'error': exc.message, 'setup_hint': exc.setup_hint}
-    if len(errors) == 2:
-        raise errors['translator']
+    if len(errors) == len(roles):
+        raise errors[roles[0]]
     return {'kind': kind, 'source_language': source, **sides}
+
+
+def second_model(model=None):
+    """The helper model when it is a different one from the translator, else None."""
+    try:
+        main, helper = llm.resolve('translator', model=model), llm.resolve('helper')
+    except AIUnavailable:
+        return None
+    return helper['model'] if helper['model'] != main['model'] else None
+
+
+def another_version(text, target, current, *, model=None, **context):
+    """Translate one line with the model that did not write ``current``: ``{text, model}``.
+
+    ``text`` is None when both models say the same. Models run one after the other, never together.
+    """
+    if not second_model(model):
+        raise AIUnavailable('Another version needs a second translation model on this PC.', setup_hint='ai_setup')
+    # The helper writes the lines that mix languages, the translator all others.
+    usual = 'helper' if classify_line(text, target)[0] == 'mixed' else 'translator'
+    other = 'translator' if usual == 'helper' else 'helper'
+    for role in (other, usual):
+        side = compare_line(text, target, model=model, roles=(role,), **context)[role]
+        if not same_words(side['text'], current):
+            return {'text': side['text'], 'model': side['model']}
+    return {'text': None, 'model': None}

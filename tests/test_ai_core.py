@@ -756,13 +756,20 @@ class EngineTests(IsolatedAIMixin, unittest.TestCase):
             leases.append((holder, vram_gb))
             return real_lease(holder, vram_gb)
 
-        loaded = ['translategemma:4b']
+        still_loaded = [['translategemma:4b']] * 3  # Ollama reports the old model a little longer
+
+        def loaded_models():
+            return still_loaded.pop() if still_loaded else []
+
+        def answer(*_, **__):
+            self.assertEqual(still_loaded, [], 'The next model may only load once the old one is gone')
+            return response([b'{"message":{"content":"ok"},"done":true}\n'])
         with patch.object(llm.engines.ollama, 'ensure_running'), \
                 patch.object(llm, 'require_local_ollama_model'), \
-                patch.object(llm.engines.ollama, 'loaded_models', side_effect=lambda: list(loaded)), \
+                patch.object(llm.engines.ollama, 'loaded_models', side_effect=loaded_models), \
                 patch.object(llm.engines.ollama, 'unload', side_effect=lambda name: unloaded.append(name)), \
                 patch.object(llm.gpu, 'lease', side_effect=fake_lease), \
-                patch.object(llm.requests, 'post', return_value=response([b'{"message":{"content":"ok"},"done":true}\n'])) as post_mock:
+                patch.object(llm.requests, 'post', side_effect=answer) as post_mock:
             text, tool_calls = llm._ollama_chat(
                 {'model': 'qwen3:8b', 'vram_gb': 5.0},
                 [{'role': 'user', 'content': 'hi'}],
@@ -773,6 +780,16 @@ class EngineTests(IsolatedAIMixin, unittest.TestCase):
         self.assertEqual(unloaded, ['translategemma:4b'])
         self.assertEqual(leases[0][0], 'ollama:qwen3:8b')
         self.assertTrue(post_mock.called)
+
+    def test_a_second_model_never_loads_beside_one_that_stays_in_memory(self):
+        from ai_core import llm
+        with patch.object(llm.engines.ollama, 'ensure_running'), patch.object(llm, 'require_local_ollama_model'), \
+                patch.object(llm.engines.ollama, 'loaded_models', return_value=['gemma4:12b']), \
+                patch.object(llm.engines.ollama, 'unload'), patch.object(llm, 'UNLOAD_SECONDS', .3), \
+                patch.object(llm.requests, 'post') as post_mock:
+            with self.assertRaises(AIUnavailable):
+                llm._ollama_chat({'model': 'qwen3:14b', 'vram_gb': 10.0}, [{'role': 'user', 'content': 'hi'}], None, None, 32, 0.2, None)
+        post_mock.assert_not_called()
 
 
 if __name__ == '__main__':

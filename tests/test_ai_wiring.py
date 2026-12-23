@@ -102,6 +102,29 @@ class CompareLineTests(unittest.TestCase):
         self.assertEqual(result['helper']['text'], 'Hi there')
         self.assertEqual(result['source_language'], 'el')
 
+    def test_another_version_comes_from_the_model_that_did_not_write_the_line(self):
+        asked = []
+        answers = {'translator': 'I miss you tonight', 'helper': 'Tonight I long for you'}
+
+        def resolve(role, model=None):
+            return {'model': 'big-one' if role == 'translator' else 'qwen3:14b', 'backend': 'ollama', 'prompt_format': None}
+
+        def chat(role, messages, **options):
+            asked.append(role)
+            return {'content': json.dumps({'lines': [{'id': '1', 'text': answers[role], 'note': ''}]}), 'model': role}
+        with patch.object(ai_translate.llm, 'resolve', side_effect=resolve), patch.object(ai_translate.llm, 'chat', side_effect=chat):
+            self.assertEqual(ai_translate.another_version('보고 싶어', 'en', answers['translator']), {'text': answers['helper'], 'model': 'qwen3:14b'})
+            self.assertEqual(asked, ['helper'])  # only one model is loaded
+            self.assertEqual(ai_translate.another_version('보고 싶어 tonight', 'en', answers['helper'])['text'], answers['translator'])
+            # After picking the other one, asking again offers the first model's.
+            self.assertEqual(ai_translate.another_version('보고 싶어', 'en', 'tonight I long for you.')['model'], 'big-one')
+            answers['helper'] = answers['translator']
+            self.assertIsNone(ai_translate.another_version('보고 싶어', 'en', answers['translator'])['text'])
+        with patch.object(ai_translate.llm, 'resolve', return_value={'model': 'only', 'backend': 'ollama', 'prompt_format': None}):
+            self.assertIsNone(ai_translate.second_model())
+            with self.assertRaises(AIUnavailable):
+                ai_translate.another_version('보고 싶어', 'en', 'x')
+
     def test_one_side_missing_is_reported_and_both_missing_raises(self):
         def resolve(role, model=None):
             if role == 'translator':
@@ -163,6 +186,18 @@ class CaptionsAIWorkflowTests(unittest.TestCase):
         with patch('captions.ai_translate.compare_line', side_effect=ModelMissing('No local model', setup_hint='qwen3-4b')):
             missing = self.client.post(f'/api/captions/{pid}/translate-ab', json={'cue_id': cue['id']})
         self.assertEqual((missing.status_code, missing.json['setup_hint']), (424, 'qwen3-4b'))
+
+    def test_another_version_route_saves_nothing_and_names_the_model(self):
+        pid, data = self.karaoke_project()
+        cue = data['cues'][1]
+        with patch('captions.ai_translate.another_version', return_value={'text': 'B', 'model': 'qwen3:14b'}) as other:
+            response = self.client.post(f'/api/captions/{pid}/another-version', json={'cue_id': cue['id'], 'language': 'en', 'current': 'A'})
+        self.assertEqual(response.json, {'text': 'B', 'model': 'Qwen3 14B'})
+        self.assertEqual(other.call_args.args, (cue['text'], 'en', 'A'))
+        self.assertEqual(self.client.get('/api/captions/' + pid).json['cues'], data['cues'])
+        self.assertEqual(self.client.post(f'/api/captions/{pid}/another-version', json={'cue_id': 'nope'}).status_code, 400)
+        with patch('captions.ai_translate.second_model', return_value='qwen3:14b'):
+            self.assertEqual(self.client.get(f'/api/captions/{pid}/another-version').json, {'model': 'qwen3:14b'})
 
     def test_missing_speech_model_fails_job_with_setup_hint(self):
         pid, data = self.karaoke_project()

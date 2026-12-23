@@ -63,6 +63,7 @@ Make captioned reels, shorts and lyric videos. Your lines are on the left, the v
 - **Translate every line on your PC.** The translation sits under each line, and you can show the original, the translation or both on the video.
 - **Mixed languages are fine.** A song can switch between Korean, Greek and English, even in the middle of a line.
 - **You stay in charge.** Translations you wrote yourself are never replaced, and lines the app is unsure about are marked for you to check.
+- **Not happy with a line?** With two translation models installed, **Another version** shows how the other one puts it.
 - **Choose a look,** light up each word as it is sung, and drag captions on the video or the timeline.
 - **Add** clips, music, titles, stickers and pictures.
 - **Export** the video, or save the captions as SRT or ASS.
