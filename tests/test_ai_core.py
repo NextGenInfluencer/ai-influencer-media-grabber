@@ -189,7 +189,7 @@ class CatalogSchemaTests(unittest.TestCase):
     def test_contract_default_recommendations(self):
         expected = {
             'gpu_mid': {'helper': 'qwen3:8b', 'translator': 'translategemma:4b', 'speech': 'whisper-large-v3-turbo'},
-            'gpu_high': {'helper': 'qwen3:14b', 'translator': 'translategemma:12b', 'speech': 'whisper-large-v3-turbo'},
+            'gpu_high': {'helper': 'qwen3:14b', 'translator': 'gemma4:12b', 'speech': 'whisper-large-v3-turbo'},
             'gpu_ultra': {'helper': 'qwen3:32b', 'translator': 'translategemma:27b', 'speech': 'whisper-large-v3'},
         }
         for profile, roles in expected.items():

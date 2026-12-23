@@ -32,7 +32,7 @@ class RoutesAITests(IsolatedAIMixin, unittest.TestCase):
         self.assertFalse(data['roles']['helper']['available'])
         self.assertEqual(data['roles']['helper']['setup_hint'], 'qwen3:14b')
         self.assertEqual(data['roles']['speech']['setup_hint'], 'whisper-large-v3-turbo')
-        self.assertIn('translategemma:12b', [b['id'] for b in data['bundle']])
+        self.assertIn('gemma4:12b', [b['id'] for b in data['bundle']])
         with patch.object(models, 'installed', side_effect=lambda i: i == 'whisper-large-v3-turbo'):
             data = self.client.get('/api/ai/profile').get_json()
         self.assertEqual(data['roles']['speech']['model'], 'large-v3-turbo')
