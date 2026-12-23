@@ -744,12 +744,11 @@
             title.title = url;
         }
 
-        const POST_KINDS = { reel: ['Reel', 'Reels'], photo: ['Photo', 'Photos'], carousel: ['Carousel', 'Carousels'] };
+        const POST_KINDS = { reel: ['Reel', 'Reels'], video: ['Video', 'Videos'], photo: ['Photo', 'Photos'], carousel: ['Carousel', 'Carousels'] };
 
-        /** A post with several slides is a carousel, even when some of the slides are videos. */
+        /** Instagram says which kind each post is. TikTok and YouTube posts are only videos or photos. */
         function postKind(post) {
-            if (Number(post.count) > 1) return 'carousel';
-            return post.type === 'video' ? 'reel' : 'photo';
+            return post.kind || (Number(post.count) > 1 ? 'carousel' : post.type === 'video' ? 'video' : 'photo');
         }
 
         function previewDetail(url, info) {
@@ -1357,6 +1356,14 @@
             if (row) setTaskState(row, 'stopped', activeDownloads[taskId] ? 'Stopping after the current step…' : 'Stopped');
         }
 
+        /** One file shows its path. A profile or carousel shows how many files were saved, and the folder. */
+        function savedMessage(data) {
+            const skipped = data.already_saved ? `${data.already_saved} post${data.already_saved === 1 ? ' was' : 's were'} already in your library` : '';
+            if (!data.file_path) return skipped ? `Nothing new. ${skipped}` : 'Saved';
+            const saved = data.saved_count > 1 ? `Saved ${data.saved_count} files to ${data.folder}` : `Saved to ${data.file_path}`;
+            return skipped ? `${saved}. ${skipped}` : saved;
+        }
+
         async function handleSSEStream(response, taskId, row, taskData = null) {
             const reader = response.body.getReader();
             const decoder = new MediaEventDecoder();
@@ -1392,15 +1399,17 @@
                         }
 
                         if (data.done) {
-                            setTaskState(row, 'done', data.file_path ? `Saved to ${data.file_path}` : 'Saved');
-                            statusText.title = data.file_path || '';
+                            const several = data.saved_count > 1;
+                            setTaskState(row, 'done', savedMessage(data));
+                            statusText.title = (several ? data.folder : data.file_path) || '';
                             delete activeDownloads[taskId];
                             showToast('Download finished', row.querySelector('.task-title').textContent);
 
                             if (data.file_path) {
                                 const actions = document.createElement('div');
                                 actions.className = 'task-actions';
-                                actions.append(
+                                if (several) actions.append(taskButton('Open folder', () => openFolder(data.folder)));
+                                else actions.append(
                                     taskButton('Play', () => playCompletedFile(data.file_path)),
                                     taskButton('Show in folder', () => openFolder(data.file_path)),
                                     taskButton('Add captions', () => { window.location.href = `/captions?import=${encodeURIComponent(data.file_path)}`; }),

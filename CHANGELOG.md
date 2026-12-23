@@ -7,6 +7,7 @@
 - **Download** shows previews and progress in one list under the link box. A profile link downloads everything unless you choose photos, videos, reels or picked posts, and the picker can filter by reels, photos and carousels.
 - **Media Tools** starts with one place to drop a file, then shows the preview beside Shape, File, Look, Sound and Subtitles. Trim by dragging the ends of the bar under the video.
 - **Fixed:** Paste did not load previews, dismissed links were still downloaded, a lost connection left a download stuck, and a chosen save folder could not be reset.
+- A finished profile or carousel shows how many files were saved, with a button for their folder, and how many posts you already had. TikTok and YouTube videos are no longer labelled as reels.
 - The Tailwind browser runtime is no longer used or shipped.
 - **One Library screen** replaces Gallery and History (`static/library.js`, `static/library.css`). It shows downloads, exports, Captions Studio projects and history, with the folder each file is in.
 - **Work made in the app is saved in one `Exports` folder** (`saved_work.py`), in a subfolder per tool and under a readable name. Finished Captions Studio videos used to stay inside the project's own folder. Existing files are not moved.

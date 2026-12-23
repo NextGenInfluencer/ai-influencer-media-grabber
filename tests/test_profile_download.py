@@ -284,6 +284,11 @@ class RouteTests(TempDirTestCase):
         self.assertTrue(final['done'])
         self.assertIn('5 already in your library', final['status'])
 
+    def test_finished_profile_reports_how_many_files_it_saved_and_where(self):
+        final, _ = self.download(count=3, saved=2)
+        self.assertEqual((final['saved_count'], final['already_saved']), (3, 2))
+        self.assertTrue(Path(final['folder']).samefile(Path(final['file_path']).parent))
+
     def test_progress_inside_a_post_keeps_the_place_in_the_profile(self):
         def fake(url, target, browser, report, **options):
             report({'status': 'Downloading slide 2/8 (JPG)...'})
