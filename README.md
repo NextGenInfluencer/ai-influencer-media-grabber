@@ -16,22 +16,22 @@ Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop i
 ## 📸 Visual Tour
 
 <div align="center">
-  <img src="assets/ui_downloader.png" width="49%" alt="Downloader Tab: Multi-link queueing, MP3/4K quality, and download options" />
-  <img src="assets/ui_converter.png" width="49%" alt="Media Tools Tab: Trimming, face-tracking 9:16 crop, compression, and FX" />
+  <img src="assets/ui_downloader.png" width="49%" alt="Download: links, previews and progress in one list" />
+  <img src="assets/ui_converter.png" width="49%" alt="Media Tools: preview, trim bar and settings side by side" />
   <br>
-  <img src="assets/ui_gallery_preview.png" width="49%" alt="Output Gallery: Search, filter, lightbox preview, and source-post tracking" />
-  <img src="assets/ui_cleaner.png" width="49%" alt="AI Cleaner Tab: Strip SynthID/C2PA/EXIF tags and inject camera metadata" />
+  <img src="assets/ui_gallery.png" width="49%" alt="Library: everything you downloaded or made" />
+  <img src="assets/ui_cleaner.png" width="49%" alt="Metadata Cleaner: remove private details from files" />
 </div>
 
 ---
 
 ## 🧭 Complete Feature Guide (Tab by Tab)
 
-The app has four main tabs in the left sidebar (**Downloader**, **Media Tools**, **Metadata Cleaner**, **Library**), the **Captions Studio** editor, and one short **Settings** page. **Tasks** in the top bar opens the queue and live console.
+The menu on the left has five places: **Download**, **Media Tools**, **Captions Studio**, **Metadata Cleaner** and **Library**. **Settings** is at the bottom.
 
 ---
 
-### 1. ⬇️ Downloader Tab (Social Video, Carousel & YouTube-to-MP3 Grabber)
+### 1. ⬇️ Download (Social Video, Carousel & YouTube-to-MP3 Grabber)
 
 Download reference videos, music/audio tracks, photos, and multi-slide carousels from major platforms in one click.
 
@@ -41,16 +41,18 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
   - **Instagram**: Download Reels, single photos, and multi-slide photo/video carousels (with automatic `gallery-dl` fallback).
   - **X (Twitter), Pinterest, Vimeo & More**: Powered by an isolated, up-to-date `yt-dlp` and `gallery-dl` engine.
 - **Batch Multi-Link Queueing**:
-  - Paste one or dozens of URLs at once (one per line) or click **`📋 Paste Link`**.
+  - Paste one or dozens of URLs at once (one per line) or click **`Paste`**. Each link shows a preview under the box before you download it.
+- **Whole Profiles**:
+  - A post link downloads that post, a reel link downloads that reel, and a profile link downloads everything. To get less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts…** on the profile before you press **Download**.
   - Platform badges (**TikTok**, **Instagram**, **YouTube**, **X**, **Pinterest**, **Vimeo**) light up automatically as links are detected.
 - **Resolution & Audio-Only (`MP3`) Selector**:
-  - Choose **`Max Quality (4K / 2K / Best)`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.
+  - Choose **`Best available`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.
 - **Browser Cookie Authentication**:
-  - Use **`Anonymous (public posts)`** by default. For login-only, private or age-restricted posts (often Instagram) choose **`Firefox`** or click **`Import cookies.txt…`** (stored locally in your user-data folder, never logged).
+  - Use **`No login`** by default. For login-only, private or age-restricted posts (often Instagram) choose **`Firefox`** or click **`Import cookies.txt…`** (stored locally in your user-data folder, never logged).
   - On Windows, Chrome and Edge cookies cannot be read by download tools because of App-Bound Encryption; export a `cookies.txt` with the *Get cookies.txt LOCALLY* extension and import it. On macOS/Linux, Chrome, Edge and Safari profiles remain available.
 - **Custom Save Destination**:
-  - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive and click **`Reveal`** to open it in Windows Explorer.
-- **7 Download Options** *(optional toggles that run automatically on every download and are remembered)*:
+  - Saves automatically to `Documents/Media Grabber` (neatly sorted into `YouTube/`, `TikTok/`, `Instagram/`, etc.), or pick any custom folder on any drive with the folder button.
+- **7 Extras** *(under **Extras**, optional toggles that run automatically on every download and are remembered)*:
   1. **Force H.264**: Re-encodes downloaded streams into universal H.264/AAC `.mp4` so files import cleanly into Premiere Pro, DaVinci Resolve and CapCut.
   2. **Extract First Frame**: Automatically saves a high-resolution cover/reference image (`first_frame`) alongside the video.
   3. **Clean Metadata**: Strips source container tracking metadata and saves a sanitized copy while keeping a backup.
@@ -66,7 +68,7 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
 Edit, convert, compress, and re-frame any local video, audio, or image file completely offline — no download required.
 
 - **Interactive Video Trimmer**:
-  - Drag and drop any file, preview it in the built-in player, set **`Start Time`** and **`End Time`** (`HH:MM:SS`), or click the crosshair buttons (`🎯`) to lock the current playhead position and see the exact cut length.
+  - Drag and drop any file, preview it in the built-in player, and drag the ends of the bar under the video. You can also type the times or click **`Set to here`** to use the current position.
 - **Aspect Ratio Cropping, Padding & Blurred Canvas**:
   - Convert between **Vertical (`9:16`)** for TikTok/Reels/Shorts (`Crop to 9:16 Fill`, `Pad to 9:16 Letterbox`, or **`Pad 16:9 to 9:16 with Blurred Background Canvas`**), **Horizontal (`16:9`)**, **Square (`1:1`)**, and **Vertical Feed (`4:5`)**.
 - **Dynamic OpenCV Face-Tracking Crop (`16:9` → `9:16`) & Podcast Split-Screen**:
@@ -160,13 +162,10 @@ Files from earlier versions stay in their old folders (`Conversions`, `AI Cleane
 
 ---
 
-### 7. 📊 Tasks: Queue & Live Console
+### 7. 📊 Progress and Activity Log
 
-Open it from **Tasks** in the top bar:
-
-- **Tasks Queue**: Shows real-time progress bars, download speeds, Shazam song matches, and instant action buttons on completed tasks (**`📂 Folder`**, **`▶ Play`**, **`📋 Copy Path`**, or **`↻ Retry`** on failed jobs).
-- **Live Console**: Switch to the **`Live Console`** tab to view real-time streaming logs from `yt-dlp`, `FFmpeg`, `Whisper`, and the local Python engine.
-- **Top System Bar**: Displays your active **GPU Hardware Encoder Badge** (`⚡ NVIDIA NVENC`, `Intel QSV`, `AMD AMF`, or `CPU`) and **In-App Update Checker**.
+- **Your downloads**, under the link box, shows progress, the song that was found, and **Play**, **Show in folder**, **Add captions**, **Copy path** or **Try again** for each download.
+- **Settings** shows the version, the graphics card in use, the update check and an **Activity log** with the live output of the download and conversion tools.
 
 ---
 
