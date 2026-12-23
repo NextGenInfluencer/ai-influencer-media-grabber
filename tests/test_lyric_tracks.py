@@ -207,6 +207,9 @@ class TrackWorkflowTests(unittest.TestCase):
         self.assertEqual(applied.status_code,200)
         self.assertEqual(applied.json['cues'][0]['translations'],data['cues'][0]['translations'])
         self.assertEqual(applied.json['cues'][1]['translations']['en']['text'],'Hello to you')
+        listed=self.client.get('/api/captions').json
+        self.assertEqual((listed[0]['id'],listed[0]['lines']),(pid,2))
+        self.assertGreater(listed[0]['updated'],0)
         with self.client.get(f'/api/captions/{pid}/srt?mode=translation&language=en') as exported:
             self.assertIn(b'Hello to you',exported.data)
         with self.client.get(f'/api/captions/{pid}/ass') as exported:self.assertEqual(exported.status_code,200)
@@ -246,11 +249,13 @@ class TrackWorkflowTests(unittest.TestCase):
         edits = copy.deepcopy(proposal['lines'])
         first_id = proposed['cues'][0]['id']
         edits[first_id].update(text='Reviewed wording', locked=True)
+        edits[proposed['cues'][1]['id']].update(status='review', note='Two meanings')
         applied = self.client.post(f'/api/captions/{pid}/translation-proposal', json=dict(
             revision=proposed['revision'], id=proposal['id'], action='apply', lines=edits))
         self.assertEqual(applied.status_code, 200)
         self.assertTrue(applied.json['cues'][0]['translations']['en']['locked'])
         self.assertEqual(applied.json['cues'][0]['text'], 'Changed original')
+        self.assertEqual(applied.json['cues'][1]['translations']['en']['status'], 'review')
         with self.client.get(f'/api/captions/{pid}/srt?mode=translation&language=en') as result:
             self.assertIn(b'Reviewed wording', result.data)
             self.assertNotIn(b'Changed original', result.data)

@@ -4,1136 +4,385 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="media-token" content="{{ api_token }}">
-<title>Captions & Video Studio — Media Grabber</title>
-<link rel="stylesheet" href="/static/captions.css?v=5.3.0">
+<title>Captions Studio — Media Grabber</title>
+<link rel="stylesheet" href="/static/app_shell.css?v=6.0.0">
 <link rel="stylesheet" href="/static/ai_setup.css?v=5.0">
-<link rel="stylesheet" href="/static/app_shell.css?v=5.3.0">
+<link rel="stylesheet" href="/static/captions.css?v=6.0.0">
 <script src="/static/ai_setup.js?v=5.0" defer></script>
-<script src="/static/app_shell.js?v=5.1.1" defer></script>
-<script src="/static/captions.js?v=5.3.0" defer></script>
+<script src="/static/app_shell.js?v=6.0.0" defer></script>
+<script src="/static/captions.js?v=6.0.0" defer></script>
 </head>
-<body class="capcutStudio">
-<header class="capcutHeader">
-  <div class="headerLeft">
-    <a href="/#downloader" class="header-home-btn" title="Back to Media Grabber">‹ Home</a>
-    <div class="brandTitle">
-      <h1>Creator Studio</h1>
-    </div>
-    <select id="projects" aria-label="Saved project"><option value="">Saved projects…</option></select>
-    <details class="header-menu">
-      <summary title="Project &amp; Studio tools">Project ▾</summary>
-      <div class="header-menu-panel">
-        <button id="reload" type="button" class="header-menu-item" title="Reload saved project">↻ Reload saved</button>
-        <button id="duplicateProject" type="button" class="header-menu-item" title="Duplicate project">⧉ Duplicate project</button>
-        <button id="recoverEdits" type="button" class="header-menu-item" title="Recover unsaved caption draft">⟲ Recover draft</button>
-        <div class="header-menu-divider"></div>
-        <button id="restoreNarrationBtn" type="button" class="header-menu-item" hidden title="Bring back the audio and caption timings from before the AI voiceover">↶ Remove AI voiceover</button>
-        <button id="shortcutsBtn" type="button" class="header-menu-item" title="View Keyboard Shortcuts">⌨ Keyboard shortcuts</button>
-      </div>
-    </details>
-  </div>
-  <div class="headerCenter">
-    <div class="header-icon-group">
-      <button id="undo" type="button" title="Undo (Ctrl+Z)">↶ Undo</button>
-      <button id="redo" type="button" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
-    </div>
-    <button id="save" type="button" title="Save project">Save</button>
-    <span id="saveStatus" role="status">Open a video or song to begin</span>
-  </div>
-  <div class="headerRight exports">
-    <h2 class="srOnly">Finish your video</h2>
-    <details class="header-menu">
-      <summary title="Render quality, CPU option, 5s preview &amp; SRT download">Options ▾</summary>
-      <div class="header-menu-panel align-right">
-        <div class="header-menu-field">
-          <span>Render Quality</span>
-          <select id="renderQuality">
-            <option value="standard">Standard quality</option>
-            <option value="high">High quality</option>
-            <option value="60fps">60 fps output (frames may repeat)</option>
-            <option value="4k">4K output (upscales smaller sources)</option>
-            <option value="draft">Fast 720p Draft</option>
-          </select>
-        </div>
-        <label class="header-menu-item" style="cursor:pointer;"><input type="checkbox" id="renderCpu"> Force CPU encoder</label>
-        <div class="header-menu-divider"></div>
-        <button id="renderCheck" type="button" class="header-menu-item" title="Render a 5-second MP4 check at the playhead">▶ 5s Preview Check</button>
-        <button id="srt" type="button" class="header-menu-item" title="Download SRT subtitles">⬇ Download .SRT</button>
-      </div>
-    </details>
-    <button id="stop" type="button" title="Stop this project's current task (other app jobs keep running)">Stop</button>
-    <button id="export" type="button" class="primary">Export MP4</button>
-  </div>
+<body class="studio no-project">
+<header class="topbar">
+  <a href="/#downloader" class="quiet">‹ Home</a>
+  <button id="showStart" type="button" class="quiet needsProject">Projects</button>
+  <select id="projects" class="needsProject" aria-label="Switch project"><option value="">Saved projects…</option></select>
+  <span class="needsProject topActions">
+    <button id="undo" type="button" class="quiet" title="Ctrl+Z">Undo</button>
+    <button id="redo" type="button" class="quiet" title="Ctrl+Shift+Z">Redo</button>
+    <details class="menu"><summary>More</summary><div class="menuPanel">
+      <button id="save" type="button">Save now</button>
+      <button id="duplicateProject" type="button">Make a copy of this project</button>
+      <button id="restoreComposition" type="button">Go back to the last version of the video</button>
+      <button id="recoverEdits" type="button">Recover unsaved captions</button>
+      <button id="reload" type="button">Reload the saved project</button>
+      <button id="restoreNarrationBtn" type="button" hidden>Remove the AI voiceover</button>
+      <button id="shortcutsBtn" type="button">Keyboard shortcuts</button>
+    </div></details>
+    <span id="saveStatus" role="status"></span>
+  </span>
+  <span class="grow"></span>
+  <button id="stop" type="button" class="busyOnly">Stop</button>
+  <button id="openExport" type="button" class="primary needsProject">Export</button>
 </header>
+<p id="restartNotice" class="notice" role="status" hidden>An update is ready. Restart the app to use it. <button id="restartNow" type="button">Restart now</button></p>
+<p id="status" class="statusLine" role="status"></p>
 
-<p id="restartNotice" class="panel error" role="status" hidden>
-  Update ready — this app is still running older code. Save your edits, then restart the engine.
-  <button id="restartNow" class="primary" style="margin-left:12px;">Restart app now</button>
-</p>
+<main id="startScreen" aria-label="Start">
+  <h1>What do you want to caption?</h1>
+  <div class="starters">
+    <label class="starter main" id="dropTarget"><strong>Open a video</strong><span>Drop it here, or choose a file</span><input id="videoFile" type="file" accept="video/*"></label>
+    <button id="newSong" type="button" class="starter"><strong>Start from a song</strong><span>Make a lyric video from an MP3</span></button>
+  </div>
+  <section id="recentSection" hidden><h2>Keep working on</h2><div id="recentProjects" class="cards"></div></section>
+  <section id="downloadsSection" hidden><h2>From your downloads</h2><div id="recentDownloads" class="cards"></div>
+    <div class="row nowrap allDownloads"><select id="library" aria-label="All downloaded videos"><option value="">All downloads…</option></select><button id="openLibrary" type="button">Open</button></div></section>
+</main>
 
-<div id="downloads" class="downloadsBar"></div>
-
-<main class="capcutMain">
-  <div class="capcutUpper">
-    <!-- LEFT CAPCUT TOOL DOCK + INLINE DRAWER (NO POPUPS) -->
-    <aside class="capcutLeft">
-      <nav class="dockRail" aria-label="Studio tools">
-        <button type="button" class="dockTab active" data-dock="media">
-          <span class="dockIcon">🎬</span>
-          <span>Media &amp; Clips</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="stock">
-          <span class="dockIcon">🌐</span>
-          <span>Free Videos</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="lyrics">
-          <span class="dockIcon">📝</span>
-          <span>Lyrics &amp; Subtitles</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="fx">
-          <span class="dockIcon">✨</span>
-          <span>Filters &amp; FX</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="audio">
-          <span class="dockIcon">🎵</span>
-          <span>Audio &amp; Voice</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="canvas">
-          <span class="dockIcon">🎞️</span>
-          <span>Canvas &amp; PiP</span>
-        </button>
-        <button type="button" class="dockTab" data-dock="stickers">
-          <span class="dockIcon">🎭</span>
-          <span>Stickers</span>
-        </button>
-      </nav>
-
-      <div class="dockDrawer">
-        <!-- PANE 1: MEDIA & MULTI-CLIP SEQUENCE -->
-        <section class="dockPane active" data-dock-pane="media">
-          <div class="paneHeader">
-            <h2>Media &amp; Multi-Clip Storyboard</h2>
-          </div>
-
-          <div class="subCard sources">
-            <h3>1. Open or Start a Project</h3>
-            <div class="row">
-              <label class="upload primaryBtn">📂 Upload Video<input id="videoFile" type="file" accept="video/*"></label>
-              <button id="newSong" type="button">🎵 Create from Song</button>
-            </div>
-            <div class="row" style="margin-top:8px;">
-              <select id="library" aria-label="Library video"><option value="">Choose video from library…</option></select>
-              <button id="openLibrary" type="button">Open</button>
-            </div>
-          </div>
-
-          <div class="subCard" id="compositionPanel">
-            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-              <h3>2. Video Clips Sequence</h3>
-              <button id="restoreComposition" type="button" title="Undo last composition render">↶ Undo Render</button>
-            </div>
-            <p id="compositionSummary" class="hint" style="margin-top:0;">Open a project to add and arrange video clips.</p>
-
-            <div id="sequenceBar" class="sequenceSection">
-              <div class="row" style="margin-bottom:8px;">
-                <input id="grabClipUrl" type="text" maxlength="500" placeholder="Paste TikTok / Reel / YouTube URL…" aria-label="TikTok or social video URL" style="flex:1;">
-                <button id="grabClipBtn" class="primary" type="button" title="Download video without watermark and add to your video clips">⬇️ Grab</button>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-                <button id="seqBrowseStock" class="primary" type="button" style="padding:6px 6px;font-size:11px;justify-content:center;">🌐 Free Stock</button>
-                <label class="upload" style="padding:6px 6px;font-size:11px;justify-content:center;">➕ Upload<input id="seqUploadInput" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
-              </div>
-              <div style="margin-bottom:8px;">
-                <select id="seqLibrarySelect" aria-label="Add clip from library" style="width:100%;"><option value="">+ Add clip from library…</option></select>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-                <button id="seqSplitAtPlayhead" type="button" title="Split active clip into two at the current video playhead (Ctrl+B)" style="padding:5px 8px;font-size:11px;justify-content:center;">✂️ Split Playhead</button>
-                <button id="seqSyncBeats" type="button" title="Suggest clip cuts from audio peaks; review against the music" style="padding:5px 8px;font-size:11px;justify-content:center;">⚡ Suggest Beat Cuts</button>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-                <button id="seqEvenSplit" type="button" title="Set all clip durations to 0 (split song evenly)" style="padding:4px 8px;font-size:10.5px;justify-content:center;">Split evenly</button>
-                <button id="seqCycle10" type="button" title="Set each clip to 10s so clips cycle across the song" style="padding:4px 8px;font-size:10.5px;justify-content:center;">10s each</button>
-              </div>
-              <div class="fieldGrid2 transRow" style="margin-bottom:8px;">
-                <label class="fieldStack">Transition
-                  <select id="comp_sequence_transition">
-                    <option value="none">Cut (Instant)</option>
-                    <option value="fade">Dissolve / Crossfade</option>
-                    <option value="fadeblack">Fade to Black</option>
-                    <option value="fadewhite">Flash White</option>
-                    <option value="slideleft">Slide Left</option>
-                    <option value="slideright">Slide Right</option>
-                    <option value="circlecrop">Zoom / Iris Circle</option>
-                    <option value="wipeleft">Wipe Left</option>
-                    <option value="wiperight">Wipe Right</option>
-                  </select>
-                </label>
-                <label class="fieldStack">Duration (s)
-                  <input id="comp_sequence_transition_duration" type="number" min="0.1" max="2.0" step="0.1" value="0.5">
-                </label>
-              </div>
-              <div id="sequenceList" class="sequenceList" aria-label="Video clip sequence"></div>
-              <div class="row" style="margin-top:10px;">
-                <button id="applySequenceNow" class="primary" type="button" style="width:100%;">✨ Apply Clip Sequence to Video</button>
-              </div>
-              <p class="hint">Duration <strong>0s</strong> splits song evenly; <strong>10s</strong> cycles clips every 10s.</p>
-            </div>
-            <div class="row" style="margin-top:8px;">
-              <button id="editComposition" type="button">🎞️ Canvas &amp; B-Roll Settings</button>
-              <button id="openStockBrowser" type="button">🌐 Browse Free Videos</button>
-            </div>
-          </div>
-
-          <details class="subCard" id="songDialog">
-            <summary><strong>🎵 Create a New Music Video from Audio Song</strong></summary>
-            <p class="dialogStatus error" role="status"></p>
-            <div class="stackForm" style="margin-top:8px;">
-              <label>Song file<input id="songFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
-              <div class="row">
-                <label>Format
-                  <select id="songShape">
-                    <option value="portrait">Portrait 9:16 (Reels/TikTok)</option>
-                    <option value="square">Square 1:1</option>
-                    <option value="landscape">Landscape 16:9 (YouTube)</option>
-                  </select>
-                </label>
-                <label>Colour<input id="songColor" type="color" value="#141526"></label>
-              </div>
-              <label>Initial background (optional)<input id="songBackground" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm" aria-label="Background file"></label>
-              <div class="row">
-                <select id="songLibrary" aria-label="Background from library" style="flex:1;"><option value="">Use colour / uploaded background</option></select>
-                <button id="browseStockSong" type="button">🌐 Free Videos</button>
-              </div>
-              <p id="songStockNotice" class="hint" hidden></p>
-              <label><input id="songVisualizer" type="checkbox"> Add audio-reactive waveform</label>
-              <div class="row">
-                <button id="cancelSong" type="button" hidden>Cancel</button>
-                <button id="createSong" class="primary" type="button" style="width:100%;">Create Music Video Project</button>
-              </div>
-            </div>
-          </details>
-        </section>
-
-        <!-- PANE 2: FREE VIDEOS & STOCK BROWSER (INLINE, NO POPUP!) -->
-        <section class="dockPane" data-dock-pane="stock" id="stockDialog">
-          <div class="paneHeader">
-            <h2>🌐 Free Videos (Mixkit · Shorts · Pixabay)</h2>
-          </div>
-          <p id="stockStatus" class="dialogStatus" role="status"></p>
-          <div class="subCard stackForm">
-            <h3>🔗 Grab TikTok / Instagram / YouTube Clip</h3>
-            <div class="row">
-              <input id="grabStockUrl" type="text" maxlength="500" placeholder="Paste TikTok dance video, Reel, or Short URL…" aria-label="Social video URL" style="flex:1;">
-              <button id="grabStockBtn" class="primary" type="button">⬇️ Grab &amp; Add</button>
-            </div>
-            <p class="hint" style="margin-top:2px;">Downloads any TikTok, Instagram Reel, or YouTube Short without watermark and adds it directly to your music video sequence (your song replaces the clip's audio).</p>
-          </div>
-          <div class="subCard stackForm">
-            <h3>1. Choose Free Video Source</h3>
-            <div class="filterPills" id="stockProviderPills">
-              <button type="button" class="active" data-stock-provider="mixkit">🔥 Mixkit HD Stock (Free · No Key)</button>
-              <button type="button" data-stock-provider="youtube">📱 YouTube Shorts / Google (Free)</button>
-              <button type="button" data-stock-provider="pixabay">🌐 Pixabay</button>
-            </div>
-            <h3 style="margin-top:6px;">2. 1-Click Dance &amp; Vibe Categories</h3>
-            <div class="filterPills">
-              <button type="button" data-stock-chip="dance">💃 Dance</button>
-              <button type="button" data-stock-chip="hip hop dance">🔥 Street / Hip-Hop</button>
-              <button type="button" data-stock-chip="party dance">🪩 Club &amp; Party</button>
-              <button type="button" data-stock-chip="modern dance">💃 Modern Dance</button>
-              <button type="button" data-stock-chip="neon lights">✨ Neon Aesthetic</button>
-              <button type="button" data-stock-chip="night drive">🌆 Night Drive</button>
-              <button type="button" data-stock-chip="dj concert">🎤 Concert / DJ</button>
-              <button type="button" data-stock-chip="sunset beach">🌊 Sunset Vibe</button>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Source
-                <select id="stockProvider">
-                  <option value="mixkit" selected>🔥 Mixkit HD Stock (Free · No Key)</option>
-                  <option value="youtube">📱 YouTube Shorts / Google (Free · No Key)</option>
-                  <option value="pixabay">🌐 Pixabay (API Key)</option>
-                  <option value="pexels">🌐 Pexels (API Key)</option>
-                </select>
-              </label>
-              <label class="fieldStack">Type
-                <select id="stockKind">
-                  <option value="video">Videos</option>
-                  <option value="image">Photos</option>
-                </select>
-              </label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Ratio
-                <select id="stockOrientation">
-                  <option value="portrait">9:16 Portrait</option>
-                  <option value="landscape">16:9 Landscape</option>
-                  <option value="square">1:1 Square</option>
-                  <option value="all">All</option>
-                </select>
-              </label>
-              <label class="fieldStack">Max (s)<input id="stockMaxDuration" type="number" min="0" max="600" step="5" value="60"></label>
-            </div>
-            <div class="row">
-              <input id="stockQuery" type="text" maxlength="100" placeholder="Search e.g. neon city, rain, dancer, beach…" aria-label="Stock search query" style="flex:1;">
-              <button id="stockSearch" class="primary" type="button">Search</button>
-            </div>
-            <details id="stockKeyDetails">
-              <summary id="stockKeySummary">API key setup</summary>
-              <p class="hint">Get an instant free key at <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener noreferrer">pixabay.com/api/docs</a> (under Parameters → key).</p>
-              <div class="row">
-                <input id="stockApiKey" type="password" maxlength="200" placeholder="Paste Pixabay API key" aria-label="Stock provider API key" style="flex:1;">
-                <button id="saveStockKey" type="button">Save key</button>
-              </div>
-            </details>
-          </div>
-          <div class="row" style="margin:8px 0;">
-            <button id="applyStockSequence" class="primary" type="button" style="width:100%;" hidden>✨ Apply clips to video now</button>
-            <button id="closeStock" type="button" hidden>Done</button>
-          </div>
-          <div id="stockResults" class="stockGrid" aria-label="Stock search results"></div>
-        </section>
-
-        <!-- PANE 3: LYRICS, TRANSCRIPTION & KARAOKE AI (INLINE, NO POPUP!) -->
-        <section class="dockPane" data-dock-pane="lyrics" id="lyricsDialog">
-          <div class="paneHeader">
-            <h2>📝 Lyrics, AI Sync &amp; Karaoke</h2>
-          </div>
-          <p class="dialogStatus error" role="status"></p>
-
-          <div class="subCard stackForm">
-            <h3>1. Auto-Transcribe or Import</h3>
-            <div class="row">
-              <select id="language" aria-label="Transcription language" style="flex:1;">
-                <option value="">Auto-detect language</option>
-                {% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-              </select>
-              <button id="transcribe" class="primary" type="button">🎙️ Auto-Transcribe</button>
-            </div>
-            <div class="row">
-              <label class="upload">📄 Import SRT / LRC<input id="subtitleFile" type="file" accept=".srt,.lrc"></label>
-              <button id="paste" type="button" hidden>Paste lyrics</button>
-            </div>
-          </div>
-
-          <div class="subCard stackForm">
-            <h3>2. Paste &amp; Sync Your Exact Lyrics</h3>
-            <div class="row">
-              <button id="useCurrentLyrics" type="button">Load current captions</button>
-              <button id="clearLyricsDraft" type="button">Clear</button>
-            </div>
-            <textarea id="lyrics" rows="6" maxlength="50000" placeholder="Paste your song lyrics here (one caption line per row)…" aria-label="Lyrics"></textarea>
-            <label class="fieldStack">Language
-              <select id="alignLanguage">
-                <option value="auto">Detect per section</option><option value="en-el">Greek + English</option><option value="ko-el">Korean + Greek</option><option value="en-ko">Korean + English</option><option value="en-fr">French + English</option><option value="en-fr-ko">English + French + Korean</option>
-                {% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-              </select>
-            </label>
-            <div class="fieldGrid2">
-              <label class="fieldStack">From (s)<input id="alignStart" type="number" min="0" step=".01"></label>
-              <label class="fieldStack">To (s)<input id="alignEnd" type="number" min="0" step=".01"></label>
-            </div>
-            <div class="row">
-              <button id="correctLyrics" class="primary" type="button" title="Keep current line timings and replace words with your exact lyrics">Correct lyrics, keep timing</button>
-              <button id="alignLyrics" class="primary" type="button" title="Run AI audio alignment to match lyrics to vocals">Sync lyrics to audio</button>
-              <button id="resumeLyrics" type="button" title="Resume the same lyrics, language and range after an interruption">Resume lyric sync</button>
-              <button id="reviewLyrics" type="button" hidden>Review proposed lyrics</button>
-              <button id="applyLyrics" type="button" title="Divide pasted lines evenly across the song">Even Split</button>
-              <button id="cancelLyrics" type="button" hidden>Cancel</button>
-            </div>
-            <p class="hint"><strong>Correct lyrics</strong> keeps matched line timings and flags uncertain matches. Unchanged words retain their timing; changed words initially use estimates. <strong>Sync lyrics to audio</strong> calculates new timing. Both prepare a proposal for review before replacing captions, and preserve captions outside the selected range. Sync saves its first pass, then refines short sections; resume keeps completed work. If the first pass cannot find reliable anchors, use a shorter matching range. Use karaoke timing next to align corrected words.</p>
-          </div>
-
-          <div class="subCard stackForm">
-            <details class="subCard" id="translationPanel"><summary>🌐 AI Translation Workspace</summary>
-              <div class="fieldGrid2" style="margin-top:4px;">
-                <label class="fieldStack">Translate into
-                  <select id="workspace_translation_language" aria-label="Target translation language">
-                    {% for code,label in languages.items() %}<option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>{{ label }}</option>{% endfor %}
-                  </select>
-                </label>
-                <label class="fieldStack">Display on video
-                  <select id="workspace_track_mode" aria-label="Subtitle display mode">
-                    <option value="both" selected>Original + Translation (Bilingual)</option>
-                    <option value="translation">Translation only</option>
-                    <option value="original">Original lyrics only</option>
-                  </select>
-                </label>
-              </div>
-              <p class="hint">Original lyrics stay untouched. Unlocked lines are any lines not locked against AI changes. Translating generates a reviewable proposal that you can inspect and edit before applying.</p>
-              <label>Selected line translation<textarea id="translationText" rows="3" maxlength="2000" placeholder="Select any lyric line above to see or edit its translation…"></textarea></label>
-              <label><input id="translationLocked" type="checkbox"> 🔒 Lock this line translation (protects it from AI overwrites)</label>
-              <button id="approveManualTranslation" type="button">Save &amp; approve this line translation</button>
-              <button id="compareTranslation" type="button" title="Compare the Translator and Helper models on the selected line">A/B this line</button>
-              <div id="translationAB" class="translation-ab" hidden aria-live="polite"></div>
-              <p id="translationState" class="hint" role="status" style="font-weight:600;color:#64b5f6;margin:6px 0;"></p>
-              <label>Song context (optional)<textarea id="translationNotes" rows="2" maxlength="4000" placeholder="Story, theme, mood, speaker perspective…"></textarea></label>
-              <label>Glossary (optional)<textarea id="translationGlossary" rows="2" maxlength="4000" placeholder="Names, slang, preferred terminology…"></textarea></label>
-              <div class="row">
-                <button id="findTranslationModels" type="button">Find installed local models</button>
-                <button id="setupTranslationModel" type="button">Set up local translator</button>
-              </div>
-              <p id="translationSetupHint" class="hint">Opens AI Setup with the recommended translator for this PC: size, license and source are shown before anything downloads. Lyrics stay on your computer.</p>
-              <label>Local AI model<select id="translationModel"><option value="">Auto (best for this PC)</option></select></label>
-              <div class="row" style="margin-top:6px;">
-                <button id="translateAll" class="primary" type="button" title="Translate all lyric lines that aren't locked">🌐 Translate All Lines (AI)</button>
-                <button id="translateSelected" type="button">Translate selected line</button>
-                <button id="resumeTranslation" type="button">Resume translation</button>
-                <button id="reviewTranslation" type="button">Review proposal</button>
-              </div>
-              <p class="hint">Translator model for single-language lines, Helper for mixed-language lines, same-language lines copied as-is. Local only; no cloud upload. Always review translations before exporting.</p>
-              <div class="row"><button id="translationSrt" type="button">Translated SRT</button><button id="bilingualSrt" type="button">Bilingual SRT</button><button id="styledAss" type="button">Styled ASS</button></div>
-            </details>
-            <h3>3. Karaoke Word-by-Word Timing</h3>
-            <div class="row">
-              <label>Language
-                <select id="karaokeLanguage">
-                  <option value="auto">Detect per line</option>
-                  <option value="en-el">Greek + English</option><option value="ko-el">Korean + Greek</option><option value="en-fr">English + French</option>
-                  <option value="en-ko">Korean + English</option>
-                  <option value="en-fr-ko">English + French + Korean</option>
-                  {% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-                </select>
-              </label>
-            </div>
-            <div class="row">
-              <button id="karaokeAll" class="primary" type="button">🎤 Add Karaoke Timing to All Lines</button>
-              <button id="karaokeReview" type="button">Retry uncertain lines</button>
-              <button id="karaokeResume" type="button">Resume interrupted timing</button>
-              <button id="estimateMissing" type="button">Estimate Missing</button>
-              <button id="restoreKaraoke" type="button">↶ Undo Karaoke</button>
-            </div>
-            <p id="karaokeSummary" class="hint" role="status"></p>
-            <p id="timingNote" class="hint">Automatic timings should be reviewed while listening.</p>
-          </div>
-        </section>
-
-        <!-- PANE 4: VIDEO FILTERS, VISUAL FX & VISUALIZER -->
-        <section class="dockPane" data-dock-pane="fx">
-          <div class="paneHeader">
-            <h2>✨ Video Filters &amp; Visual FX</h2>
-          </div>
-
-          <div class="subCard stackForm style">
-            <h3>CapCut, TikTok &amp; Snapchat Video Filters (Live Preview)</h3>
-            <div class="filterPills" id="filterQuickPills">
-              <button type="button" data-filter-pill="none">Original</button>
-              <button type="button" data-filter-pill="beauty">✨ Beauty Glow</button>
-              <button type="button" data-filter-pill="vhs">📼 VHS 90s</button>
-              <button type="button" data-filter-pill="teal_orange">🌅 Teal &amp; Orange</button>
-              <button type="button" data-filter-pill="vaporwave">💖 Vaporwave</button>
-              <button type="button" data-filter-pill="bling">💎 Bling Sparkle</button>
-              <button type="button" data-filter-pill="fisheye">🐟 Fish-Eye</button>
-              <button type="button" data-filter-pill="noir">🎞️ Noir</button>
-              <button type="button" data-filter-pill="warm">Golden Hour</button>
-              <button type="button" data-filter-pill="cool">Cool Cinema</button>
-              <button type="button" data-filter-pill="cyberpunk">Cyberpunk</button>
-              <button type="button" data-filter-pill="vintage">Vintage</button>
-              <button type="button" data-filter-pill="dramatic">Dramatic</button>
-              <button type="button" data-filter-pill="dreamy">Dreamy Glow</button>
-              <button type="button" data-filter-pill="bw">B&amp;W</button>
-              <button type="button" data-filter-pill="sepia">Sepia</button>
-            </div>
-            <label>Filter preset
-              <select id="video_filter">
-                <option value="none">None (Original)</option>
-                <option value="beauty">✨ Beauty Glow (TikTok Smooth Cam)</option>
-                <option value="vhs">📼 VHS 90s Camcorder (Snapchat Retro)</option>
-                <option value="teal_orange">🌅 Teal &amp; Orange (Cinematic Moody)</option>
-                <option value="vaporwave">💖 Vaporwave Neon (Anime Pink)</option>
-                <option value="bling">💎 Bling Sparkle (KiraKira Glitz)</option>
-                <option value="fisheye">🐟 Fish-Eye Lens (TikTok Bubble)</option>
-                <option value="noir">🎞️ Film Noir (Gotham Dark)</option>
-                <option value="warm">Warm Golden Hour</option>
-                <option value="cool">Cool Cinema</option>
-                <option value="cyberpunk">Cyberpunk Neon</option>
-                <option value="vintage">Vintage Film</option>
-                <option value="dramatic">Dramatic Contrast</option>
-                <option value="dreamy">Dreamy Soft Glow</option>
-                <option value="bw">Black &amp; White</option>
-                <option value="sepia">Sepia</option>
-              </select>
-            </label>
-            <label><input id="vignette" type="checkbox"> Cinematic dark vignette</label>
-            <label>Film grain <input id="film_grain" type="range" min="0" max="30" step="1" value="0"></label>
-            <label>Sharpen <input id="sharpen" type="range" min="0" max="2" step="0.1" value="0"></label>
-            <label>RGB Glitch shift <input id="chromatic" type="range" min="0" max="10" step="1" value="0"></label>
-          </div>
-
-          <div class="subCard stackForm style">
-            <h3>Audio-Reactive Visualizer (Live)</h3>
-            <label><input id="visualizer" type="checkbox"> Show audio visualizer on video</label>
-            <label>Style
-              <select id="visualizer_style">
-                <option value="spectrum">Animated bars</option>
-                <option value="waveform">Waveform Line</option>
-                <option value="mirror">Mirror Twin EQ</option>
-                <option value="pulse">Cyber Center Pulse</option>
-              </select>
-            </label>
-            <label>Position
-              <select id="visualizer_position">
-                <option value="bottom">Bottom</option>
-                <option value="center">Center</option>
-                <option value="top">Top</option>
-              </select>
-            </label>
-            <label>Height (%) <input id="visualizer_height" type="range" min="10" max="40" step="1" value="18"></label>
-            <label>Sensitivity <input id="visualizer_sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
-            <label>Colour <input id="visualizer_color" type="color" value="#bba6ff"></label>
-          </div>
-        </section>
-
-        <!-- PANE 5: AUDIO MIXER, MP3 TRACK, AI VOICE & TRIM -->
-        <section class="dockPane" data-dock-pane="audio">
-          <div class="paneHeader">
-            <h2>🎵 Audio &amp; Music</h2>
-          </div>
-
-          <div class="subCard stackForm" id="multiAudioCard">
-            <div class="musicMixerBadgeRow">
-              <h3>1. Multi-Track Audio Mixer (Add MP3 to Video)</h3>
-              <span id="activeMusicBadge" class="hint" style="margin:0;font-weight:600;color:#34d399;">Primary Audio Only</span>
-            </div>
-            <p class="hint" style="margin:0;">Layer a background MP3, song, or soundbed onto any video while keeping the video's original voice/audio intact.</p>
-            <label class="fieldStack">Add / Replace Background MP3 or Audio File
-              <input id="musicFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm">
-            </label>
-            <label class="fieldStack">Or Pick Saved Audio from Gallery
-              <select id="musicLibrary"><option value="">Choose saved MP3 / song…</option></select>
-            </label>
-            <div class="liveMusicPreviewBar" id="liveMusicPreviewBar">
-              <div class="row" style="justify-content:space-between;align-items:center;gap:8px;">
-                <label style="margin:0;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#e4e4e7;">
-                  <input id="liveMusicPreviewToggle" type="checkbox" checked>
-                  <span>🎧 Live-sync staged MP3 on Play</span>
-                </label>
-                <span id="liveMusicPreviewBadge" class="monoBadge">Standby</span>
-              </div>
-              <div class="row" style="align-items:center;gap:8px;margin-top:6px;">
-                <button id="auditionMusicBtn" type="button" disabled style="flex:1;">▶ Audition MP3</button>
-              </div>
-              <audio id="liveMusicAudio" preload="auto" hidden></audio>
-            </div>
-            <div class="mixerFaderRow">
-              <div class="row" style="justify-content:space-between;align-items:center;">
-                <span>🎙️ Main / Video Original Audio Vol</span>
-                <span id="mixerMainVolVal" class="monoBadge">100%</span>
-              </div>
-              <input id="mixerMainVolRange" type="range" min="0" max="2" step="0.05" value="1">
-            </div>
-            <div class="mixerFaderRow">
-              <div class="row" style="justify-content:space-between;align-items:center;">
-                <span>🎵 Added MP3 / Music Track Vol</span>
-                <span id="mixerMusicVolVal" class="monoBadge">35%</span>
-              </div>
-              <div class="row" style="align-items:center;">
-                <input id="mixerMusicVolRange" type="range" min="0" max="2" step="0.05" value="0.35" style="flex:1;">
-                <input id="comp_music_volume" type="number" min="0" max="2" step="0.05" value="0.35" style="width:74px;" aria-label="Added MP3 track volume">
-              </div>
-            </div>
-            <div class="mixerFaderRow">
-              <div class="row" style="justify-content:space-between;align-items:center;">
-                <span>🎬 Sequence Clip Audio Vol</span>
-                <span id="mixerClipVolVal" class="monoBadge">0%</span>
-              </div>
-              <input id="mixerClipVolRange" type="range" min="0" max="2" step="0.05" value="0">
-            </div>
-            <div class="fieldGrid3">
-              <label class="fieldStack">MP3 Start (s)<input id="comp_music_start" type="number" min="0" step="0.1" value="0"></label>
-              <label class="fieldStack">Offset (s)<input id="comp_music_offset" type="number" min="0" max="600" step="0.1" value="0"></label>
-              <label class="fieldStack">Dur (s, 0=full)<input id="comp_music_duration" type="number" min="0" step="0.1" value="0"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">MP3 Fade In (s)<input id="comp_music_fade_in" type="number" min="0" max="60" step="0.1" value="0"></label>
-              <label class="fieldStack">MP3 Fade Out (s)<input id="comp_music_fade_out" type="number" min="0" max="60" step="0.1" value="0"></label>
-            </div>
-            <label><input id="comp_music_ducking" type="checkbox" checked> Auto-duck added MP3 under video speech / primary audio</label>
-            <label><input id="comp_music_loop" type="checkbox" checked> Loop MP3 if shorter than video</label>
-            <div class="row" style="margin-top:4px;">
-              <button id="clearMusicBtn" type="button" hidden>✕ Remove MP3</button>
-              <button id="applyMusicMixBtn" class="primary" type="button" style="flex:1;">✨ Apply Multi-Track Audio Mix</button>
-            </div>
-          </div>
-
-
-          <div class="subCard stackForm style">
-            <h3>2. Voice Cleanup &amp; TikTok/CapCut Audio FX</h3>
-            <label><input id="noise_cancel" type="checkbox"> AI / FFT Noise Cancellation</label>
-            <label><input id="voice_isolation" type="checkbox"> Voice Isolation &amp; Clarity Boost</label>
-            <label class="fieldStack">Audio Effect
-              <select id="audio_effect">
-                <option value="none">None (Original Audio)</option>
-                <option value="slowed_reverb">Slowed + Reverb (TikTok)</option>
-                <option value="nightcore">Nightcore / High Pitch</option>
-                <option value="vocal_remover">Vocal Remover (Karaoke)</option>
-                <option value="echo">Echo</option>
-                <option value="concert_hall">Concert Hall Reverb</option>
-                <option value="studio_vocal">Studio Vocal Polish</option>
-                <option value="lofi_radio">Lo-Fi / Vintage Radio</option>
-                <option value="bass_boost">Bass Boost</option>
-                <option value="chorus">Vocal Chorus</option>
-              </select>
-            </label>
-            <p class="hint">Audio cleanup &amp; FX are automatically included when you export or run a 5s check.</p>
-          </div>
-
-          <div class="subCard stackForm">
-            <h3>3. Primary Audio / Song Trim &amp; Fades</h3>
-            <p id="compositionAssets" class="hint"></p>
-            <label class="fieldStack">Replace primary audio / song<input id="compAudio" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm"></label>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Start (s)<input id="comp_start" type="number" min="0" step=".01"></label>
-              <label class="fieldStack">End (s)<input id="comp_end" type="number" min=".1" step=".01"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Delay (s)<input id="comp_offset" type="number" min="0" max="120" step=".01"></label>
-              <label class="fieldStack">Main audio vol<input id="comp_volume" type="number" min="0" max="2" step=".05"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Fade in (s)<input id="comp_fade_in" type="number" min="0" max="60" step=".1"></label>
-              <label class="fieldStack">Fade out (s)<input id="comp_fade_out" type="number" min="0" max="60" step=".1"></label>
-            </div>
-            <label class="fieldStack">Sequence clip audio vol (0–2)<input id="comp_background_volume" type="number" min="0" max="2" step=".05"></label>
-            <label><input id="comp_ducking" type="checkbox"> Auto-duck sequence clip audio under primary track</label>
-            <button id="applyAudioComp" class="primary" type="button" style="width:100%;margin-top:8px;">✨ Apply Audio Trim &amp; Fades</button>
-          </div>
-        </section>
-
-        <!-- PANE 6: CANVAS, CAMERA MOTION, TITLE CARD & B-ROLL (INLINE, NO POPUP!) -->
-        <section class="dockPane" data-dock-pane="canvas" id="compositionDialog">
-          <div class="paneHeader">
-            <h2>🎞️ Canvas, Camera &amp; B-Roll</h2>
-          </div>
-          <p class="dialogStatus error" role="status"></p>
-
-          <div class="subCard stackForm">
-            <h3>1. Aspect Ratio &amp; Canvas</h3>
-            <label>Format
-              <select id="comp_shape">
-                <option value="portrait">Portrait 9:16 (Reels/TikTok)</option>
-                <option value="landscape">Landscape 16:9 (YouTube)</option>
-                <option value="square">Square 1:1</option>
-              </select>
-            </label>
-            <label>Sizing
-              <select id="comp_fit">
-                <option value="fill">Fill / Centre Crop</option>
-                <option value="fit">Fit Whole Frame</option>
-              </select>
-            </label>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Canvas colour<input id="comp_color" type="color"></label>
-              <label style="align-self:end;padding-bottom:6px;"><input id="compClear" type="checkbox"> Plain colour only</label>
-            </div>
-            <div class="sequenceSection" style="margin:6px 0;">
-              <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-                <strong style="font-size:12px;">Clips in Sequence</strong>
-                <div class="row" style="margin:0;gap:6px;">
-                  <button id="browseStockComp" class="primary" type="button">🌐 + Pixabay</button>
-                  <label class="upload">+ Upload<input id="compSeqUpload" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
-                </div>
-              </div>
-              <div id="compSequenceList" class="sequenceList"></div>
-            </div>
-            <label class="fieldStack">Single background<input id="compBackground" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
-            <label class="fieldStack">From library<select id="compLibrary"><option value="">Keep current / choose clip…</option></select></label>
-            <p id="compStockNotice" class="hint" hidden></p>
-          </div>
-
-          <div class="subCard stackForm">
-            <h3>2. Camera Motion, Speed &amp; Grading</h3>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Focus X (%)<input id="comp_x" type="number" min="0" max="100"></label>
-              <label class="fieldStack">Focus Y (%)<input id="comp_y" type="number" min="0" max="100"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Pan End X<input id="comp_keyframe_end_x" type="number" min="0" max="100"></label>
-              <label class="fieldStack">Pan End Y<input id="comp_keyframe_end_y" type="number" min="0" max="100"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Slow zoom<input id="comp_zoom" type="number" min="0" max=".2" step=".01"></label>
-              <label class="fieldStack">Speed (×)<input id="comp_background_speed" type="number" min=".25" max="2" step=".05"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Blur<input id="comp_blur" type="number" min="0" max="30"></label>
-              <label class="fieldStack">Dimming<input id="comp_dim" type="number" min="0" max="1" step=".05"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Tint<input id="comp_overlay" type="color"></label>
-              <label class="fieldStack">Tint opacity<input id="comp_opacity" type="number" min="0" max="1" step=".05"></label>
-            </div>
-            <div class="fieldGrid3">
-              <label class="fieldStack">Bright<input id="comp_brightness" type="number" min="-.5" max=".5" step=".05"></label>
-              <label class="fieldStack">Contrast<input id="comp_contrast" type="number" min=".5" max="2" step=".05"></label>
-              <label class="fieldStack">Sat<input id="comp_saturation" type="number" min="0" max="3" step=".1"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Fade in (s)<input id="comp_transition_in" type="number" min="0" max="10" step=".1"></label>
-              <label class="fieldStack">Fade out (s)<input id="comp_transition_out" type="number" min="0" max="10" step=".1"></label>
-            </div>
-            <label><input id="comp_loop" type="checkbox"> Loop video clips</label>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Clip start (s)<input id="comp_background_start" type="number" min="0" step=".01"></label>
-              <label class="fieldStack">Clip dur (s)<input id="comp_background_duration" type="number" min="0" step=".01"></label>
-            </div>
-          </div>
-
-          <div class="subCard stackForm">
-            <h3>3. Intro Title Card &amp; B-Roll Overlay (PiP)</h3>
-            <label class="fieldStack">Title text<input id="comp_title_text" type="text" maxlength="120" placeholder="Optional intro title / artist"></label>
-            <label class="fieldStack">Title duration (s)<input id="comp_title_duration" type="number" min="0" max="15" step=".5"></label>
-            <hr style="border:0;border-top:1px solid #2e3040;margin:6px 0;">
-            <label class="fieldStack">B-Roll file<input id="compBroll" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
-            <label class="fieldStack">B-Roll library<select id="compBrollLibrary"><option value="">Keep current B-roll</option></select></label>
-            <label><input id="compClearBroll" type="checkbox"> Remove B-roll overlay</label>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Start (s)<input id="comp_broll_start" type="number" min="0" step=".1"></label>
-              <label class="fieldStack">Dur (s)<input id="comp_broll_duration" type="number" min="0" step=".1"></label>
-            </div>
-            <div class="fieldGrid3">
-              <label class="fieldStack">Scale (%)<input id="comp_broll_scale" type="number" min="20" max="100" step="5"></label>
-              <label class="fieldStack">X (%)<input id="comp_broll_x" type="number" min="0" max="100"></label>
-              <label class="fieldStack">Y (%)<input id="comp_broll_y" type="number" min="0" max="100"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Opacity<input id="comp_broll_opacity" type="number" min=".1" max="1" step=".05"></label>
-              <label class="fieldStack">Fade (s)<input id="comp_broll_fade" type="number" min="0" max="5" step=".1"></label>
-            </div>
-          </div>
-
-          <!-- Hidden synced composition mirrors for live FX (the visualizer is a caption style only) -->
-          <div hidden>
-            <select id="comp_video_filter"><option value="none">None</option><option value="beauty">beauty</option><option value="vhs">vhs</option><option value="teal_orange">teal_orange</option><option value="vaporwave">vaporwave</option><option value="bling">bling</option><option value="fisheye">fisheye</option><option value="noir">noir</option><option value="bw">bw</option><option value="sepia">sepia</option><option value="vintage">vintage</option><option value="cyberpunk">cyberpunk</option><option value="warm">warm</option><option value="cool">cool</option><option value="dramatic">dramatic</option><option value="dreamy">dreamy</option></select>
-            <input id="comp_vignette" type="checkbox">
-            <input id="comp_film_grain" type="number" value="0">
-            <input id="comp_sharpen" type="number" value="0">
-            <input id="comp_chromatic" type="number" value="0">
-            <input id="comp_noise_cancel" type="checkbox">
-            <input id="comp_voice_isolation" type="checkbox">
-            <select id="comp_audio_effect"><option value="none">none</option><option value="slowed_reverb">slowed_reverb</option><option value="nightcore">nightcore</option><option value="vocal_remover">vocal_remover</option><option value="echo">echo</option><option value="concert_hall">concert_hall</option><option value="studio_vocal">studio_vocal</option><option value="lofi_radio">lofi_radio</option><option value="bass_boost">bass_boost</option><option value="chorus">chorus</option></select>
-          </div>
-
-          <div class="row" style="margin-top:10px;">
-            <button id="resetCompositionDraft" type="button">Reset</button>
-            <button id="closeComposition" type="button" hidden>Close</button>
-            <button id="applyComposition" class="primary" type="button" style="flex:1;">✨ Apply Canvas &amp; Composition</button>
-          </div>
-        </section>
-
-        <!-- PANE 7: STICKERS & EMOJI OVERLAYS -->
-        <section class="dockPane" data-dock-pane="stickers">
-          <div class="paneHeader">
-            <h2>🎨 Stickers, Emojis &amp; Overlays</h2>
-          </div>
-          <div class="subCard">
-            <h3>1. Choose Sticker or Graphic</h3>
-            <p class="hint" style="margin-top:0;">Pick an animated/transparent sticker or 1-click reaction emoji.</p>
-            <div class="emojiPickRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-              <button type="button" class="emojiBtn" data-emoji="🕶️" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Sunglasses (Snap to Face selects Eyes)">🕶️</button>
-              <button type="button" class="emojiBtn" data-emoji="👑" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Crown (Snap to Face selects Head)">👑</button>
-              <button type="button" class="emojiBtn" data-emoji="😇" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Halo face (Snap to Face selects Head)">😇</button>
-              <button type="button" class="emojiBtn" data-emoji="🐶" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Dog face">🐶</button>
-              <button type="button" class="emojiBtn" data-emoji="🐱" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Cat face">🐱</button>
-              <button type="button" class="emojiBtn" data-emoji="💖" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Sparkling heart">💖</button>
-              <button type="button" class="emojiBtn" data-emoji="🎭" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Theater masks">🎭</button>
-              <button type="button" class="emojiBtn" data-emoji="🐰" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;" title="Rabbit face">🐰</button>
-              <button type="button" class="emojiBtn" data-emoji="🔥" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">🔥</button>
-              <button type="button" class="emojiBtn" data-emoji="✨" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">✨</button>
-              <button type="button" class="emojiBtn" data-emoji="💃" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">💃</button>
-              <button type="button" class="emojiBtn" data-emoji="💯" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">💯</button>
-              <button type="button" class="emojiBtn" data-emoji="⚡" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">⚡</button>
-              <button type="button" class="emojiBtn" data-emoji="🎧" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">🎧</button>
-              <button type="button" class="emojiBtn" data-emoji="🚀" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">🚀</button>
-              <button type="button" class="emojiBtn" data-emoji="🪩" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">🪩</button>
-              <button type="button" class="emojiBtn" data-emoji="⭐" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">⭐</button>
-              <button type="button" class="emojiBtn" data-emoji="🎉" style="font-size:1.35em;padding:4px 8px;cursor:pointer;border-radius:6px;border:1px solid #444;background:#2a2b36;">🎉</button>
-            </div>
-            <div class="row">
-              <label class="upload primaryBtn" style="flex:1;text-align:center;">
-                📁 Upload Custom PNG / GIF / WebP
-                <input id="stickerFile" type="file" accept=".png,.gif,.webp,.jpg,.jpeg">
-              </label>
-            </div>
-            <p id="activeStickerNotice" class="hint" style="margin-top:6px;font-weight:600;"></p>
-          </div>
-
-          <div class="subCard stackForm">
-            <h3>2. Timing &amp; Placement</h3>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Start time (s)<input id="comp_sticker_start" type="number" min="0" max="1200" step="0.1" value="0"></label>
-              <label class="fieldStack">Duration (s)<input id="comp_sticker_duration" type="number" min="0" max="1200" step="0.1" value="3"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Position X (%)<input id="comp_sticker_x" type="range" min="0" max="100" value="85"></label>
-              <label class="fieldStack">Position Y (%)<input id="comp_sticker_y" type="range" min="0" max="100" value="15"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Size Scale (%)<input id="comp_sticker_scale" type="range" min="5" max="100" value="25"></label>
-              <label class="fieldStack">Opacity (%)<input id="comp_sticker_opacity" type="range" min="10" max="100" value="100"></label>
-            </div>
-            <div class="fieldGrid2">
-              <label class="fieldStack">Fade In/Out (s)<input id="comp_sticker_fade" type="number" min="0" max="3" step="0.1" value="0.2"></label>
-              <label class="fieldStack">Animation
-                <select id="comp_sticker_anim">
-                  <option value="pop">Pop / Bounce</option>
-                  <option value="fade">Smooth Fade</option>
-                  <option value="slide">Slide Down</option>
-                  <option value="none">Static</option>
-                </select>
-              </label>
-            </div>
-            <!-- AR FACE TRACKING & AUTO-SNAP -->
-            <div class="fieldGrid2 transRow" style="margin-top:10px;background:rgba(255,255,255,0.04);padding:8px;border-radius:8px;align-items:center;">
-              <button id="snapToFaceBtn" class="primary" type="button" title="Find the face in the frame at the playhead and place the sticker there (single frame — the sticker does not follow movement)">🎯 Snap to Face</button>
-              <select id="snapTarget" aria-label="AR Face Target">
-                <option value="head">👑 Head</option>
-                <option value="eyes">🕶️ Eyes</option>
-                <option value="center">🎭 Center</option>
-              </select>
-            </div>
-            <p id="snapFaceStatus" class="hint" style="margin-top:4px;color:#a899e6;"></p>
-            <div class="row" style="margin-top:10px;">
-              <button id="clearStickerBtn" type="button" title="Remove active sticker from video">✕ Remove Sticker</button>
-              <button id="applyStickerBtn" class="primary" type="button" style="flex:1;">🎨 Apply Sticker to Video</button>
-            </div>
-          </div>
-        </section>
-
+<main id="editor" aria-label="Editor">
+  <section class="captionsPanel" aria-label="Captions">
+    <div class="panelTop">
+      <div class="paneHead"><h1>Captions</h1>
+        <button id="openGetCaptions" type="button" class="hasLines">New captions</button>
+        <details class="menu hasLines"><summary>Tidy up</summary><div class="menuPanel right toolbar">
+          <button id="toggleFindReplace" type="button">Find and replace</button>
+          <button id="nextReview" type="button">Next line to check</button>
+          <hr>
+          <button id="chunk5w" type="button">Shorter lines (up to 5 words)</button>
+          <button id="chunk3w" type="button">Short lines (up to 3 words)</button>
+          <button id="chunk1w" type="button">Very short lines (1 or 2 words)</button>
+          <button id="closeGapsBtn" type="button">Close small gaps</button>
+          <hr>
+          <button id="caseUpperBtn" type="button">ALL CAPITALS</button>
+          <button id="caseTitleBtn" type="button">Capital Each Word</button>
+          <button id="caseLowerBtn" type="button">all lowercase</button>
+          <button id="stripPunctBtn" type="button">Remove commas and full stops</button>
+          <hr>
+          <div class="row nowrap"><label class="field"><span>Move every line by (s)</span><input id="shift" type="number" value="0" step=".1"></label><button id="shiftAll" type="button">Move</button></div>
+        </div></details>
       </div>
-    </aside>
-
-    <!-- CENTER VIDEO PLAYER STAGE -->
-    <section class="capcutCenter preview">
-      <div class="centerStatusRow">
-        <p id="status" role="status">Open a video or create from a song, then add clips, effects, and lyrics.</p>
+      <div id="translateBar" class="translateBar hasLines">
+        <label for="translation_language">Translate to</label>
+        <select id="translation_language">{% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+        <button id="openTranslatorBtn" type="button" class="quiet">Options</button>
+        <button id="translateAll" type="button" class="translate">Translate</button>
       </div>
+      <div class="onVideo hasLines"><span>On video</span><div class="seg" role="group" aria-label="Captions shown on the video"><button type="button" data-track="both">Both</button><button type="button" data-track="original">Original</button><button type="button" data-track="translation">Translation</button></div>
+        <select id="track_mode" hidden aria-hidden="true"><option value="original">Original</option><option value="translation">Translation</option><option value="both">Both</option></select></div>
+      <div id="findReplaceBar" hidden><input id="cueFindInput" type="text" placeholder="Find" aria-label="Find"><input id="cueReplaceInput" type="text" placeholder="Replace with" aria-label="Replace with"><button id="cueReplaceAllBtn" type="button">Replace all</button></div>
+      <div class="searchRow hasLines"><input id="cueSearch" type="search" placeholder="Search your captions" aria-label="Search your captions"><span id="cueCountBadge"></span></div>
+    </div>
+    <div id="getCaptions">
+      <h2>Get your captions</h2>
+      <div class="way"><strong>Listen to the video</strong><span>The app writes down what it hears.</span>
+        <div class="row nowrap"><select id="language" aria-label="Language in the video"><option value="">Detect the language</option>{% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select><button id="transcribe" type="button" class="primary">Listen</button></div></div>
+      <div class="way"><strong>I have the lyrics</strong><span>Paste them and the app matches them to the singing.</span><div class="row"><button id="paste" type="button">Paste lyrics</button></div></div>
+      <div class="way"><strong>I have a subtitle file</strong><span>SRT or LRC.</span><div class="row"><label class="btn">Choose file<input id="subtitleFile" type="file" accept=".srt,.lrc"></label></div></div>
+      <button id="closeGetCaptions" type="button" class="quiet hasLines">Keep my captions</button>
+    </div>
+    <div id="cueList" aria-label="Caption lines"></div>
+    <div id="selection" class="lineEditor" data-line-tools>
+      <textarea id="text" rows="1" maxlength="1000" aria-label="Original line"></textarea>
+      <textarea id="sideTranslationText" rows="1" maxlength="2000" placeholder="Type a translation" aria-label="Translation"></textarea>
+      <div id="translationReviewBox" class="checkBox" role="status" hidden><p id="translationReviewText"></p><div class="row"><button id="keepTranslation" type="button">Keep it</button><button id="retranslateLine" type="button">Translate again</button></div></div>
+      <div id="duplicateNote" class="checkBox" hidden><label class="check"><input id="showDuplicateTranslation" type="checkbox"><span>Same as the original, so it is hidden. Show it anyway</span></label></div>
+      <div class="row lineTools"><button id="split" type="button" title="S">Split</button><button id="merge" type="button">Join next</button><button id="translateSelected" type="button">Translate</button><button id="delete" type="button" title="Delete">Delete</button></div>
+    </div>
+  </section>
+
+  <section class="previewPanel" aria-label="Preview">
+    <div class="stageWrap">
       <div id="stage">
         <video id="video" playsinline preload="metadata"></video>
-        <div id="stageVignette" hidden></div>
-        <canvas id="stageVisualizer" hidden></canvas>
-        <div id="guides" data-safe-mode="off" hidden>
-          <div class="safeZoneTop"></div>
-          <div class="safeZoneRight"></div>
-          <div class="safeZoneBottom"></div>
-          <div class="safeZoneLabel" id="safeZoneLabel">TikTok / Reels Safe Zone</div>
-        </div>
-        <div id="snapGuideX" class="snapGuideX" hidden></div>
-        <div id="snapGuideY" class="snapGuideY" hidden></div>
-        <div id="dragCoordHud" class="dragCoordHud" hidden></div>
-        <div id="stageSticker" hidden style="position:absolute;pointer-events:none;transition:transform 0.15s ease, opacity 0.15s ease;display:flex;align-items:center;justify-content:center;z-index:4;"></div>
-        <div id="caption"></div>
-        <div id="empty">
-          <div class="emptyIcon">🎬</div>
-          <div>Stage Canvas Ready</div>
-          <small>Pick a video or create from a song on the left drawer to begin editing. Originals are kept 100% untouched.</small>
-        </div>
-      </div>
-      <p id="playingCaption" class="hint" role="status"></p>
-      <div class="transport">
-        <button id="play">▶ Play</button>
-        <button id="splitClip" type="button" title="Split active video clip at playhead (Ctrl+B)">✂️ Split Clip</button>
-        <span id="time">0:00.00</span>
-        <select id="speed" aria-label="Playback speed">
-          <option value="0.5">0.5×</option>
-          <option value="0.75">0.75×</option>
-          <option selected value="1">1×</option>
-          <option value="1.25">1.25×</option>
-        </select>
-        <div id="stageRatioGroup" class="stageRatioGroup" role="group" aria-label="Canvas aspect ratio">
-          <button type="button" class="ratioPill" data-shape-pill="portrait">9:16</button>
-          <button type="button" class="ratioPill" data-shape-pill="landscape">16:9</button>
-          <button type="button" class="ratioPill" data-shape-pill="square">1:1</button>
-        </div>
-        <label><input type="checkbox" id="loop"> Loop line</label>
-        <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" id="safe"> Safe guide
-          <select id="safePreset" aria-label="Safe zone overlay" title="Preview TikTok, Reels, or Shorts UI dead-zones">
-            <option value="off">HUD: Off</option>
-            <option value="tiktok">📱 TikTok / Reels HUD</option>
-            <option value="shorts">▶️ Shorts HUD</option>
-            <option value="frame">📐 10% Broadcast Safe</option>
-          </select>
-        </label>
-      </div>
-    </section>
-
-    <!-- RIGHT INSPECTOR PANEL: CAPTION LINES, WORD TIMINGS & TEXT STYLING -->
-    <aside class="capcutRight">
-      <div class="inspectorTabs">
-        <button type="button" class="inspTab active" data-insp="both">⚡ All</button>
-        <button type="button" class="inspTab" data-insp="lines">💬 Lines &amp; Words</button>
-        <button type="button" class="inspTab" data-insp="style">🎨 Text Style</button>
-      </div>
-
-      <div class="inspectorBody">
-        <!-- CAPTION LINES & WORD TIMING INSPECTOR -->
-        <div class="inspSection" data-insp-pane="lines">
-          <div class="subCard">
-            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-              <h3>Caption Lines</h3>
-              <div style="display:flex;gap:4px;">
-                <button id="openTranslatorBtn" type="button" style="font-size:11px;padding:4px 8px;background:rgba(124,58,237,0.2);color:#c084fc;border:1px solid rgba(167,139,250,0.3);border-radius:6px;cursor:pointer;" title="Open AI Translation Workspace">🌐 AI Translator</button>
-                <button id="nextReview" type="button" style="font-size:11px;padding:4px 8px;">⚑ Next to review</button>
-              </div>
-            </div>
-            <div class="cueSearchRow">
-              <input id="cueSearch" type="search" placeholder="🔍 Filter caption lines…" aria-label="Filter caption lines">
-              <span id="cueCountBadge" class="monoBadge">0 lines</span>
-              <button id="toggleFindReplace" type="button" title="Find and Replace text across captions">⇄ Replace</button>
-            </div>
-            <div id="findReplaceBar" class="findReplaceBar" hidden>
-              <input id="cueFindInput" type="text" placeholder="Find…" aria-label="Find text in captions">
-              <input id="cueReplaceInput" type="text" placeholder="Replace with…" aria-label="Replacement text">
-              <button id="cueReplaceAllBtn" type="button" class="primary">Replace All</button>
-            </div>
-            <div class="viralToolsBar" aria-label="Short-form caption quick tools">
-              <div class="viralToolsGroup">
-                <button type="button" id="chunk1w" title="Split into 1–2 word high-retention micro-captions">⚡ 1–2w Viral</button>
-                <button type="button" id="chunk3w" title="Split into 2–3 word CapCut/Hormozi captions">🔥 2–3w Punchy</button>
-                <button type="button" id="chunk5w" title="Reflow into 4–5 word balanced phrases">📏 4–5w Clean</button>
-                <button type="button" id="closeGapsBtn" title="Close micro-gaps (<0.35s) and fix overlaps">🧲 Smooth Gaps</button>
-              </div>
-              <div class="viralToolsGroup">
-                <button type="button" id="caseUpperBtn" title="Convert all captions to UPPERCASE">AA</button>
-                <button type="button" id="caseTitleBtn" title="Convert all captions to Title Case">Aa</button>
-                <button type="button" id="caseLowerBtn" title="Convert all captions to lowercase">aa</button>
-                <button type="button" id="stripPunctBtn" title="Strip trailing periods and commas for clean short-form hooks">✕.,</button>
-              </div>
-            </div>
-            <div id="cueList" aria-label="Caption lines"></div>
-          </div>
-
-          <div class="subCard" id="selection">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-              <h3 style="margin:0;">✏️ Edit Line &amp; Subtitle</h3>
-              <span id="selectedCueBadge" class="badge" style="background:#7c3aed;color:#fff;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">Line #1</span>
-            </div>
-            <p id="lineReview" class="hint" style="margin-top:0;"></p>
-            <label style="font-size:11px;color:#94a3b8;font-weight:600;display:flex;flex-direction:column;gap:4px;">Original Lyric
-              <textarea id="text" rows="2" maxlength="1000" placeholder="Select a caption line to edit its words" aria-label="Caption text"></textarea>
-            </label>
-            <div style="margin-top:8px;padding:8px 10px;background:rgba(124,58,237,0.12);border:1px solid rgba(167,139,250,0.35);border-radius:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <label for="sideTranslationText" style="font-size:11px;color:#c084fc;font-weight:700;display:flex;align-items:center;gap:4px;margin:0;">
-                  🌐 Translated Subtitle (Dual-Language Track)
-                </label>
-                <span style="font-size:10px;color:#a78bfa;opacity:0.85;">Synced to video</span>
-              </div>
-              <textarea id="sideTranslationText" rows="2" maxlength="2000" placeholder="Translated text for this line…"></textarea>
-              <div id="translationReviewBox" class="trReview" role="status" hidden>
-                <div class="trReviewHead"><span class="trBadge">⚠ Needs review</span><span class="trReviewHint">Not included in exports yet</span></div>
-                <p id="translationReviewText" class="trReviewText"></p>
-                <div class="trReviewActions">
-                  <button id="retranslateLine" type="button" title="Create a new reviewable translation for this line">Retranslate</button>
-                  <button id="keepTranslation" type="button" class="primary" title="Approve this translation for the current line">Keep</button>
-                </div>
-              </div>
-              <div id="duplicateNote" class="trDuplicate" hidden>
-                <span title="Hide duplicate translations is on, and this translation matches the original line">Same as original (hidden)</span>
-                <label><input id="showDuplicateTranslation" type="checkbox"> Show on this line</label>
-              </div>
-            </div>
-            <div class="fieldGrid2" style="margin-top:6px;">
-              <label class="fieldStack">Start (s)<input id="start" type="number" min="0" step=".01"></label>
-              <label class="fieldStack">End (s)<input id="end" type="number" min="0" step=".01"></label>
-            </div>
-            <div class="toolbar" style="margin:6px 0;">
-              <button id="setStart" type="button">Start=Playhead</button>
-              <button id="setEnd" type="button">End=Playhead</button>
-              <button id="split" type="button">✂️ Split</button>
-              <button id="merge" type="button">Merge</button>
-              <button id="delete" type="button">🗑️ Delete</button>
-            </div>
-            <div class="toolbar" style="margin:6px 0;">
-              <button id="karaokeLine" type="button">🎤 Retry line karaoke</button>
-              <button id="markReviewed" type="button">✓ Mark reviewed</button>
-            </div>
-            <details>
-              <summary>Word-by-word karaoke timings</summary>
-              <button id="estimateWords" type="button" style="margin:6px 0;">Estimate word timings</button>
-              <div id="wordLane" aria-label="Word timing blocks"></div><div id="words"></div>
-            </details>
-          </div>
-        </div>
-
-        <!-- TEXT STYLE & PRESETS INSPECTOR -->
-        <div class="inspSection style" data-insp-pane="style">
-          <div class="subCard stackForm">
-            <h3>1-Click Futuristic Presets</h3>
-            <div class="presets">
-              <button type="button" data-preset="hormozi_box" title="High-contrast viral active-word pill with kinetic bounce"><span class="presetSample">Aa</span><span class="presetName">Hormozi Pill</span></button>
-              <button type="button" data-preset="opus_emerald" title="Emerald active word highlight box with crisp dark stroke"><span class="presetSample">Aa</span><span class="presetName">Opus Emerald</span></button>
-              <button type="button" data-preset="holo_glass" title="Frosted obsidian glass pill with focus blur-in & cyan pop"><span class="presetSample">Aa</span><span class="presetName">Holo Glass</span></button>
-              <button type="button" data-preset="cyber_mirror" title="Cyberpunk violet-cyan glow paired with Mirror Twin EQ"><span class="presetSample">Aa</span><span class="presetName">Cyber Mirror</span></button>
-              <button type="button" data-preset="mrbeast_bold" title="High-impact bold yellow font with thick outline and dynamic pop entrance"><span class="presetSample">Aa</span><span class="presetName">Beast Pop</span></button>
-              <button type="button" data-preset="cyberpunk_neon" title="Vibrant cyan & magenta neon with glowing outline & typewriter animation"><span class="presetSample">Aa</span><span class="presetName">Cyberpunk</span></button>
-              <button type="button" data-preset="frosted_vlog" title="Clean modern vlog subtitle with soft frosted dark pill background"><span class="presetSample">Aa</span><span class="presetName">Frosted Vlog</span></button>
-              <button type="button" data-preset="sunset_glow" title="Warm coral-to-gold karaoke highlight with smooth slide-up motion"><span class="presetSample">Aa</span><span class="presetName">Sunset Glow</span></button>
-              <button type="button" data-preset="neon_karaoke"><span class="presetSample">Aa</span><span class="presetName">Neon Karaoke</span></button>
-              <button type="button" data-preset="cinematic_clean"><span class="presetSample">Aa</span><span class="presetName">Cinematic Clean</span></button>
-              <button type="button" data-preset="bold_pop"><span class="presetSample">Aa</span><span class="presetName">Bold Pop</span></button>
-              <button type="button" data-preset="minimalist_lyric"><span class="presetSample">Aa</span><span class="presetName">Minimal Lyric</span></button>
-              <button type="button" data-preset="clean"><span class="presetSample">Aa</span><span class="presetName">Clean</span></button>
-              <button type="button" data-preset="bold"><span class="presetSample">Aa</span><span class="presetName">Bold</span></button>
-              <button type="button" data-preset="lyrics"><span class="presetSample">Aa</span><span class="presetName">Lyrics</span></button>
-              <button type="button" data-preset="karaoke"><span class="presetSample">Aa</span><span class="presetName">Karaoke</span></button>
-            </div>
-            <label>Font
-              <select id="font">
-                <option>Montserrat</option>
-                <option>Roboto</option>
-                <option>Noto Sans KR</option>
-                <option>Oswald</option>
-                <option>Lobster</option>
-                <option>Bangers</option>
-                <option>Arial</option>
-                <option>Verdana</option>
-                <option>Georgia</option>
-                <option>Impact</option>
-                <option>Trebuchet MS</option>
-              </select>
-            </label>
-            <div class="row" style="margin-bottom:6px;">
-              <label class="upload" style="flex:1;text-align:center;font-size:0.82em;padding:4px 8px;" title="Upload custom TrueType or OpenType font (.ttf, .otf)">
-                📁 + Upload Custom Font (.ttf/.otf)
-                <input id="fontUploadInput" type="file" accept=".ttf,.otf">
-              </label>
-            </div>
-
-            <label>Style changes apply to<select id="styleScope"><option value="all">All lines (base style)</option><option value="selected">Selected line</option></select></label><button id="clearLineStyle" type="button">Reset selected line to base style</button>
-            <details class="subCard"><summary>Text layout & bilingual captions</summary>
-              <label><input id="layout_enabled" type="checkbox"> Use shared text layout</label>
-              <label>Line spacing <input id="line_spacing" type="range" min=".8" max="2.5" step=".05" value="1.2"></label>
-              <label>Letter spacing <input id="letter_spacing" type="range" min="0" max="1" step=".02" value="0"></label>
-              <label>Text box width <input id="box_width" type="range" min="20" max="96" value="88"></label>
-              <button id="placeCaption" type="button">Place text on preview</button>
-              <label>Horizontal position <input id="horizontal" type="range" min="2" max="98" value="50"></label>
-              <label>Alignment <select id="alignment"><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select></label>
-              <label>Background padding <input id="box_padding" type="range" min="0" max="4" step=".1" value="1.2"></label>
-              <label>Background roundness <input id="box_radius" type="range" min="0" max="2" step=".1" value=".3"></label>
-              <label>Display <select id="track_mode"><option value="original">Original</option><option value="translation">Translation</option><option value="both">Both</option></select></label>
-              <label>Translation language <select id="translation_language">{% for code,label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
-              <label>Translation size <input id="translation_size" type="range" min="2" max="12" step=".25" value="3.5"></label>
-              <label>Translation color <input id="translation_color" type="color" value="#dddddd"></label>
-              <label>Original–translation gap <input id="translation_gap" type="range" min="0" max="10" step=".25" value="1.5"></label>
-              <label><input id="hide_duplicate_translation" type="checkbox" checked> Hide duplicate translations</label>
-              <p class="hint">Manual line breaks keep caption timing. Long words shrink to fit the text box without changing their timings; widen the box if they become too small. Shared layout uses the same row positions in preview and export. Use the rendered check for exact font appearance.</p>
-            </details>
-            <label>Size <input id="size" type="range" min="2" max="12" step=".25" value="5"></label>
-            <div class="row colorTriple">
-              <label>Text <input id="color" type="color" value="#ffffff"></label>
-              <label>Highlight <input id="highlight" type="color" value="#ffdc55"></label>
-              <label>Stroke <input id="outline_color" type="color" value="#000000"></label>
-            </div>
-            <label>Outline <input id="outline" type="range" min="0" max="5" step=".25" value="2"></label>
-            <div class="row" style="align-items:flex-end;gap:8px;">
-              <label style="flex:1;">Drop shadow <input id="shadow" type="range" min="0" max="6" step="0.5" value="0"></label>
-              <label style="width:82px;">Shadow <input id="shadow_color" type="color" value="#000000"></label>
-            </div>
-            <label>Vertical pos <input id="position" type="range" min="10" max="95" step="1" value="85"></label>
-            <div class="backdropGroup">
-              <label><input id="background" type="checkbox"> Boxed caption backdrop</label>
-              <div class="row" style="align-items:flex-end;gap:8px;">
-                <label style="width:82px;">Pill color <input id="background_color" type="color" value="#0a0c14"></label>
-                <label style="flex:1;">Pill opacity (%) <input id="background_opacity" type="range" min="15" max="100" step="1" value="78"></label>
-              </div>
-            </div>
-            <label><input id="karaoke" type="checkbox"> Highlight current word</label>
-            <label><input id="cumulative" type="checkbox"> Cumulative karaoke</label>
-            <label><input id="word_pop" type="checkbox"> Active word pop (115%)</label>
-            <label><input id="word_box" type="checkbox"> Active-word highlight pill</label>
-            <div class="row" style="align-items:flex-end;gap:8px;">
-              <label style="flex:1;">Animation
-                <select id="animation">
-                  <option value="none">Instant (None)</option>
-                  <option value="fade">Smooth Fade</option>
-                  <option value="pop">Pop Entrance</option>
-                  <option value="bounce">Kinetic Bounce</option>
-                  <option value="blur_in">Focus Blur-In</option>
-                  <option value="slide_up">Slide Up</option>
-                  <option value="zoom_in">Zoom In</option>
-                  <option value="typewriter">Typewriter</option>
-                </select>
-              </label>
-              <button id="previewAnimBtn" type="button" title="Preview animation on current caption" style="padding:6px 12px;font-size:0.8rem;white-space:nowrap;margin-bottom:2px;background:rgba(10,132,255,0.18);border-color:rgba(10,132,255,0.45);color:#64b5f6;">▶ Preview</button>
-            </div>
-            <label>Neon glow <input id="glow" type="range" min="0" max="10" step="0.5" value="0"></label>
-            <div class="row">
-              <button id="saveStyle" type="button">Save style</button>
-              <button id="loadStyle" type="button">Use saved style</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </aside>
-  </div>
-
-  <!-- BOTTOM FULL-WIDTH CAPCUT MULTITRACK TIMELINE -->
-  <section class="capcutTimeline">
-    <div class="timelineToolbar">
-      <button id="add" class="primary" type="button">➕ Add Caption at Playhead</button>
-      <label>Shift all (s)<input id="shift" type="number" value="0" step=".1" style="width:68px;"></label>
-      <button id="shiftAll" type="button">Shift</button>
-      <label><input id="snapTimeline" type="checkbox" checked> 🧲 Snap to Beats</label>
-      <div class="zoomControls" style="margin-left:auto;display:flex;align-items:center;gap:6px;">
-        <button type="button" id="zoomOutBtn" class="zoomBtn" title="Zoom Out (−)">−</button>
-        <label style="display:flex;align-items:center;gap:4px;font-size:11px;">🔍 <input id="zoom" type="range" min="1" max="20" value="1" style="width:75px;"></label>
-        <button type="button" id="zoomInBtn" class="zoomBtn" title="Zoom In (+)">+</button>
-        <button type="button" id="zoomFitBtn" class="zoomBtn fitBtn" title="Fit Entire Timeline to Screen">Fit</button>
+        <div id="stageVignette" hidden></div><canvas id="stageVisualizer" hidden></canvas>
+        <div id="guides" data-safe-mode="off" hidden><div class="safeZoneTop"></div><div class="safeZoneRight"></div><div class="safeZoneBottom"></div><div class="safeZoneLabel" id="safeZoneLabel"></div></div>
+        <div id="snapGuideX" class="snapGuideX" hidden></div><div id="snapGuideY" class="snapGuideY" hidden></div><div id="dragCoordHud" class="dragCoordHud" hidden></div>
+        <div id="stageSticker" hidden></div><div id="caption"></div><div id="captionHandle" title="Drag to change the text size" hidden></div><div id="empty">Getting your video ready…</div>
       </div>
     </div>
-    <div class="timelineTracksWrapper">
-      <div class="trackLabels" aria-hidden="true">
-        <div class="trackLabel rulerLabel">⏱ Time</div>
-        <div class="trackLabel">🎬 Clips</div>
-        <div class="trackLabel">🔊 Wave</div>
-        <div class="trackLabel">🎵 Mix</div>
-        <div class="trackLabel">💬 Lyrics</div>
-      </div>
-      <div id="timelineScroll">
-        <div id="timeline">
-          <canvas id="timelineRuler" height="22" aria-label="Timecode ruler"></canvas>
-          <div id="videoTrackLane" aria-label="Video and B-roll track"></div>
-          <canvas id="waveform"></canvas>
-          <div id="audioTrackLane" aria-label="Multi-track audio mix lane"></div>
-          <div id="blocks"></div>
-          <div id="playhead"><span id="playheadBadge" class="playheadBadge">0:00.00</span></div>
+    <p id="playingCaption" class="srOnly"></p>
+    <div class="transport">
+      <span id="time">0:00.00</span>
+      <button id="play" type="button" title="Space">Play</button>
+      <details class="menu up"><summary>View</summary><div class="menuPanel right">
+        <label class="field"><span>Speed</span><select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></label>
+        <label class="field"><span>Show what the app covers</span><select id="safePreset"><option value="off">Off</option><option value="tiktok">TikTok and Reels</option><option value="shorts">YouTube Shorts</option><option value="frame">10% margin</option></select></label>
+        <label class="check"><input id="loop" type="checkbox"><span>Repeat the selected line</span></label>
+        <input id="safe" type="checkbox" hidden>
+      </div></details>
+    </div>
+  </section>
+
+  <aside class="settingsPanel" aria-label="Settings">
+    <div class="panes">
+      <section class="dockPane style active" data-dock-pane="style" aria-label="Caption style">
+        <div class="paneHead"><h2>Caption style</h2></div>
+        <label class="field scope"><span>Change</span><select id="styleScope"><option value="all">Every line</option><option value="selected">Just the selected line</option></select></label>
+        <div class="presets">
+            <button type="button" data-preset="clean"><span class="presetSample">Aa</span><span class="presetName">Clean</span></button>
+            <button type="button" data-preset="hormozi_box"><span class="presetSample">Aa</span><span class="presetName">Yellow box</span></button>
+            <button type="button" data-preset="mrbeast_bold"><span class="presetSample">Aa</span><span class="presetName">Big yellow</span></button>
+            <button type="button" data-preset="karaoke"><span class="presetSample">Aa</span><span class="presetName">Sing along</span></button>
+            <button type="button" data-preset="frosted_vlog"><span class="presetSample">Aa</span><span class="presetName">Soft box</span></button>
+            <button type="button" data-preset="cinematic_clean"><span class="presetSample">Aa</span><span class="presetName">Cinema</span></button>
         </div>
-      </div>
+        <details><summary>More looks</summary>
+          <div class="presets">
+            <button type="button" data-preset="opus_emerald"><span class="presetSample">Aa</span><span class="presetName">Green box</span></button>
+            <button type="button" data-preset="holo_glass"><span class="presetSample">Aa</span><span class="presetName">Glass</span></button>
+            <button type="button" data-preset="sunset_glow"><span class="presetSample">Aa</span><span class="presetName">Sunset</span></button>
+            <button type="button" data-preset="neon_karaoke"><span class="presetSample">Aa</span><span class="presetName">Mint glow</span></button>
+            <button type="button" data-preset="cyberpunk_neon"><span class="presetSample">Aa</span><span class="presetName">Neon</span></button>
+            <button type="button" data-preset="cyber_mirror"><span class="presetSample">Aa</span><span class="presetName">Violet</span></button>
+            <button type="button" data-preset="bold_pop"><span class="presetSample">Aa</span><span class="presetName">Bold pop</span></button>
+            <button type="button" data-preset="minimalist_lyric"><span class="presetSample">Aa</span><span class="presetName">Quiet</span></button>
+            <button type="button" data-preset="bold"><span class="presetSample">Aa</span><span class="presetName">Impact</span></button>
+            <button type="button" data-preset="lyrics"><span class="presetSample">Aa</span><span class="presetName">Serif</span></button>
+          </div>
+          <div class="row"><button id="saveStyle" type="button">Save my look</button><button id="loadStyle" type="button">Use my look</button></div>
+        </details>
+        <label class="slide"><span>Size</span><input id="size" type="range" min="2" max="12" step="0.25" value="5"></label>
+        <label class="slide"><span>Height on video</span><input id="position" type="range" min="10" max="95" step="1" value="85"></label>
+        <label class="field"><span>Font</span><select id="font"><option>Montserrat</option><option>Roboto</option><option>Noto Sans KR</option><option>Oswald</option><option>Lobster</option><option>Bangers</option><option>Arial</option><option>Verdana</option><option>Georgia</option><option>Impact</option><option>Trebuchet MS</option></select></label>
+        <div class="swatches"><label class="swatch"><input id="color" type="color" value="#ffffff"><span>Text</span></label><label class="swatch"><input id="highlight" type="color" value="#ffdc55"><span>Sung word</span></label><label class="swatch"><input id="translation_color" type="color" value="#dddddd"><span>Translation</span></label></div>
+        <label class="check"><input id="karaoke" type="checkbox"><span>Light up each word as it is sung</span></label>
+        <div id="karaokeHelp" class="helpBox" hidden>
+          <p id="karaokeSummary" role="status"></p>
+          <button id="karaokeAll" type="button">Find the word timing</button>
+        </div>
+        <label class="field"><span>Animation</span><select id="animation"><option value="none">None</option><option value="fade">Fade</option><option value="pop">Pop</option><option value="bounce">Bounce</option><option value="blur_in">Blur in</option><option value="slide_up">Slide up</option><option value="zoom_in">Zoom in</option><option value="typewriter">Typewriter</option></select></label>
+        <details><summary>Translation size and spacing</summary>
+          <label class="slide"><span>Translation size</span><input id="translation_size" type="range" min="2" max="12" step="0.25" value="3.5"></label>
+          <label class="slide"><span>Gap between the two</span><input id="translation_gap" type="range" min="0" max="10" step="0.25" value="1.5"></label>
+          <label class="check"><input id="hide_duplicate_translation" type="checkbox" checked><span>Hide a translation that matches the original</span></label>
+        </details>
+        <details><summary>Outline, shadow and box</summary>
+          <label class="slide"><span>Outline</span><input id="outline" type="range" min="0" max="5" step="0.25" value="2"></label>
+          <label class="slide"><span>Shadow</span><input id="shadow" type="range" min="0" max="6" step="0.5" value="0"></label>
+          <label class="slide"><span>Glow</span><input id="glow" type="range" min="0" max="10" step="0.5" value="0"></label>
+          <label class="check"><input id="background" type="checkbox"><span>Box behind the text</span></label>
+          <label class="slide"><span>Box strength</span><input id="background_opacity" type="range" min="15" max="100" step="1" value="78"></label>
+          <label class="slide"><span>Box padding</span><input id="box_padding" type="range" min="0" max="4" step="0.1" value="1.2"></label>
+          <label class="slide"><span>Box roundness</span><input id="box_radius" type="range" min="0" max="2" step="0.1" value="0.3"></label>
+          <div class="swatches"><label class="swatch"><input id="outline_color" type="color" value="#000000"><span>Outline</span></label><label class="swatch"><input id="shadow_color" type="color" value="#000000"><span>Shadow</span></label><label class="swatch"><input id="background_color" type="color" value="#0a0c14"><span>Box</span></label></div>
+        </details>
+        <details><summary>Word effects</summary>
+          <label class="check"><input id="cumulative" type="checkbox"><span>Keep sung words lit</span></label>
+          <label class="check"><input id="word_pop" type="checkbox"><span>Make the sung word bigger</span></label>
+          <label class="check"><input id="word_box" type="checkbox"><span>Put a box on the sung word</span></label>
+        </details>
+        <details><summary>Position and spacing</summary>
+          <p class="hint">You can also drag the caption on the video.</p>
+          <button id="placeCaption" type="button">Place text on preview</button>
+          <label class="slide"><span>Left to right</span><input id="horizontal" type="range" min="2" max="98" step="1" value="50"></label>
+          <label class="slide"><span>Text width</span><input id="box_width" type="range" min="20" max="96" step="1" value="88"></label>
+          <label class="slide"><span>Line spacing</span><input id="line_spacing" type="range" min="0.8" max="2.5" step="0.05" value="1.2"></label>
+          <label class="slide"><span>Letter spacing</span><input id="letter_spacing" type="range" min="0" max="1" step="0.02" value="0"></label>
+          <label class="field"><span>Align</span><select id="alignment"><option value="left">Left</option><option value="center" selected>Centre</option><option value="right">Right</option></select></label>
+          <div hidden><input id="layout_enabled" type="checkbox"></div>
+        </details>
+        <div class="row"><label class="btn">Add a font<input id="fontUploadInput" type="file" accept=".ttf,.otf"></label><button id="clearLineStyle" type="button">Reset this line</button></div>
+        <details id="timingTools" data-line-tools><summary>Timing of the selected line</summary>
+          <div class="two"><label class="field"><span>Starts (s)</span><input id="start" type="number" min="0" step=".01"></label><label class="field"><span>Ends (s)</span><input id="end" type="number" min="0" step=".01"></label></div>
+          <div class="row"><button id="setStart" type="button" title="[">Start here</button><button id="setEnd" type="button" title="]">End here</button></div>
+          <p id="lineReview" class="hint"></p>
+          <div id="wordLane" aria-label="Word timing blocks"></div>
+          <details><summary>Type exact word times</summary><div id="words"></div></details>
+          <div class="row"><button id="karaokeLine" type="button">Find word timing</button><button id="estimateWords" type="button">Space evenly</button><button id="markReviewed" type="button">Looks right</button></div>
+        </details>
+        <details><summary>Word timing for the whole song</summary>
+          <label class="field"><span>Sung in</span><select id="karaokeLanguage"><option value="auto">Detect per line</option><option value="en-el">Greek + English</option><option value="ko-el">Korean + Greek</option><option value="en-ko">Korean + English</option><option value="en-fr">French + English</option><option value="en-fr-ko">English + French + Korean</option>{% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+          <div class="row"><button id="karaokeReview" type="button">Retry unsure lines</button><button id="karaokeResume" type="button">Continue where it stopped</button><button id="estimateMissing" type="button">Space the rest evenly</button><button id="restoreKaraoke" type="button">Go back to before</button></div>
+          <p id="timingNote" class="hint"></p>
+        </details>
+      </section>
+      <section class="dockPane " data-dock-pane="video" id="compositionDialog" aria-label="Video">
+        <div class="paneHead"><h2>Video</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <div class="group"><h3>Shape</h3><div id="stageRatioGroup" class="seg" role="group" aria-label="Video shape"><button type="button" data-shape-pill="portrait">9:16</button><button type="button" data-shape-pill="landscape">16:9</button><button type="button" data-shape-pill="square">1:1</button></div></div>
+        <div class="group style"><h3>Filter</h3><div class="filters"><button type="button" data-filter-pill="none">None</button><button type="button" data-filter-pill="warm">Golden hour</button><button type="button" data-filter-pill="cool">Cool</button><button type="button" data-filter-pill="teal_orange">Teal, orange</button><button type="button" data-filter-pill="vintage">Vintage</button><button type="button" data-filter-pill="dramatic">Dramatic</button><button type="button" data-filter-pill="beauty">Soft skin</button><button type="button" data-filter-pill="dreamy">Dreamy</button><button type="button" data-filter-pill="vhs">VHS</button><button type="button" data-filter-pill="cyberpunk">Cyberpunk</button><button type="button" data-filter-pill="vaporwave">Vaporwave</button><button type="button" data-filter-pill="bling">Sparkle</button><button type="button" data-filter-pill="fisheye">Fisheye</button><button type="button" data-filter-pill="noir">Noir</button><button type="button" data-filter-pill="bw">Black, white</button><button type="button" data-filter-pill="sepia">Sepia</button></div><div hidden><select id="video_filter"><option value="none">None</option><option value="warm">Golden hour</option><option value="cool">Cool</option><option value="teal_orange">Teal, orange</option><option value="vintage">Vintage</option><option value="dramatic">Dramatic</option><option value="beauty">Soft skin</option><option value="dreamy">Dreamy</option><option value="vhs">VHS</option><option value="cyberpunk">Cyberpunk</option><option value="vaporwave">Vaporwave</option><option value="bling">Sparkle</option><option value="fisheye">Fisheye</option><option value="noir">Noir</option><option value="bw">Black, white</option><option value="sepia">Sepia</option></select><select id="comp_shape"><option value="portrait">9:16</option><option value="landscape">16:9</option><option value="square">1:1</option></select></div></div>
+        <div class="group"><h3>Clips</h3>
+          <div id="sequenceBar">
+            <div id="sequenceList" aria-label="Video clips in order"></div>
+            <div class="row"><button type="button" data-dock="stock">Add a clip</button><button id="splitClip" type="button" title="Ctrl+B">Split clip here</button></div>
+            <details><summary>Clip timing and transitions</summary>
+              <div class="two"><label class="field"><span>Between clips</span><select id="comp_sequence_transition"><option value="none">Cut</option><option value="fade">Dissolve</option><option value="fadeblack">Fade to black</option><option value="fadewhite">Flash white</option><option value="slideleft">Slide left</option><option value="slideright">Slide right</option><option value="circlecrop">Circle</option><option value="wipeleft">Wipe left</option><option value="wiperight">Wipe right</option></select></label><label class="field"><span>Seconds</span><input id="comp_sequence_transition_duration" type="number" min="0.1" max="2" step="0.1" value="0.5"></label></div>
+              <div class="row"><button id="seqSyncBeats" type="button">Cut on the beat</button><button id="seqEvenSplit" type="button">Same length each</button></div>
+              <label class="check"><input id="comp_loop" type="checkbox"><span>Repeat the clips until the sound ends</span></label>
+            </details>
+          </div>
+        </div>
+        <details><summary>Picture</summary>
+          <label class="field"><span>Fit</span><select id="comp_fit"><option value="fill">Fill the frame</option><option value="fit">Show the whole picture</option></select></label>
+          <label class="slide"><span>Brightness</span><input id="comp_brightness" type="range" min="-0.5" max="0.5" step="0.05" value="0"></label><label class="slide"><span>Contrast</span><input id="comp_contrast" type="range" min="0.5" max="2" step="0.05" value="1"></label><label class="slide"><span>Colour strength</span><input id="comp_saturation" type="range" min="0" max="3" step="0.1" value="1"></label><label class="slide"><span>Blur</span><input id="comp_blur" type="range" min="0" max="30" step="1" value="0"></label><label class="slide"><span>Darken</span><input id="comp_dim" type="range" min="0" max="1" step="0.05" value="0"></label>
+          <div class="swatches"><label class="swatch"><input id="comp_overlay" type="color" value="#000000"><span>Tint</span></label></div><label class="slide"><span>Tint strength</span><input id="comp_opacity" type="range" min="0" max="1" step="0.05" value="0"></label>
+          <div class="style"><label class="check"><input id="vignette" type="checkbox"><span>Dark edges</span></label><label class="slide"><span>Film grain</span><input id="film_grain" type="range" min="0" max="30" step="1" value="0"></label><label class="slide"><span>Sharpen</span><input id="sharpen" type="range" min="0" max="2" step="0.1" value="0"></label><label class="slide"><span>Glitch</span><input id="chromatic" type="range" min="0" max="10" step="1" value="0"></label></div>
+        </details>
+        <details><summary>Movement and speed</summary>
+          <label class="slide"><span>Speed</span><input id="comp_background_speed" type="range" min="0.25" max="2" step="0.05" value="1"></label><label class="slide"><span>Slow zoom</span><input id="comp_zoom" type="range" min="0" max="0.2" step="0.01" value="0"></label>
+          <label class="slide"><span>Centre, left to right</span><input id="comp_x" type="range" min="0" max="100" step="1" value="50"></label><label class="slide"><span>Centre, up and down</span><input id="comp_y" type="range" min="0" max="100" step="1" value="50"></label><label class="slide"><span>Move to, left to right</span><input id="comp_keyframe_end_x" type="range" min="0" max="100" step="1" value="50"></label><label class="slide"><span>Move to, up and down</span><input id="comp_keyframe_end_y" type="range" min="0" max="100" step="1" value="50"></label>
+          <div class="two"><label class="field"><span>Fade in (s)</span><input id="comp_transition_in" type="number" min="0" max="10" step="0.1"></label><label class="field"><span>Fade out (s)</span><input id="comp_transition_out" type="number" min="0" max="10" step="0.1"></label><label class="field"><span>Skip first (s)</span><input id="comp_background_start" type="number" min="0" step=".01"></label><label class="field"><span>Use only (s)</span><input id="comp_background_duration" type="number" min="0" step=".01"></label></div>
+        </details>
+        <details><summary>Replace the video</summary>
+          <label class="field"><span>With a file</span><input id="compBackground" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
+          <label class="field"><span>With one of my downloads</span><select id="compLibrary"><option value="">Keep this one</option></select></label>
+          <div class="swatches"><label class="swatch"><input id="comp_color" type="color" value="#141526"><span>Colour</span></label></div><label class="check"><input id="compClear" type="checkbox"><span>Use a plain colour instead</span></label>
+          <p id="compStockNotice" class="hint" hidden></p>
+        </details>
+        <p id="compositionSummary" class="hint"></p><p id="compositionAssets" class="hint"></p>
+        <div hidden><select id="comp_video_filter"><option value="none">None</option><option value="warm">Golden hour</option><option value="cool">Cool</option><option value="teal_orange">Teal, orange</option><option value="vintage">Vintage</option><option value="dramatic">Dramatic</option><option value="beauty">Soft skin</option><option value="dreamy">Dreamy</option><option value="vhs">VHS</option><option value="cyberpunk">Cyberpunk</option><option value="vaporwave">Vaporwave</option><option value="bling">Sparkle</option><option value="fisheye">Fisheye</option><option value="noir">Noir</option><option value="bw">Black, white</option><option value="sepia">Sepia</option></select><input id="comp_vignette" type="checkbox"><input id="comp_film_grain" type="number" value="0"><input id="comp_sharpen" type="number" value="0"><input id="comp_chromatic" type="number" value="0"><input id="comp_noise_cancel" type="checkbox"><input id="comp_voice_isolation" type="checkbox"><select id="comp_audio_effect"><option value="none">None</option><option value="slowed_reverb">Slowed and reverb</option><option value="nightcore">Nightcore</option><option value="vocal_remover">Remove vocals</option><option value="echo">Echo</option><option value="concert_hall">Concert hall</option><option value="studio_vocal">Studio vocal</option><option value="lofi_radio">Old radio</option><option value="bass_boost">Bass boost</option><option value="chorus">Chorus</option></select></div>
+      </section>
+      <section class="dockPane " data-dock-pane="audio" aria-label="Sound">
+        <div class="paneHead"><h2>Sound</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <div class="group" id="multiAudioCard"><h3>Music</h3>
+          <p id="activeMusicBadge" class="hint"></p>
+          <div class="row"><label class="btn">Choose a song<input id="musicFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm"></label><button id="auditionMusicBtn" type="button" disabled>Play song</button><button id="clearMusicBtn" type="button" hidden>Remove</button></div>
+          <label class="field"><span>Or one of my downloads</span><select id="musicLibrary"><option value="">Choose…</option></select></label>
+          <label class="slide"><span>Music volume</span><input id="mixerMusicVolRange" type="range" min="0" max="2" step="0.05" value="0.35"><span id="mixerMusicVolVal" class="rangeVal">35%</span></label>
+          <label class="check"><input id="comp_music_ducking" type="checkbox" checked><span>Quieter while someone sings or talks</span></label>
+          <details><summary>Music start, length and fades</summary>
+            <div class="two"><label class="field"><span>Appears at (s)</span><input id="comp_music_offset" type="number" min="0" max="600" step="0.1" value="0"></label><label class="field"><span>Skip first (s)</span><input id="comp_music_start" type="number" min="0" step=".1" value="0"></label><label class="field"><span>Play for (s), 0 = all</span><input id="comp_music_duration" type="number" min="0" step=".1" value="0"></label><span></span><label class="field"><span>Fade in (s)</span><input id="comp_music_fade_in" type="number" min="0" max="60" step="0.1" value="0"></label><label class="field"><span>Fade out (s)</span><input id="comp_music_fade_out" type="number" min="0" max="60" step="0.1" value="0"></label></div>
+            <label class="check"><input id="comp_music_loop" type="checkbox" checked><span>Repeat if it is shorter than the video</span></label>
+          </details>
+          <audio id="liveMusicAudio" preload="auto" hidden></audio>
+          <div hidden><input id="comp_music_volume" type="number" value="0.35" step="0.05"><input id="comp_volume" type="number" value="1" step="0.05"><input id="comp_background_volume" type="number" value="0" step="0.05"><span id="liveMusicPreviewBadge"></span></div>
+        </div>
+        <div class="group"><h3>Main sound</h3>
+          <label class="slide"><span>Volume</span><input id="mixerMainVolRange" type="range" min="0" max="2" step="0.05" value="1"><span id="mixerMainVolVal" class="rangeVal">100%</span></label>
+          <label class="slide"><span>Sound of added clips</span><input id="mixerClipVolRange" type="range" min="0" max="2" step="0.05" value="0"><span id="mixerClipVolVal" class="rangeVal">0%</span></label>
+          <div class="style"><label class="field"><span>Effect</span><select id="audio_effect"><option value="none">None</option><option value="slowed_reverb">Slowed and reverb</option><option value="nightcore">Nightcore</option><option value="vocal_remover">Remove vocals</option><option value="echo">Echo</option><option value="concert_hall">Concert hall</option><option value="studio_vocal">Studio vocal</option><option value="lofi_radio">Old radio</option><option value="bass_boost">Bass boost</option><option value="chorus">Chorus</option></select></label><label class="check"><input id="noise_cancel" type="checkbox"><span>Reduce noise</span></label><label class="check"><input id="voice_isolation" type="checkbox"><span>Bring out the voice</span></label></div>
+          <p class="hint">You hear effects in the exported video, not in this preview.</p>
+          <details><summary>Trim, fade or replace</summary>
+            <div class="two"><label class="field"><span>Start (s)</span><input id="comp_start" type="number" min="0" step=".01"></label><label class="field"><span>End (s)</span><input id="comp_end" type="number" min="0.1" step=".01"></label><label class="field"><span>Fade in (s)</span><input id="comp_fade_in" type="number" min="0" max="60" step="0.1"></label><label class="field"><span>Fade out (s)</span><input id="comp_fade_out" type="number" min="0" max="60" step="0.1"></label><label class="field"><span>Delay (s)</span><input id="comp_offset" type="number" min="0" max="120" step="0.01"></label></div>
+            <label class="check"><input id="comp_ducking" type="checkbox"><span>Lower the clips under the main sound</span></label>
+            <label class="field"><span>Replace with a file</span><input id="compAudio" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm"></label>
+          </details>
+        </div>
+        <details class="style"><summary>Sound bars on the video</summary>
+          <label class="check"><input id="visualizer" type="checkbox"><span>Show sound bars</span></label>
+          <div class="two"><label class="field"><span>Look</span><select id="visualizer_style"><option value="spectrum">Animated bars</option><option value="waveform">Line</option><option value="mirror">Mirror</option><option value="pulse">Pulse</option></select></label><label class="field"><span>Place</span><select id="visualizer_position"><option value="bottom">Bottom</option><option value="center">Middle</option><option value="top">Top</option></select></label></div>
+          <label class="slide"><span>Height</span><input id="visualizer_height" type="range" min="10" max="40" step="1" value="18"></label><label class="slide"><span>Sensitivity</span><input id="visualizer_sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+          <div class="swatches"><label class="swatch"><input id="visualizer_color" type="color" value="#bba6ff"><span>Colour</span></label></div>
+        </details>
+      </section>
+      <section class="dockPane " data-dock-pane="stock" id="stockDialog" aria-label="Add a clip">
+        <div class="paneHead"><h2>Add a clip</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <p id="stockStatus" class="hint" role="status"></p>
+        <div class="group"><label class="btn big">Choose files<input id="seqUploadInput" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
+          <label class="field"><span>From my downloads</span><select id="seqLibrarySelect"><option value="">Choose…</option></select></label>
+          <label class="field"><span>From a TikTok, Instagram or YouTube link</span><span class="row nowrap"><input id="grabClipUrl" type="url" maxlength="500" placeholder="Paste the link"><button id="grabClipBtn" type="button">Get it</button></span></label></div>
+        <div class="group"><h3>Free videos</h3>
+          <div class="row nowrap"><input id="stockQuery" type="search" maxlength="100" placeholder="Search, for example rain" aria-label="Search free videos"><button id="stockSearch" type="button">Search</button></div>
+          <details><summary>Where to search</summary>
+            <div class="two"><label class="field"><span>Site</span><select id="stockProvider"><option value="mixkit">Mixkit</option><option value="youtube">YouTube Shorts</option><option value="pixabay">Pixabay (free key)</option><option value="pexels">Pexels (free key)</option></select></label><label class="field"><span>Type</span><select id="stockKind"><option value="video">Videos</option><option value="image">Photos</option></select></label><label class="field"><span>Shape</span><select id="stockOrientation"><option value="portrait">9:16</option><option value="landscape">16:9</option><option value="square">1:1</option><option value="all">Any</option></select></label><label class="field"><span>Longest (s)</span><input id="stockMaxDuration" type="number" min="0" max="600" step="5" value="60"></label></div>
+            <details id="stockKeyDetails"><summary id="stockKeySummary">API key</summary><p class="hint">Get a free key at <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener noreferrer">pixabay.com/api/docs</a>.</p><div class="row nowrap"><input id="stockApiKey" type="password" maxlength="200" aria-label="API key"><button id="saveStockKey" type="button">Save key</button></div></details>
+          </details>
+          <div id="stockResults" class="stockGrid" aria-label="Free videos"></div></div>
+      </section>
+      <section class="dockPane " data-dock-pane="title" aria-label="Title">
+        <div class="paneHead"><h2>Title</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <label class="field"><span>Text</span><input id="comp_title_text" type="text" maxlength="120" placeholder="Song name, artist…"></label>
+        <label class="field"><span>Show for (s)</span><input id="comp_title_duration" type="number" min="0" max="15" step="0.5"></label>
+        <p class="hint">The title appears at the start of the video, in your caption font.</p>
+      </section>
+      <section class="dockPane " data-dock-pane="stickers" aria-label="Sticker">
+        <div class="paneHead"><h2>Sticker</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <p id="activeStickerNotice" class="hint"></p>
+        <div class="emojis"><button type="button" class="emojiBtn" data-emoji="🕶️">🕶️</button><button type="button" class="emojiBtn" data-emoji="👑">👑</button><button type="button" class="emojiBtn" data-emoji="😇">😇</button><button type="button" class="emojiBtn" data-emoji="🐶">🐶</button><button type="button" class="emojiBtn" data-emoji="🐱">🐱</button><button type="button" class="emojiBtn" data-emoji="💖">💖</button><button type="button" class="emojiBtn" data-emoji="🎭">🎭</button><button type="button" class="emojiBtn" data-emoji="🐰">🐰</button><button type="button" class="emojiBtn" data-emoji="🔥">🔥</button><button type="button" class="emojiBtn" data-emoji="✨">✨</button><button type="button" class="emojiBtn" data-emoji="💃">💃</button><button type="button" class="emojiBtn" data-emoji="💯">💯</button><button type="button" class="emojiBtn" data-emoji="⚡">⚡</button><button type="button" class="emojiBtn" data-emoji="🎧">🎧</button><button type="button" class="emojiBtn" data-emoji="🚀">🚀</button><button type="button" class="emojiBtn" data-emoji="🪩">🪩</button><button type="button" class="emojiBtn" data-emoji="⭐">⭐</button><button type="button" class="emojiBtn" data-emoji="🎉">🎉</button></div>
+        <div class="row"><label class="btn">Use my picture<input id="stickerFile" type="file" accept=".png,.gif,.webp,.jpg,.jpeg"></label><button id="clearStickerBtn" type="button">Remove</button></div>
+        <label class="slide"><span>Size</span><input id="comp_sticker_scale" type="range" min="5" max="100" step="1" value="25"></label><label class="slide"><span>Left to right</span><input id="comp_sticker_x" type="range" min="0" max="100" step="1" value="85"></label><label class="slide"><span>Up and down</span><input id="comp_sticker_y" type="range" min="0" max="100" step="1" value="15"></label><label class="slide"><span>Opacity</span><input id="comp_sticker_opacity" type="range" min="10" max="100" step="1" value="100"></label>
+        <div class="two"><label class="field"><span>Appears at (s)</span><input id="comp_sticker_start" type="number" min="0" max="1200" step="0.1" value="0"></label><label class="field"><span>Stays for (s)</span><input id="comp_sticker_duration" type="number" min="0" max="1200" step="0.1" value="3"></label><label class="field"><span>Animation</span><select id="comp_sticker_anim"><option value="pop">Pop</option><option value="fade">Fade</option><option value="slide">Slide down</option><option value="none">None</option></select></label><label class="field"><span>Fade (s)</span><input id="comp_sticker_fade" type="number" min="0" max="3" step="0.1" value="0.2"></label></div>
+        <div class="row nowrap"><select id="snapTarget" aria-label="Where on the face"><option value="head">On the head</option><option value="eyes">On the eyes</option><option value="center">On the face</option></select><button id="snapToFaceBtn" type="button">Put on the face</button></div>
+        <p id="snapFaceStatus" class="hint"></p>
+      </section>
+      <section class="dockPane " data-dock-pane="broll" aria-label="Picture on top">
+        <div class="paneHead"><h2>Picture on top</h2><button type="button" class="quiet" data-dock="style">Done</button></div>
+        <label class="btn big">Choose a picture or clip<input id="compBroll" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
+        <label class="field"><span>Or one of my downloads</span><select id="compBrollLibrary"><option value="">Keep current</option></select></label>
+        <label class="slide"><span>Size</span><input id="comp_broll_scale" type="range" min="20" max="100" step="5" value="100"></label><label class="slide"><span>Left to right</span><input id="comp_broll_x" type="range" min="0" max="100" step="1" value="50"></label><label class="slide"><span>Up and down</span><input id="comp_broll_y" type="range" min="0" max="100" step="1" value="50"></label><label class="slide"><span>Opacity</span><input id="comp_broll_opacity" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+        <div class="two"><label class="field"><span>Appears at (s)</span><input id="comp_broll_start" type="number" min="0" step=".1"></label><label class="field"><span>Stays for (s)</span><input id="comp_broll_duration" type="number" min="0" step=".1"></label><label class="field"><span>Fade (s)</span><input id="comp_broll_fade" type="number" min="0" max="5" step="0.1"></label></div>
+        <label class="check"><input id="compClearBroll" type="checkbox"><span>Remove it from the video</span></label>
+      </section>
+    </div>
+    <div id="applyBar" hidden><p>Your video has changes to put in.</p><div class="row nowrap"><button id="applyComposition" type="button" class="primary">Update video</button><button id="resetCompositionDraft" type="button">Undo them</button></div></div>
+  </aside>
+
+  <section class="timelinePanel" aria-label="Timeline">
+    <div class="timelineBar">
+      <details class="menu up"><summary class="addBtn">+ Add</summary><div class="menuPanel left">
+        <button id="add" type="button">Caption here</button><button type="button" data-dock="stock">Video clip</button><button type="button" data-dock="audio">Music</button><button type="button" data-dock="title">Title</button><button type="button" data-dock="stickers">Sticker</button><button type="button" data-dock="broll">Picture on top</button>
+      </div></details>
+      <button id="splitHere" type="button" class="quiet" title="Splits the selected caption or clip at the red line">Split</button>
+      <button id="deleteHere" type="button" class="quiet">Delete</button>
+      <span class="grow"></span>
+      <label class="check"><input id="snapTimeline" type="checkbox" checked><span>Snap to beat</span></label>
+      <button id="zoomFitBtn" type="button" class="quiet">Show all</button>
+      <button id="zoomOutBtn" type="button" class="quiet" aria-label="Zoom out">−</button><input id="zoom" type="range" min="1" max="20" step=".5" value="1" aria-label="Zoom"><button id="zoomInBtn" type="button" class="quiet" aria-label="Zoom in">+</button>
+    </div>
+    <div class="tracks">
+      <div class="trackLabels" aria-hidden="true"><span class="ruler"></span><span>Original</span><span>Translation</span><span>Video</span><span id="extrasLabel" hidden>On top</span><span>Sound</span><span id="musicLabel">Music</span></div>
+      <div id="timelineScroll"><div id="timeline">
+        <canvas id="timelineRuler" height="22" aria-label="Time ruler"></canvas>
+        <div id="blocks" class="lane"></div><div id="trBlocks" class="lane"></div>
+        <div id="videoTrackLane" class="lane"></div><div id="extrasLane" class="lane" hidden></div>
+        <div id="soundLane" class="lane"><canvas id="waveform" height="36"></canvas></div>
+        <div id="audioTrackLane" class="lane"></div>
+        <div id="playhead"><span id="playheadBadge"></span></div>
+      </div></div>
     </div>
   </section>
 </main>
 
+<dialog id="songDialog"><h2>Start from a song</h2><p class="dialogStatus" role="status"></p>
+  <label class="field"><span>Song</span><input id="songFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+  <label class="field"><span>Shape</span><select id="songShape"><option value="portrait">9:16, for TikTok and Reels</option><option value="square">1:1, square</option><option value="landscape">16:9, for YouTube</option></select></label>
+  <label class="field"><span>Picture or video behind the lyrics (you can add it later)</span><input id="songBackground" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
+  <label class="field"><span>Or one of my downloads</span><select id="songLibrary"><option value="">Plain colour</option></select></label>
+  <div class="swatches"><label class="swatch"><input id="songColor" type="color" value="#141526"><span>Background colour</span></label></div><label class="check"><input id="songVisualizer" type="checkbox"><span>Show sound bars</span></label>
+  <div class="row end"><button id="cancelSong" type="button">Cancel</button><button id="createSong" type="button" class="primary">Create</button></div></dialog>
+
+<dialog id="lyricsDialog"><h2>Paste your lyrics</h2><p class="dialogStatus" role="status"></p>
+  <textarea id="lyrics" rows="11" maxlength="50000" placeholder="One caption per line" aria-label="Lyrics"></textarea>
+  <label class="field"><span>Sung in</span><select id="alignLanguage"><option value="auto">Detect the language</option><option value="en-el">Greek + English</option><option value="ko-el">Korean + Greek</option><option value="en-ko">Korean + English</option><option value="en-fr">French + English</option><option value="en-fr-ko">English + French + Korean</option>{% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+  <details><summary>More options</summary>
+    <div class="two"><label class="field"><span>Only from (s)</span><input id="alignStart" type="number" min="0" step=".01"></label><label class="field"><span>To (s)</span><input id="alignEnd" type="number" min="0" step=".01"></label></div>
+    <div class="row"><button id="useCurrentLyrics" type="button">Load my captions here</button><button id="clearLyricsDraft" type="button">Clear</button><button id="resumeLyrics" type="button">Continue a stopped match</button><button id="reviewLyrics" type="button" hidden>See the last result</button><button id="applyLyrics" type="button">Space lines evenly, no listening</button></div>
+  </details>
+  <div class="row end"><button id="cancelLyrics" type="button">Cancel</button><button id="correctLyrics" type="button" class="hasLines" title="Keeps the timing you have and replaces the words">Only fix the words</button><button id="alignLyrics" type="button" class="primary">Match to the singing</button></div></dialog>
+
+<dialog id="translationPanel"><h2>Translation options</h2><p class="dialogStatus" role="status"></p>
+  <label class="field"><span>What is it about? (optional)</span><textarea id="translationNotes" rows="3" maxlength="4000" placeholder="A breakup song, sung to a friend"></textarea></label>
+  <label class="field"><span>Names and words to translate a certain way (optional)</span><textarea id="translationGlossary" rows="3" maxlength="4000"></textarea></label>
+  <label class="field"><span>Translator on this PC</span><select id="translationModel"><option value="">Choose the best one for me</option></select></label>
+  <p id="translationSetupHint" class="hint">Your lyrics stay on this computer.</p>
+  <div class="row"><button id="setupTranslationModel" type="button">Set up a translator</button><button id="findTranslationModels" type="button">Look again</button><button id="resumeTranslation" type="button">Continue a stopped translation</button></div>
+  <div class="row end"><button id="closeTranslationPanel" type="button" class="primary">Done</button></div></dialog>
+
+<dialog id="exportDialog"><h2>Export</h2><p class="dialogStatus" role="status"></p>
+  <div id="exportDone" hidden><strong>Your video is ready</strong><a id="exportedLink" class="btn" download>Save video</a></div>
+  <label class="field"><span>Quality</span><select id="renderQuality"><option value="standard">Standard</option><option value="high">High</option><option value="60fps">60 fps</option><option value="4k">4K (enlarges smaller videos)</option><option value="draft">Quick draft, 720p</option></select></label>
+  <label class="check"><input id="renderCpu" type="checkbox"><span>Use the processor instead of the graphics card (slower)</span></label>
+  <div class="row"><button id="export" type="button" class="primary big">Export video</button><button id="renderCheck" type="button">Try 5 seconds first</button></div>
+  <h3>Subtitle files</h3>
+  <div class="row"><button id="srt" type="button">Original</button><button id="translationSrt" type="button">Translation</button><button id="bilingualSrt" type="button">Both</button><button id="styledAss" type="button">With the style (ASS)</button></div>
+  <div id="pastExports" hidden><h3>Exported videos</h3><div id="exportFolder" class="row nowrap" hidden><p id="exportPath" class="hint grow"></p><button id="openExportFolder" type="button">Open folder</button></div><div id="downloads"></div></div>
+  <div class="row end"><button id="closeExport" type="button">Close</button></div></dialog>
+
 <dialog id="renderDialog">
-  <h2>Rendered 5-Second Check</h2>
+  <h2>5-second try-out</h2>
   <video id="renderVideo" controls></video>
   <div class="row"><button id="closeRender" type="button">Close preview</button></div>
 </dialog>
-<dialog id="shortcutsDialog" class="apple-modal">
-  <div class="dialogHeader">
-    <h2 style="font-size:16px;font-weight:700;margin:0;display:flex;align-items:center;gap:8px;">
-      <span>⌨️</span> Studio Keyboard Shortcuts
-    </h2>
-    <button type="button" id="closeShortcuts" class="dialogCloseBtn" aria-label="Close dialog">✕</button>
-  </div>
-  <div class="shortcutsGrid">
-    <div class="shortcutRow"><kbd>Space</kbd><span>Play / Pause Video</span></div>
-    <div class="shortcutRow"><kbd>[</kbd> / <kbd>]</kbd><span>Set Line Start / End to Playhead</span></div>
-    <div class="shortcutRow"><kbd>S</kbd><span>Split Caption Line at Playhead</span></div>
-    <div class="shortcutRow"><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd><span>Prev / Next Caption Line</span></div>
-    <div class="shortcutRow"><kbd>G</kbd><span>Cycle Safe-Zone HUD</span></div>
-    <div class="shortcutRow"><kbd>Ctrl</kbd> + <kbd>B</kbd><span>Split Clip at Playhead</span></div>
-    <div class="shortcutRow"><kbd>Ctrl</kbd> + <kbd>Z</kbd><span>Undo Last Action</span></div>
-    <div class="shortcutRow"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd><span>Redo Action</span></div>
-    <div class="shortcutRow"><kbd>←</kbd> / <kbd>→</kbd><span>Step 0.1s (Frame Step)</span></div>
-    <div class="shortcutRow"><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd><span>Jump 1.0s</span></div>
-    <div class="shortcutRow"><kbd>Delete</kbd> / <kbd>Backspace</kbd><span>Delete Selected Caption</span></div>
-    <div class="shortcutRow"><kbd>L</kbd><span>Toggle Line Loop</span></div>
-    <div class="shortcutRow"><kbd>Esc</kbd><span>Close Any Dialog</span></div>
-  </div>
-  <div style="margin-top:16px;text-align:right;">
-    <button type="button" id="shortcutsConfirm" class="primary" style="padding:6px 16px;border-radius:10px;">Got it</button>
-  </div>
-</dialog>
+<dialog id="shortcutsDialog"><h2>Keyboard shortcuts</h2><dl class="keys"><dt>Space</dt><dd>Play or pause</dd><dt>S</dt><dd>Split the selected caption at the red line</dd><dt>[ and ]</dt><dd>Start or end the line at the red line</dd><dt>Alt + ↑ ↓</dt><dd>Previous or next line</dd><dt>← →</dt><dd>Move 0.1 seconds (with Shift, 1 second)</dd><dt>Ctrl + B</dt><dd>Split the video clip</dd><dt>Ctrl + wheel</dt><dd>Zoom the timeline</dd><dt>Enter</dt><dd>While typing: go to the next line</dd><dt>Delete</dt><dd>Delete the selected line</dd><dt>L</dt><dd>Repeat the selected line</dd><dt>G</dt><dd>Show what TikTok, Reels or Shorts cover</dd><dt>Ctrl + Z</dt><dd>Undo (with Shift, redo)</dd></dl><div class="row end"><button type="button" id="closeShortcuts" class="primary">Close</button></div></dialog>
 <dialog id="lyricReviewDialog" aria-labelledby="lyricReviewTitle" class="lyricReviewDialog">
   <h2 id="lyricReviewTitle">Review your lyrics</h2>
   <p id="lyricReviewSummary"></p>
@@ -1146,7 +395,7 @@
   </div>
 </dialog>
 <dialog id="exportGuardDialog" class="apple-modal exportGuard" aria-labelledby="exportGuardTitle">
-  <div class="exportGuardIcon" aria-hidden="true">⚠</div>
+  
   <h2 id="exportGuardTitle">Lines need review</h2>
   <p id="exportGuardSummary" class="exportGuardSummary"></p>
   <ul id="exportGuardRows" class="exportGuardRows"></ul>
@@ -1156,11 +405,6 @@
     <button id="exportGuardSkip" type="button">Export without them</button>
     <button id="exportGuardKeep" type="button" class="primary">Keep all</button>
   </div>
-</dialog>
-<dialog id="translationReviewDialog" class="lyricReviewDialog" aria-labelledby="translationReviewTitle">
-<h2 id="translationReviewTitle">Review translation</h2><p>Check meaning and naturalness. Edit the proposed wording before applying. Original lyrics and timings stay unchanged.</p>
-<div id="translationReviewRows"></div><p class="dialogStatus" role="status"></p>
-<div class="row"><button id="closeTranslationReview" type="button">Review later</button><button id="discardTranslationReview" type="button">Discard proposal</button><button id="applyTranslationReview" type="button" class="primary">Apply translations</button></div>
 </dialog>
 </body>
 </html>

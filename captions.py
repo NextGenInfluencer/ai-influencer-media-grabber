@@ -1703,9 +1703,11 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
             for path in root.glob('*/project.json'):
                 try:
                     d = json.loads(path.read_text(encoding='utf-8'))
-                    result.append(dict(id=d['id'], name=d['name'], origin_path=d.get('origin_path', '')))
+                    result.append(dict(id=d['id'], name=d['name'], origin_path=d.get('origin_path', ''),
+                                       lines=len(d.get('cues', [])), updated=path.stat().st_mtime))
                 except (OSError, ValueError, KeyError):
                     pass
+        result.sort(key=lambda p: p['updated'], reverse=True)
         return jsonify(result)
 
     @bp.post('/api/captions')
@@ -2019,7 +2021,7 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
             except Exception:
                 for path in added: path.unlink(missing_ok=True)
                 raise
-            return launch(data,'Preparing editable composition…',composition_work(pid,assets,settings,added))
+            return launch(data,'Updating your video…',composition_work(pid,assets,settings,added))
 
     @bp.post('/api/captions/<pid>/restore-composition')
     def restore_composition(pid):
@@ -2738,7 +2740,8 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
                         if not isinstance(entry,dict): raise ValueError('Invalid translation.')
                         if c.get('translations',{}).get(language,{}).get('locked'): continue
                         c.setdefault('translations',{})[language]=lyric_tracks.make_translation(
-                            str(entry.get('text','')),c['text'],'approved',entry.get('locked',False),entry.get('note',''))
+                            str(entry.get('text','')),c['text'],'review' if entry.get('status')=='review' else 'approved',
+                            entry.get('locked',False),entry.get('note',''))
                 updated=validate_edit(dict(cues=updated),d['duration'])['cues']
                 d['karaoke_backup']=dict(cues=copy.deepcopy(d['cues']),timing=d['timing'])
                 d['cues']=updated

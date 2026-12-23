@@ -37,7 +37,7 @@ def speech_item():
         if models.installed(item_id):
             return catalog.get(item_id)
     hint = next((i for i in recommended if i.startswith('whisper-')), 'whisper-base')
-    raise ModelMissing('No speech model is installed. Install one from AI Setup to transcribe and time lyrics.',
+    raise ModelMissing("The app can't listen to videos on this PC yet. It needs a speech model, which you download once.",
                        setup_hint=hint)
 
 
