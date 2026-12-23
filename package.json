@@ -1,5 +1,5 @@
 {
-  "name": "ai-influencer-media-grabber-dev",
+  "name": "media-grabber-dev",
   "private": true,
   "description": "Development-only tooling (CI lint and JS tests). Not part of the application or its releases.",
   "scripts": {

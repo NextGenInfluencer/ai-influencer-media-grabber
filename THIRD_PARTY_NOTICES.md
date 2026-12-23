@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-AI Influencer Media Grabber is built on open-source software. This file lists the
+Media Grabber is built on open-source software. This file lists the
 components that ship with the Windows installer, the optional components the app can
 install for you (always after showing a notice), and the separate programs it can talk
 to. License texts that must travel with the files are included next to them
@@ -52,7 +52,7 @@ Versions are the ones pinned in `requirements*.txt` for this release.
 | Font Awesome Free 6.4.0 | Icons CC BY 4.0, fonts SIL OFL 1.1, code MIT | `static/vendor/FONTAWESOME-LICENSE.txt` |
 | Bangers, Black Han Sans, Lobster, Montserrat, Noto Sans KR, Oswald, Roboto fonts | SIL Open Font License 1.1 | `static/fonts/*-OFL.txt` |
 
-## Optional: AI Engine Pack & Creative Engine Node Dependencies (installed only after you accept the notice)
+## Optional: AI Engine Pack (installed only after you accept the notice)
 
 The app shows the exact package list, approximate download size, source and license
 before installing (`ai_packs.json`). Nothing in the pack is downloaded silently.
@@ -62,24 +62,20 @@ before installing (`ai_packs.json`). Nothing in the pack is downloaded silently.
 | openai-whisper | MIT |
 | stable-ts | MIT |
 | PyTorch, torchvision, torchaudio | BSD-3-Clause. The CUDA build includes NVIDIA CUDA runtime libraries under the NVIDIA CUDA Toolkit EULA |
-| Hugging Face transformers, tokenizers, huggingface-hub, accelerate | Apache-2.0 |
-| InsightFace (library code) | MIT - **its pretrained models are non-commercial; see Models below** |
 | ONNX Runtime (CPU, DirectML, CUDA builds) | MIT (with `onnxruntime-gpu[cuda,cudnn]`, includes NVIDIA CUDA & cuDNN runtime libraries under the NVIDIA CUDA Toolkit / cuDNN EULA) |
 | onnx | Apache-2.0 |
-| SciPy, scikit-image | BSD-3-Clause |
+| SciPy | BSD-3-Clause |
 | numba, llvmlite | BSD-2-Clause (llvmlite bundles LLVM: Apache-2.0 with LLVM exception) |
 | llama-cpp-python (includes llama.cpp) | MIT |
-| keyring | MIT |
 | psutil | BSD-3-Clause |
-| fal-client, google-genai (GPU pack; opt-in cloud only) | Apache-2.0 |
+| PyYAML (GPU pack) | MIT |
+| packaging (GPU pack) | Apache-2.0 or BSD-2-Clause |
 | audio-separator, julius, pydub, rotary-embedding-torch, six, platformdirs, narwhals (GPU pack; vocal isolation) | MIT |
 | librosa, soxr, resampy (GPU pack; vocal isolation) | ISC |
 | scikit-learn, joblib, soundfile, pooch, decorator, threadpoolctl, cloudpickle (GPU pack; vocal isolation) | BSD-3-Clause (soundfile bundles libsndfile under LGPL-2.1-or-later) |
 | onnx2torch, ml-collections, absl-py (GPU pack; vocal isolation) | Apache-2.0 |
 | beartype, einops, audioread, samplerate (GPU pack; vocal isolation) | MIT / BSD-2-Clause |
 | audioop-lts, standard-aifc, standard-sunau, standard-chunk (GPU pack; Python 3.13 audio shims) | PSF-2.0 |
-| soundfile (Creative engine custom node dependency) | BSD-3-Clause (bundles libsndfile under LGPL-2.1-or-later) |
-| decord, mediapipe, pytorch-lightning (Creative engine custom node dependencies) | Apache-2.0 |
 
 ## Separate programs the app can use
 

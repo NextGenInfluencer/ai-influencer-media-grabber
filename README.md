@@ -1,15 +1,15 @@
-# AI Influencer Media Grabber & Creator Studio
+# Media Grabber
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows)
 ![100% Local](https://img.shields.io/badge/Processing-100%25%20Local-0a84ff?style=for-the-badge)
 ![GPU Accelerated](https://img.shields.io/badge/GPU-NVENC%20%2F%20QSV%20%2F%20AMF%20%2F%20CPU-30d158?style=for-the-badge)
 ![AI Engine](https://img.shields.io/badge/Local%20AI-Opt--in%20%C2%B7%20Every%20PC-a855f7?style=for-the-badge)
 
-**A complete Windows desktop suite for downloading high-quality social media videos, MP3 audio, and photo carousels; converting, trimming, and face-tracking clips offline; cleaning AI metadata; and editing multi-clip music & lyric videos.**
+**A complete Windows desktop suite for downloading high-quality social media videos, MP3 audio, and photo carousels; converting, trimming, and face-tracking clips offline; cleaning private metadata; and adding captions, lyrics and translations to videos.**
 
 Everything runs locally on your PC inside a fast, Apple macOS-inspired desktop interface — with no monthly cloud subscriptions, no upload size limits, and full hardware GPU acceleration.
 
-[📥 Download Latest Windows Installer (`Setup.exe`)](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) · [🛡️ Security & Verification](SECURITY.md) · [📋 Release Notes](RELEASE_NOTES.md) · [🕓 Changelog](CHANGELOG.md) · [🎤 Lyrics & Translation Guide](docs/creator-lyrics-guide.md)
+[📥 Download Latest Windows Installer (`Setup.exe`)](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) · [🛡️ Security & Verification](SECURITY.md) · [📋 Release Notes](RELEASE_NOTES.md) · [🕓 Changelog](CHANGELOG.md)
 
 ---
 
@@ -156,7 +156,7 @@ Files from earlier versions stay in their old folders (`Conversions`, `AI Cleane
 
 ---
 
-### 7. 📊 Progress and Activity Log
+### 6. 📊 Progress and Activity Log
 
 - **Your downloads**, under the link box, shows progress, the song that was found, and **Play**, **Show in folder**, **Add captions**, **Copy path** or **Try again** for each download.
 - **Settings** shows the version, the graphics card in use, the update check and an **Activity log** with the live output of the download and conversion tools.
@@ -169,14 +169,13 @@ Files from earlier versions stay in their old folders (`Conversions`, `AI Cleane
 
 You do **not** need to install Python, Node.js, or FFmpeg manually when using the Windows installer — they are bundled inside.
 
-1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**.
-2. Run the installer. It installs into `%LOCALAPPDATA%\AI Influencer Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`AI Influencer Media Grabber`).
+1. Go to the [**GitHub Releases page**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and download **`Media-Grabber-v1.0.0-Setup.exe`**.
+2. Run the installer. It installs into `%LOCALAPPDATA%\Media Grabber` and creates a **Desktop** and **Start Menu** shortcut (`Media Grabber`). If you have an earlier version, install over it without uninstalling; it stays in its existing folder.
 3. Double-click the shortcut to launch the app. All core features (Downloader, YouTube-to-MP3, Media Tools, Trimmer, Face-Tracking Crop, Metadata Cleaner, Library, and Captions Studio video editing) work immediately out of the box.
 
-> **🛡️ Download Verification & Windows SmartScreen (`v5.3.1`)**
-> - **SHA-256 (`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`)**: `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` ([`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt))
-> - **Defender & Security**: **0 threats found** by Microsoft Defender Antivirus (`MpCmdRun.exe`).
-> - **No Admin Rights Needed**: The installer runs at standard user privilege (`PrivilegesRequired=lowest`) and installs into `%LOCALAPPDATA%\AI Influencer Media Grabber`. If Windows SmartScreen displays *"Windows protected your PC"* (standard for free open-source apps without a commercial EV certificate), verify the SHA-256 hash with `Get-FileHash .\AI-Influencer-Media-Grabber-v5.3.1-Setup.exe -Algorithm SHA256` and click **More info → Run anyway**. See [SECURITY.md](SECURITY.md).
+> **🛡️ Download Verification & Windows SmartScreen**
+> - The release page has a `SHA256SUMS` file. Compare it with `Get-FileHash .\Media-Grabber-v1.0.0-Setup.exe -Algorithm SHA256`.
+> - The installer never asks for administrator rights. Windows SmartScreen may show *"Windows protected your PC"*, which is standard for free apps without a paid certificate. Check the hash, then click **More info → Run anyway**. See [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -241,7 +240,7 @@ node tests/test_caption_timing.js
 node --check static/captions.js
 npm ci; npm run lint:inline   # ESLint no-undef on inline template scripts
 
-# Build portable staging directory + Inno Setup 6 installer (dist/AI-Influencer-Media-Grabber-v5.3.1-Setup.exe)
+# Build portable staging directory + Inno Setup 6 installer (dist/Media-Grabber-v<version>-Setup.exe)
 python build_staging.py
 ```
 
@@ -249,6 +248,6 @@ python build_staging.py
 
 ## 🔄 Updating & Data Safety
 
-- **User Data Location**: Your downloaded media, history (`history.json`), liked items, custom fonts (`static/fonts/custom/`), and Creator Studio projects (`Caption Projects/`) live in `Documents/Media Grabber` and are **never overwritten or deleted** during updates.
-- **In-App Updater**: The header badge automatically checks GitHub Releases for new versions. Code-only updates can be applied in 1 click; releases that update Python/AI dependencies will safely prompt you to download and run the latest `Setup.exe` installer.
+- **User Data Location**: Your downloaded media, history (`history.json`), liked items, custom fonts (`Fonts/`), and Captions Studio projects (`Caption Projects/`) live in `Documents/Media Grabber` and are **never overwritten or deleted** during updates.
+- **In-App Updater**: The app checks GitHub Releases for new versions. Versions before 1.0.0 do not offer 1.0.0, because it is a lower number, so install it once by hand. Code-only updates can be applied in 1 click; releases that update Python/AI dependencies will safely prompt you to download and run the latest `Setup.exe` installer.
 - **Version History**: See [RELEASE_NOTES.md](RELEASE_NOTES.md) and [CHANGELOG.md](CHANGELOG.md).

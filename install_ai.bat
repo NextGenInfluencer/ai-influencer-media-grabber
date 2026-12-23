@@ -1,11 +1,11 @@
 @echo off
 setlocal
 echo ========================================================
-echo AI Influencer Media Grabber - AI Engine Pack Installer
+echo Media Grabber - AI Engine Pack Installer
 echo ========================================================
 echo.
-echo This installs the optional AI Engine libraries (speech, lyric alignment,
-echo vision captions, face tools and the built-in offline assistant).
+echo This installs the optional AI Engine libraries (speech, lyric timing
+echo and offline translation).
 echo The best pack for this PC is chosen automatically:
 echo  - NVIDIA GPU with 6 GB or more: CUDA build (about 2.9 GB download)
 echo  - Intel/AMD graphics: CPU build with DirectML (about 0.3 GB)

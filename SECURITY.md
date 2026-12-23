@@ -1,37 +1,23 @@
 # Security Policy & Release Verification
 
-AI Influencer Media Grabber is a **100% open-source, local-first Windows desktop application**. Every line of Python and JavaScript shipped inside the Windows installer matches this repository, and the app operates without telemetry, analytics, or silent background downloads.
+Media Grabber is a **100% open-source, local-first Windows desktop application**. Every line of Python and JavaScript shipped inside the Windows installer matches this repository, and the app operates without telemetry, analytics, or silent background downloads.
 
 ---
 
-## 1. Verifying Your Download (`v5.3.1`)
+## 1. Verifying Your Download
 
-Before or after running **`AI-Influencer-Media-Grabber-v5.3.1-Setup.exe`**, you can verify its cryptographic checksum and independent antivirus scan results:
+Every release has a `SHA256SUMS` file next to the installer. Open PowerShell in your `Downloads` folder and run:
 
-| Field | Value |
-|---|---|
-| **Installer Filename** | `AI-Influencer-Media-Grabber-v5.3.1-Setup.exe` |
-| **Exact Size** | `119,028,829` bytes (`113.5 MB`) |
-| **SHA-256 Checksum** | `871bf48d2e68b88d84c2269ad0dbfa26e9e0e347e3b93ac38f6e87305e1b1c98` |
-| **Checksum File** | [`SHA256SUMS-v5.3.1.txt`](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/download/v5.3.1/SHA256SUMS-v5.3.1.txt) |
-| **Microsoft Defender Scan** | **0 threats found** (`MpCmdRun.exe -Scan -ScanType 3`) |
-| **Previous `v5.0.14` VirusTotal Report** | [View VirusTotal Analysis (`6dc91907...c02a6`)](https://www.virustotal.com/gui/file/6dc91907d5de1d0d90ecd4ab6c57d48cfc7b710d54a6a7093c248005d74c02a6) |
-| **Windows Privileges** | **Standard User (`PrivilegesRequired=lowest`)** — never requests Administrator (UAC) elevation |
-
-### Verify in Windows PowerShell (1 command)
-Open PowerShell in your `Downloads` folder and run:
 ```powershell
-Get-FileHash .\AI-Influencer-Media-Grabber-v5.3.1-Setup.exe -Algorithm SHA256
+Get-FileHash .\Media-Grabber-v1.0.0-Setup.exe -Algorithm SHA256
 ```
-Confirm the output matches:
-```text
-871BF48D2E68B88D84C2269AD0DBFA26E9E0E347E3B93AC38F6E87305E1B1C98
-```
+
+The result must match the value in that file.
 
 ### Why does Windows SmartScreen show "Windows protected your PC"?
 Because this is a free, open-source project and the installer is not signed with a paid commercial EV/OV code-signing certificate, Windows SmartScreen displays its standard *"Unknown publisher"* prompt on first download.
-- You can verify the SHA-256 hash above and inspect the [VirusTotal report](https://www.virustotal.com/gui/file/6dc91907d5de1d0d90ecd4ab6c57d48cfc7b710d54a6a7093c248005d74c02a6), then click **More info → Run anyway**.
-- The installer runs strictly with **lowest user privileges** (`PrivilegesRequired=lowest` in [`installer.iss`](installer.iss)) and installs only into your user profile folder (`%LOCALAPPDATA%\AI Influencer Media Grabber`).
+- Verify the SHA-256 hash as shown above, then click **More info → Run anyway**.
+- The installer runs strictly with **lowest user privileges** (`PrivilegesRequired=lowest` in [`installer.iss`](installer.iss)) and installs only into your user profile folder (`%LOCALAPPDATA%\Media Grabber`).
 
 ---
 

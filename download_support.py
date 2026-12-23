@@ -1017,7 +1017,7 @@ def check_download_engines(force: bool = False, *, now: float | None = None,
     for pkg in ALLOWED_ENGINE_PACKAGES:
         meta = ENGINE_METADATA[pkg]
         try:
-            resp = requests.get(meta['pypi_json'], headers={'User-Agent': 'AI-Influencer-Media-Grabber'}, timeout=6)
+            resp = requests.get(meta['pypi_json'], headers={'User-Agent': 'Media-Grabber'}, timeout=6)
             resp.raise_for_status()
             payload = resp.json()
             info = payload.get('info') or {}

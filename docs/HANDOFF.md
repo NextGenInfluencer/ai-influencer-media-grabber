@@ -1,19 +1,14 @@
-# Hand-off: state of the project after v5.0.14
+# Hand-off: Media Grabber 1.0
 
-Read this file first, then `AGENTS.md` (workspace rules), `docs/v5-architecture.md` (module contract) and `docs/v5-validation.md` (test checklist).
+Read this file first, then `docs/v5-architecture.md` (module contract; the name comes from the old numbering).
 
 ## What this app is
-A **public, free Windows app** for AI-influencer creators. The core rule is that the creator never has to open another app. It installs small and works fully without AI: downloader, Media Tools, AI Cleaner, Captions Studio, gallery. AI is **opt-in**: the app detects the PC, recommends a profile, and downloads nothing without showing the size, source and license first. It must run on laptops without a GPU (smaller models) as well as on the owner's RTX 3080 12 GB PC (best free models). **Nothing may be faked:** if a capability is missing, say so (`AIUnavailable` → HTTP 424 + `setup_hint` → "Not available on this PC" + Set up AI).
+A free Windows app for downloading from social sites, editing files, and making captions with translation. In order of importance: the downloaders (posts, reels, shorts, carousels, whole profiles) must work; then Media Tools; then lyrics and translation. AI is optional and only used for speech, lyric timing and translation. It downloads nothing without showing the size, source and license first, and it must also run on laptops without a graphics card. If something is not available, say so; never fake a result.
 
-> **Since then:** the AI creation tools (AI Studio, Face Swap, Characters, Copilot, Narrator), Kling Prep and Carousel Studio were removed because the owner wants a small app focused on downloading, Media Tools, and lyrics and translation. Do not add AI image or video generation. Catalog items marked `retired` exist only so old downloads can be listed and deleted. The validation notes below describe the app before that.
+Do not add AI image or video generation. Those tools were removed before 1.0. Catalog items marked `retired` exist only so old downloads can be listed and deleted.
 
-## Current state (main @ v5.0.14, v5.0.14 published and validated)
-- Automated: 486 Python tests pass (`$env:PYTHONIOENCODING='utf-8'; .venv\Scripts\python.exe -m unittest discover -s tests`). JS unit tests, `node --check`, and ESLint `no-undef` on inline template scripts pass.
-- **Validated on real hardware (`docs/v5-validation.md` sections 0–2 passed):**
-  - Section 0 (automated suites + Python 3.13 coverage): PASS.
-  - Section 1 (Desktop PC — RTX 3080 12 GB, 32 GB RAM): PASS across Setup & notices, Captions Studio, Downloader, AI Studio (all 6 local ComfyUI workflows + GPU Face Swap with CUDA 13), Copilot, and Setup.exe upgrade over v4.2.3.
-  - Section 2 (Laptop — Intel Core i5-8250U, 16 GB RAM, Intel UHD Graphics 620): PASS across Laptop/DirectML pack setup, built-in CPU LLM (`qwen3-1.7b`) Copilot & offline lyric translation, Whisper CPU transcription (`base` / `small`), DirectML Face Swap with live ETA, and Essentials non-AI workflows.
-- GitHub Release **v5.0.14** is published (`v5.0.8` hardware validation passed on both PC and laptop; all 5 post-v5.0.8 open items shipped in `v5.0.9–v5.0.14`).
+## Versions
+Numbering started again at 1.0.0. Releases up to 5.3.1 cannot see 1.0.0 as an update, so it is installed once by hand over the old version. The installer keeps the same `AppId`, and the app keeps `http://127.0.0.1:5000`, because browser-stored preferences belong to that address.
 
 ## Architecture in one minute
 - `ai_core/`: everything AI.
@@ -38,15 +33,9 @@ A **public, free Windows app** for AI-influencer creators. The core rule is that
 3. **Lyrics never go to the cloud** unless the user explicitly chooses a cloud action. Keep the Ollama locality guard.
 4. **Never modify or delete user media, projects, history or credentials.** Migrations write a backup first.
 5. **Bump the version on every change:**
-   - Files: `APP_VERSION` in `app_local.py`, `MyAppVersion`/`OutputBaseFilename`/`VersionInfoVersion` in `installer.iss`, and `build_staging.py`.
+   - File: `APP_VERSION` in `app_local.py`. `build_staging.py` gives it to the installer.
+   - If a shipped file is removed, add it to `[InstallDelete]` in `installer.iss`.
    - Add a CHANGELOG entry.
    - Commit, create the tag `vX.Y.Z` and push both.
 6. Add a regression test for every fix, and keep the full suite green.
-7. UI follows the Apple-Pro style in `AGENTS.md`.
-
-## Known open items (priority order)
-1. ~~**Download engine updates without a full installer:**~~ **(Done in v5.0.9)**
-2. ~~**Vocal isolation:**~~ **(Done in v5.0.10)**
-3. ~~**OTA cleanup:**~~ **(Done in v5.0.11)**
-4. ~~**Move the PC dev venv to Python 3.13 (`.venv`) and confirm the full suite passes:**~~ **(Done in v5.0.12)**
-5. ~~**Retake the README screenshots in `assets/` from the v5 UI:**~~ **(Done in v5.0.13)**
+7. The UI uses the shared style in `static/app.css`.

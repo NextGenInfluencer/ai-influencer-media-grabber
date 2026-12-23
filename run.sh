@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 echo "=============================================="
-echo "AI Influencer Media Grabber - Startup Script"
+echo "Media Grabber - Startup Script"
 echo "=============================================="
 
 if [ ! -d ".venv" ]; then

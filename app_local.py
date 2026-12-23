@@ -723,7 +723,7 @@ def shazam_file(audio_path):
         print("Shazam error:", str(e) or type(e).__name__)
         return None
 
-APP_VERSION = "5.3.2"
+APP_VERSION = "1.0.0"
 SERVER_START_TIME = time.time()
 
 # --- Active Job & Auto-Shutdown Watchdog State ---
@@ -2536,6 +2536,8 @@ def restart_server():
 # ====================================================================
 
 GITHUB_REPO = "NextGenInfluencer/ai-influencer-media-grabber"
+# GitHub forwards the old address after a repository rename but answers with the new name.
+UPDATE_REPOS = (GITHUB_REPO, "NextGenInfluencer/media-grabber")
 _update_check_cache: dict[str, Any] = {"time": 0.0, "data": None}
 
 app_updater_state: dict[str, Any] = {
@@ -2579,7 +2581,7 @@ def fetch_latest_release(force=False) -> dict[str, Any]:
     try:
         import requests
         url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-        headers = {"User-Agent": "AI-Influencer-Media-Grabber-Updater"}
+        headers = {"User-Agent": "Media-Grabber-Updater"}
         resp = requests.get(url, headers=headers, timeout=6)
         if resp.status_code == 200:
             rel = resp.json()
@@ -2647,7 +2649,7 @@ def run_ota_update_worker():
         if not rel.get('has_update'):
             raise RuntimeError('You already have the latest published release.')
         url = rel.get('zipball_url', '')
-        if not url.startswith(f'https://api.github.com/repos/{GITHUB_REPO}/zipball/'):
+        if not url.startswith(tuple(f'https://api.github.com/repos/{repo}/zipball/' for repo in UPDATE_REPOS)):
             raise ValueError('Unexpected release archive address')
         root = os.path.dirname(os.path.abspath(__file__))
         with tempfile.NamedTemporaryFile(dir=root, suffix='.update.zip', delete=False) as out:

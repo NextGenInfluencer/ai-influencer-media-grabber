@@ -1,8 +1,11 @@
 ; Script generated for Inno Setup 6
-; AI Influencer Media Grabber v5.3.2 Installer Script
+; Media Grabber installer. Built by build_staging.py, which passes the version from app_local.py.
 
-#define MyAppName "AI Influencer Media Grabber"
-#define MyAppVersion "5.3.2"
+#define MyAppName "Media Grabber"
+#define OldAppName "AI Influencer Media Grabber"
+#ifndef MyAppVersion
+  #error Build the installer with: python build_staging.py
+#endif
 #define MyAppPublisher "NextGenInfluencer"
 #define MyAppURL "https://github.com/NextGenInfluencer/ai-influencer-media-grabber"
 #define MyAppExeName "launch-silent.vbs"
@@ -14,6 +17,7 @@
 #endif
 
 [Setup]
+; Keep this ID: it makes the installer replace earlier versions in their own folder.
 AppId={{A1F11E9C-8924-4B2E-9C21-6D99026E2C7E}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -21,19 +25,19 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-DefaultDirName={localappdata}\AI Influencer Media Grabber
+DefaultDirName={localappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir={#MyOutputDir}
-OutputBaseFilename=AI-Influencer-Media-Grabber-v5.3.2-Setup
+OutputBaseFilename=Media-Grabber-v{#MyAppVersion}-Setup
 SetupIconFile=assets\app_icon.ico
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\assets\app_icon.ico
-VersionInfoVersion=5.3.2.0
+VersionInfoVersion={#MyAppVersion}.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 
@@ -42,6 +46,65 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[InstallDelete]
+; Only files that earlier versions installed and this one no longer has. Never list a folder that
+; can hold the user's own files, such as static\fonts\custom or ai_models.
+Type: files; Name: "{app}\ai_core\cloud.py"
+Type: files; Name: "{app}\ai_core\comfy.py"
+Type: files; Name: "{app}\ai_core\face.py"
+Type: files; Name: "{app}\ai_core\vision.py"
+Type: files; Name: "{app}\ai_core\workflows\flux_kontext_edit.json"
+Type: files; Name: "{app}\ai_core\workflows\flux_schnell_t2i.json"
+Type: files; Name: "{app}\ai_core\workflows\latentsync.json"
+Type: files; Name: "{app}\ai_core\workflows\liveportrait.json"
+Type: files; Name: "{app}\ai_core\workflows\wan21_i2v_14b_gguf.json"
+Type: files; Name: "{app}\ai_core\workflows\wan22_ti2v_5b.json"
+Type: files; Name: "{app}\ai_prompter.py"
+Type: files; Name: "{app}\app.py"
+Type: files; Name: "{app}\assets\ai_model_manager.py"
+Type: files; Name: "{app}\assets\ai_video_engine.py"
+Type: files; Name: "{app}\assets\motion_studio.py"
+Type: files; Name: "{app}\audit_checks.py"
+Type: files; Name: "{app}\characters.py"
+Type: files; Name: "{app}\copilot.py"
+Type: files; Name: "{app}\docs\creator-completion-plan.md"
+Type: files; Name: "{app}\docs\creator-lyrics-guide.md"
+Type: files; Name: "{app}\docs\stability-roadmap.md"
+Type: files; Name: "{app}\docs\v3.1.4-validation.md"
+Type: files; Name: "{app}\docs\v3.1.5-validation.md"
+Type: files; Name: "{app}\docs\v320-follow-up-review.md"
+Type: files; Name: "{app}\docs\v5-validation.md"
+Type: files; Name: "{app}\narrator.py"
+Type: files; Name: "{app}\reference_prep.py"
+Type: files; Name: "{app}\routes_studio.py"
+Type: files; Name: "{app}\static\action_cards.js"
+Type: files; Name: "{app}\static\characters.js"
+Type: files; Name: "{app}\static\command_center.js"
+Type: files; Name: "{app}\static\copilot.css"
+Type: files; Name: "{app}\static\copilot.js"
+Type: files; Name: "{app}\static\motion_studio.js"
+Type: files; Name: "{app}\static\reference_prep.css"
+Type: files; Name: "{app}\static\reference_prep.js"
+Type: files; Name: "{app}\static\storyboard.js"
+Type: files; Name: "{app}\static\vendor\TAILWIND-LICENSE.txt"
+Type: files; Name: "{app}\static\vendor\tailwind-3.4.17.js"
+Type: files; Name: "{app}\static\video_studio.css"
+Type: files; Name: "{app}\static\video_studio.js"
+Type: files; Name: "{app}\templates\reference_prep.html"
+Type: files; Name: "{app}\templates\video_studio.html"
+Type: dirifempty; Name: "{app}\ai_core\workflows"
+; The download tools can be newer than the copy in this installer, because the app updates them
+; itself. Remove them first so files of two versions are never mixed.
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\yt_dlp"
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\yt_dlp-*.dist-info"
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\yt_dlp_ejs"
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\yt_dlp_ejs-*.dist-info"
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\gallery_dl"
+Type: filesandordirs; Name: "{app}\python_runtime\Lib\site-packages\gallery_dl-*.dist-info"
+; Shortcuts under the old name
+Type: files; Name: "{autodesktop}\{#OldAppName}.lnk"; Tasks: desktopicon
+Type: filesandordirs; Name: "{autoprograms}\{#OldAppName}"
 
 [Files]
 Source: "{#MyStagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

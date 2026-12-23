@@ -1,6 +1,6 @@
 # Privacy
 
-AI Influencer Media Grabber is **local-first**. It runs on your PC, has no account and
+Media Grabber is **local-first**. It runs on your PC, has no account and
 sends no analytics or telemetry. This page lists exactly what leaves your computer and
 when.
 

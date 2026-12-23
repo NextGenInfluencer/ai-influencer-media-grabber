@@ -30,7 +30,7 @@ EXPORT_FOLDERS = {
     'cleaned': 'Cleaned files',
     'frames': 'Frames',
 }
-# Folders used for the same purpose before version 5.4.
+# Folders used for the same purpose by the old 5.x versions.
 LEGACY_EXPORT_FOLDERS = {'Conversions': 'tools', 'AI Cleaned': 'cleaned', 'References': 'frames'}
 ORIGINALS = 'Originals before cleaning'
 # Results of tools that were removed; the files stay and still belong to the user's own work.

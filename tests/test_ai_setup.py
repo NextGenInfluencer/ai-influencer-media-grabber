@@ -16,10 +16,10 @@ NVIDIA_12GB = {'vendor': 'nvidia', 'name': 'NVIDIA GeForce RTX 3080', 'vram_gb':
 
 
 class RuntimeChecks(unittest.TestCase):
-    def test_missing_lazy_vision_api_is_not_reported_as_ready(self):
+    def test_missing_lazy_api_is_not_reported_as_ready(self):
         with patch.object(ai_setup.importlib,'import_module',return_value=SimpleNamespace(Llama=object)):
             result=ai_setup.inspect_runtime()
-        self.assertIn('BlipProcessor',result['transformers'])
+        self.assertIn('load_model',result['whisper'])
         self.assertIn('align',result['lyric_alignment'])
 
     def test_build_tools_preparation_reports_failure(self):
@@ -88,12 +88,12 @@ class RuntimeChecks(unittest.TestCase):
         self.assertTrue(any(item['id'] == 'audio-separator' and 'gpu' in item['packs'] for item in packs['items']))
 
     def test_status_uses_find_spec_without_importing(self):
-        with patch.object(ai_setup.importlib.util, 'find_spec', side_effect=lambda name: None if name == 'keyring' else object()), \
+        with patch.object(ai_setup.importlib.util, 'find_spec', side_effect=lambda name: None if name == 'whisper' else object()), \
                 patch.object(ai_setup.importlib, 'import_module') as load:
             status = ai_setup.installed_features()
         load.assert_not_called()
         self.assertEqual(set(status), set(ai_setup.MODULES))
-        self.assertFalse(status['keyring'])
+        self.assertFalse(status['whisper'])
         self.assertTrue(status['torch'])
 
     def test_pack_choice_matrix(self):
@@ -161,7 +161,8 @@ class RuntimeChecks(unittest.TestCase):
                           if line.startswith('torch') and 'darwin"' not in line.replace('!= "darwin"', ''))
         self.assertEqual(torch_pins('requirements-ai-cpu.txt'), torch_pins('requirements-ai-directml.txt'))
         self.assertIn('-r requirements-ai-cpu.txt', (ROOT / 'requirements-ai.txt').read_text(encoding='utf-8'))
-        for unused in ('diffusers', 'gradio', 'playwright', 'instaloader'):
+        for unused in ('diffusers', 'gradio', 'playwright', 'instaloader',
+                       'transformers', 'insightface', 'keyring', 'fal-client', 'google-genai'):
             for path in ROOT.glob('requirements*.txt'):
                 self.assertNotIn(unused, path.read_text(encoding='utf-8').lower(), path.name)
 

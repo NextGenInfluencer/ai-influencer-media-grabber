@@ -6,7 +6,7 @@
     <meta name="media-token" content="{{ api_token }}">
     <meta name="description" content="Download, trim, caption and clean photos and videos on your own computer">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
-    <title>AI Influencer Media Grabber</title>
+    <title>Media Grabber</title>
     <script>
         (function () {
             const nativeFetch = window.fetch.bind(window);
@@ -2307,7 +2307,7 @@
         // ─── AI Engine Pack Management ───
         // Python AI packages (status only). Installs and the header profile badge live in
         // static/ai_setup.js, which always shows the itemized notice before anything downloads.
-        let currentAiStatus = {all_installed: false, whisper: false, torch: false, transformers: false, is_installing: false};
+        let currentAiStatus = {all_installed: false, whisper: false, torch: false, is_installing: false};
 
         async function fetchAiStatus() {
             try {

@@ -1,20 +1,18 @@
 # AI Engine Pack - NVIDIA GPU build (CUDA 12.6; NVIDIA GPU with at least 6 GB VRAM).
 # Install with the in-app installer or install_ai.bat, which show the download notice first
 # and also install requirements-ai-nodeps.txt.
-# Includes the opt-in cloud clients (never used without the user's own key).
 -r requirements-ai-common.txt
 --extra-index-url https://download.pytorch.org/whl/cu126
---only-binary=torch,torchvision,torchaudio,onnxruntime-gpu,audioop-lts,beartype,einops,julius,librosa,scikit-learn,joblib,decorator,soundfile,pooch,soxr,ml-collections,absl-py,onnx2torch,pydub,resampy,rotary-embedding-torch,samplerate,six,audioread,narwhals,threadpoolctl,cloudpickle,platformdirs,standard-aifc,standard-sunau,standard-chunk
+--only-binary=torch,torchvision,torchaudio,onnxruntime-gpu,audioop-lts,beartype,einops,julius,librosa,scikit-learn,joblib,decorator,soundfile,pooch,soxr,ml-collections,absl-py,onnx2torch,pydub,resampy,rotary-embedding-torch,samplerate,six,audioread,narwhals,threadpoolctl,cloudpickle,platformdirs,standard-aifc,standard-sunau,standard-chunk,pyyaml
 
 torch==2.11.0+cu126
 torchvision==0.26.0+cu126
 torchaudio==2.11.0+cu126
 onnxruntime-gpu[cuda,cudnn]==1.31.1
-# Opt-in cloud providers (fal.ai Kling/LivePortrait, Gemini image edit)
-fal-client==1.0.3
-google-genai==2.34.0
 # Runtime dependencies of audio-separator (vocal isolation; package in requirements-ai-nodeps.txt)
 audioop-lts==0.2.2
+pyyaml==6.0.3
+packaging>=24
 beartype==0.18.5
 einops==0.8.2
 julius==0.2.8

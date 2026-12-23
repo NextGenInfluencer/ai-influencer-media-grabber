@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import shutil
 import urllib.request
@@ -14,6 +15,14 @@ CACHE_DIR = os.path.join(DIST_DIR, "cache")
 STAGING_DIR = os.path.abspath(os.environ.get("MEDIA_GRABBER_STAGING_DIR") or os.path.join(DIST_DIR, "app_staging"))
 OUTPUT_DIR = os.path.abspath(os.environ.get("MEDIA_GRABBER_OUTPUT_DIR") or DIST_DIR)
 PYTHON_DIR = os.path.join(STAGING_DIR, "python_runtime")
+
+def read_app_version():
+    """The version has one home: APP_VERSION in app_local.py."""
+    with open(os.path.join(ROOT_DIR, "app_local.py"), encoding="utf-8") as handle:
+        return re.search(r'^APP_VERSION = "(\d+\.\d+\.\d+)"', handle.read(), re.MULTILINE).group(1)
+
+APP_VERSION = read_app_version()
+INSTALLER_NAME = f"Media-Grabber-v{APP_VERSION}-Setup"
 
 EMBED_URL = "https://www.python.org/ftp/python/3.13.16/python-3.13.16-embed-amd64.zip"
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
@@ -78,7 +87,7 @@ def clean_directory(dir_path):
 
 def main():
     print("\n=======================================================")
-    print(" AI Influencer Media Grabber - Staging Builder v5.3.2")
+    print(f" Media Grabber - Staging Builder v{APP_VERSION}")
     print("=======================================================\n")
 
     os.makedirs(CACHE_DIR, exist_ok=True)
@@ -199,15 +208,20 @@ def compile_installer():
 
     iss_file = os.path.join(ROOT_DIR, "installer.iss")
     print(f"Compiler: {iscc}")
-    print("Building dist\\AI-Influencer-Media-Grabber-v5.3.2-Setup.exe ...")
+    print(f"Building {INSTALLER_NAME}.exe ...")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    res = subprocess.run([iscc, "/Q", f"/DMyStagingDir={STAGING_DIR}", f"/DMyOutputDir={OUTPUT_DIR}", iss_file], cwd=ROOT_DIR)
+    res = subprocess.run([iscc, "/Q", f"/DMyStagingDir={STAGING_DIR}", f"/DMyOutputDir={OUTPUT_DIR}",
+                          f"/DMyAppVersion={APP_VERSION}", iss_file], cwd=ROOT_DIR)
     if res.returncode != 0:
         print("[ERROR] Inno Setup compilation failed!")
         return False
 
-    output_exe = os.path.join(OUTPUT_DIR, "AI-Influencer-Media-Grabber-v5.3.2-Setup.exe")
+    output_exe = os.path.join(OUTPUT_DIR, INSTALLER_NAME + ".exe")
     if os.path.exists(output_exe):
+        with open(output_exe, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        with open(os.path.join(OUTPUT_DIR, f"SHA256SUMS-v{APP_VERSION}.txt"), "w", encoding="ascii", newline="\n") as out:
+            out.write(f"{digest}  {INSTALLER_NAME}.exe\n")
         size_mb = os.path.getsize(output_exe) / (1024 * 1024)
         print("\n=======================================================")
         print(" [SUCCESS] Windows Installer (.exe) Created Successfully!")

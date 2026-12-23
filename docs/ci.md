@@ -55,27 +55,18 @@ release installer. Only the two newest `.updates/backup-*` recovery folders are 
 | NVIDIA GPU (CUDA 12.6) | `requirements-ai-gpu.txt` | NVIDIA GPU with at least 6 GB of video memory |
 
 All three include `requirements-ai-common.txt` and are constrained by
-`requirements.txt`. After the pack, `requirements-ai-nodeps.txt` (InsightFace) is
-installed with `--no-deps`, because InsightFace declares `opencv-python` and
-`onnxruntime`, which would overwrite the core `opencv-python-headless` and the
-GPU/DirectML ONNX Runtime. `requirements-ai.txt` remains as a thin compatibility file
-that includes the CPU pack for older scripts.
+`requirements.txt`. After the pack, `requirements-ai-nodeps.txt` (audio-separator, for vocal
+isolation) is installed with `--no-deps`, because its declared dependencies would replace
+pinned packages. `requirements-ai.txt` remains as a thin compatibility file that includes the
+CPU pack for older scripts.
 
 Sizes and licenses shown in the pre-install notice come from `ai_packs.json` (measured
 for the pinned Windows/Python 3.13 wheels). All packs were resolved together with the
 core lock for Windows x64 / CPython 3.13 before release.
 
-`audio-separator` (vocal isolation) is intentionally not in any pack: on Python 3.13 its
-current releases require nightly `onnx-weekly` builds that clash with `onnx`, and older
-releases need a compiler.
+## Installer (`.github/workflows/installer.yml`)
 
-## Known lint findings at the time this gate was added
-
-`npx eslint build/inline-js` reports these real bugs in `templates/index.html`, owned
-by the downloader/UI work:
-
-- `uuidv4` is undefined (Retry button).
-- `syncTrackingUI` is called from the file-selection handler but is defined inside a
-  `DOMContentLoaded` callback, so the `typeof` guard always skips the call.
-
-The CI lint step fails until they are fixed.
+Runs when a pull request changes what the installer contains, or by hand. It builds the
+installer on Windows, installs the latest published release, adds sample user files, installs
+the new build over it with `tests/installer_upgrade.ps1`, and starts the app. The installer
+is kept as a workflow artifact.

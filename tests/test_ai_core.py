@@ -743,8 +743,7 @@ class EngineTests(IsolatedAIMixin, unittest.TestCase):
         captions_src = (root_dir / 'captions.py').read_text(encoding='utf-8')
         self.assertEqual(captions_src.count('asr.whisper_model_name()'), 1)
         notices = (root_dir / 'THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8')
-        for pkg in ('curl-cffi', 'cffi', 'pycparser', 'soundfile', 'decord',
-                    'mediapipe', 'pytorch-lightning', 'accelerate'):
+        for pkg in ('curl-cffi', 'cffi', 'pycparser', 'soundfile'):
             self.assertIn(pkg, notices, pkg)
 
     def test_ollama_chat_evicts_other_ollama_models_before_running(self):
