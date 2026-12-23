@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import threading
 import time
 import urllib.parse
@@ -20,6 +21,7 @@ from typing import Any
 
 import unicodedata
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 import cv2
 import imageio_ffmpeg
@@ -321,8 +323,35 @@ def sync_file(source, target):
     return True
 
 
+def windows_line_height(path):
+    """winAscent + winDescent of a font file in ems, or None when it has no such record."""
+    with open(path, 'rb') as handle:
+        header = handle.read(12)
+        tables = {}
+        for _ in range(struct.unpack('>H', header[4:6])[0]):
+            tag, _checksum, offset, _length = struct.unpack('>4sIII', handle.read(16))
+            tables[tag] = offset
+        if b'OS/2' not in tables or b'head' not in tables:
+            return None
+        handle.seek(tables[b'head'] + 18)
+        units = struct.unpack('>H', handle.read(2))[0]
+        handle.seek(tables[b'OS/2'] + 74)
+        return sum(struct.unpack('>HH', handle.read(4))) / units or None
+
+
+@lru_cache(maxsize=64)
+def _font_scale(path, modified):
+    try:
+        height = windows_line_height(path)
+        if height:
+            return height
+    except (struct.error, ZeroDivisionError):
+        pass
+    return sum(ImageFont.truetype(path, 1000).getmetrics()) / 1000
+
+
 def font_scale(name):
-    """ASS sizes the font's ascender+descender; CSS sizes its em square."""
+    """The video renderer sizes a font by its Windows line height; the preview sizes its em square."""
     files = {'Arial':'arial.ttf', 'Verdana':'verdana.ttf', 'Georgia':'georgia.ttf',
              'Impact':'impact.ttf', 'Trebuchet MS':'trebuc.ttf'}
     try:
@@ -332,8 +361,7 @@ def font_scale(name):
             path = CUSTOM_FONT_DIR / CUSTOM_FONTS[name]
         else:
             path = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / files[name]
-        font = ImageFont.truetype(str(path), 1000)
-        return sum(font.getmetrics()) / 1000
+        return _font_scale(str(path), path.stat().st_mtime_ns)
     except (OSError, KeyError):
         return 1.0
 

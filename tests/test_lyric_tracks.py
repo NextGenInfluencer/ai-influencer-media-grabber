@@ -35,6 +35,23 @@ class TrackTests(unittest.TestCase):
             greek_runs=[r for row in greek_rows for r in row['runs'] if r['text'].strip()]
             self.assertTrue(all(r['font']=='Roboto' for r in greek_runs), f'{family} split Greek runs: {greek_runs}')
 
+    def test_exported_text_is_as_wide_as_the_preview_layout(self):
+        text='HOME ALONE TONIGHT'
+        for font in ('Montserrat','Bangers','Oswald','Roboto'):
+            with self.subTest(font=font),tempfile.TemporaryDirectory() as directory:
+                style={**DEFAULT_STYLE,'font':font,'size':8,'layout_enabled':True,'outline':0,'shadow':0,'position':60}
+                cue=dict(start=0,end=1,text=text,words=[])
+                expected=layout_rows(cue,style,1280,720)[0]['width']
+                Path(directory,'captions.ass').write_text(ass_text(dict(cues=[cue],width=1280,height=720,style=style)),encoding='utf-8')
+                fonts=Path(directory,'fonts');fonts.mkdir()
+                for file in (Path(__file__).resolve().parents[1]/'static/fonts').glob('*.ttf'):
+                    (fonts/file.name).write_bytes(file.read_bytes())
+                pixels=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-f','lavfi','-i','color=black:size=1280x720:rate=1:duration=1',
+                    '-vf','ass=captions.ass:fontsdir=fonts','-frames:v','1','-pix_fmt','gray','-f','rawvideo','-'],
+                    cwd=directory,capture_output=True,check=True,timeout=60).stdout
+                columns=[i%1280 for i,value in enumerate(pixels) if value>127]
+                self.assertAlmostEqual((max(columns)-min(columns))/expected,1,delta=.05)
+
     def test_rendered_background_tracks_fade_zoom_and_slide(self):
         cue=dict(start=0,end=1,text='Hello',words=[])
         for animation in ('fade','zoom_in','slide_up'):

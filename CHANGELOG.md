@@ -7,6 +7,9 @@
   - One **Update video** button replaces the separate Apply buttons, and a start screen lists recent projects and downloads.
   - Caption looks no longer switch sound bars on or off.
   - After the app has listened to a video, **Paste lyrics** swaps in your own words and keeps the time of every word it heard, even when your lines break in other places. Only lines it is unsure about get a yellow dot.
+  - **Fixed:** English words in Montserrat, Bangers, Oswald and Lobster were smaller in the exported video than in the preview.
+  - **Fixed:** a line already in the translation language could be shown twice when the translator only changed its punctuation. The list now says it is already in that language.
+  - **Fixed:** Korean in the Impact font looked different in the preview than in the video, and Greek in the preview always uses one complete font.
   - **Fixed:** matching pasted lyrics assumed English when the language was set to be detected.
 - **New layout for the whole app** (`templates/index.html`, `static/app.css`, `static/app_shell.css`). Five places in the menu: Download, Media Tools, Captions Studio, Metadata Cleaner and Library, with Settings at the bottom. The top bar, the Tasks side panel and duplicate buttons are gone, and every screen uses one plain style.
 - **Download** shows previews and progress in one list under the link box. A profile link downloads everything unless you choose photos, videos, reels or picked posts, and the picker can filter by reels, photos and carousels.

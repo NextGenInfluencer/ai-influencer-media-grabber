@@ -9,6 +9,7 @@ client-side writer and uses the same normalization.
 import copy
 import hashlib
 import re
+import unicodedata
 import uuid
 from difflib import SequenceMatcher
 
@@ -87,11 +88,20 @@ def clean_translations(cue):
     return result
 
 
+def same_words(first, second):
+    """True when two lines differ at most in capitals, spaces and punctuation. Same rule as sameWords in captions.js."""
+    def words(text):
+        return ''.join(c for c in str(text).lower() if unicodedata.category(c)[0] in 'LMN')
+    if normalize_ws(first) == normalize_ws(second):
+        return True
+    return bool(words(first)) and words(first) == words(second)
+
+
 def shows_duplicate(cue, translation, hide_duplicates):
-    """Whether a translation equal to its original line should still be displayed."""
+    """Whether a translation that repeats its original line should still be displayed."""
     if not hide_duplicates or cue.get('show_duplicate_translation'):
         return True
-    return normalize_ws(translation) != normalize_ws(cue['text'])
+    return not same_words(translation, cue['text'])
 
 
 def export_cues(cues, language='en', mode='original', hide_duplicates=True, skip_missing=False):

@@ -1,9 +1,11 @@
-@font-face{font-family:Oswald;src:url("fonts/Oswald%5Bwght%5D.ttf") format("truetype")}
-@font-face{font-family:Lobster;src:url("fonts/Lobster-Regular.ttf") format("truetype")}
-@font-face{font-family:Bangers;src:url("fonts/Bangers-Regular.ttf") format("truetype")}
-@font-face{font-family:Montserrat;src:url("fonts/Montserrat%5Bwght%5D.ttf") format("truetype")}
+/* These fonts have no accented Greek, so Greek always comes from Roboto, as in the exported video (assets/lyric_fonts.py). */
+@font-face{font-family:Oswald;src:url("fonts/Oswald%5Bwght%5D.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
+@font-face{font-family:Lobster;src:url("fonts/Lobster-Regular.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
+@font-face{font-family:Bangers;src:url("fonts/Bangers-Regular.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
+@font-face{font-family:Montserrat;src:url("fonts/Montserrat%5Bwght%5D.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
 @font-face{font-family:Roboto;src:url("fonts/Roboto%5Bwdth,wght%5D.ttf") format("truetype")}
-@font-face{font-family:"Noto Sans KR";src:url("fonts/NotoSansKR%5Bwght%5D.ttf") format("truetype")}
+@font-face{font-family:"Noto Sans KR";src:url("fonts/NotoSansKR%5Bwght%5D.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
+@font-face{font-family:"Black Han Sans";src:url("fonts/BlackHanSans-Regular.ttf") format("truetype");unicode-range:U+0-36F,U+400-1EFF,U+2000-10FFFF}
 
 /* Captions Studio. Original captions are always paper white and translations always cyan: in the list and on the timeline. */
 :root{

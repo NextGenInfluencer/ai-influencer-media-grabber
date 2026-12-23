@@ -185,6 +185,12 @@ const CaptionTiming = (() => {
     const WHITESPACE=/[ \t\n\r\f\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/g;
     const TRANSLATION_STATUSES=['approved','review','stale'];
     function normalizeWs(text){return String(text??'').replace(WHITESPACE,' ').replace(/^ +| +$/g,'');}
+    /** Same line apart from capitals, spaces and punctuation. Same rule as same_words in assets/lyric_tracks.py. */
+    function sameWords(first,second){
+        if(normalizeWs(first)===normalizeWs(second))return true;
+        const words=text=>String(text??'').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu,'');
+        return Boolean(words(first))&&words(first)===words(second);
+    }
     async function sourceHash(text){
         const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalizeWs(text)));
         return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
@@ -206,8 +212,8 @@ const CaptionTiming = (() => {
     function translationState(cue,lang,style={}){
         const entry=cue?.translations?.[lang];
         const hasText=Boolean(entry?.text?.trim());
-        const duplicate=hasText&&normalizeWs(entry.text)===normalizeWs(cue.text);
-        return {entry,hasText,pending:hasText&&entry.status!=='approved',
+        const duplicate=hasText&&sameWords(entry.text,cue.text);
+        return {entry,hasText,duplicate:duplicate&&entry.status==='approved',pending:hasText&&entry.status!=='approved',
             hiddenDuplicate:duplicate&&entry.status==='approved'&&style.track_mode==='both'&&style.hide_duplicate_translation!==false&&!cue.show_duplicate_translation};
     }
     function chunkCues(cues,maxWords=3,makeId){
@@ -385,7 +391,7 @@ const CaptionTiming = (() => {
     }
     return {validate, visualizerBars, detectBeats, splitSequence, splitCaption, mergeCaptions,
         chunkCues, transformCuesText, closeGapsAndFixOverlaps, computeLiveMusicState,
-        normalizeWs, sourceHash, setCueTranslation, translationState, ANIM_DEFAULTS, mergeAnimConstants, entranceScale};
+        normalizeWs, sameWords, sourceHash, setCueTranslation, translationState, ANIM_DEFAULTS, mergeAnimConstants, entranceScale};
 })();
 if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
 /* Local caption editor. All imported text is rendered through textContent. */
@@ -395,6 +401,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     const $ = id => document.getElementById(id), video = $('video');
     const token = document.querySelector('meta[name="media-token"]').content;
     const copy = value => JSON.parse(JSON.stringify(value));
+    /** The chosen font, then the fonts the exported video falls back to for Greek and Korean. */
+    const fontStack=font=>`"${font}",${font==='Impact'?'"Black Han Sans",':''}Roboto,"Noto Sans KR",sans-serif`;
     const styleKeys = ['layout_enabled','line_spacing','letter_spacing','box_width','horizontal','alignment','box_padding','box_radius','track_mode','translation_language','translation_size','translation_color','translation_gap','hide_duplicate_translation','font','size','color','highlight','outline','outline_color','shadow','shadow_color','position','background','background_color','background_opacity','karaoke','cumulative','word_pop','word_box','animation','glow','visualizer','visualizer_style','visualizer_position','visualizer_height','visualizer_sensitivity','visualizer_color','video_filter','vignette','film_grain','sharpen','chromatic','noise_cancel','voice_isolation','audio_effect'];
     const styleChecks = ['layout_enabled','hide_duplicate_translation','background','karaoke','cumulative','word_pop','word_box','visualizer','vignette','noise_cancel','voice_isolation'];
     const styleNumbers = ['line_spacing','letter_spacing','box_width','horizontal','box_padding','box_radius','translation_size','translation_gap','size','outline','shadow','position','background_opacity','glow','visualizer_height','visualizer_sensitivity','film_grain','sharpen','chromatic'];
@@ -726,7 +734,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             Object.assign(line.style,{position:'absolute',left:(row.x/project.width*100)+'%',top:(row.y/project.height*100)+'%',
                 transformOrigin:`${originX} calc(100% - ${rowPadding}px)`,
                 boxSizing:'content-box',width:s.background?h*row.width/project.height+'px':'max-content',
-                transform:`translate(${xShift},-100%)`,fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:h*row.size/100+'px',whiteSpace:'pre',lineHeight:'1',marginLeft:s.background?(row.alignment==='left'?-1:row.alignment==='right'?1:0)*h*(s.box_padding||0)/100+'px':'0',marginTop:s.background?h*(s.box_padding||0)/100+'px':'0',
+                transform:`translate(${xShift},-100%)`,fontFamily:fontStack(s.font),fontSize:h*row.size/100+'px',whiteSpace:'pre',lineHeight:'1',marginLeft:s.background?(row.alignment==='left'?-1:row.alignment==='right'?1:0)*h*(s.box_padding||0)/100+'px':'0',marginTop:s.background?h*(s.box_padding||0)/100+'px':'0',
                 letterSpacing:h*(row.letter_spacing??s.letter_spacing??0)/100+'px',color:row.color,textAlign:row.alignment,
                 webkitTextStroke:`${2*h*(s.outline??2)/360}px ${s.outline_color||'#000000'}`,textShadow:composeTextShadow(s,h),
                 background:s.background?hexToRgba(s.background_color||'#0a0c14',s.background_opacity??78):'transparent',padding:s.background?h*(s.box_padding||0)/100+'px':'0',borderRadius:h*(s.box_radius||0)/100+'px'});
@@ -883,7 +891,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                 animTransform=`translateY(calc(-100% + ${dy.toFixed(1)}px))`;
             }
         }
-        Object.assign(box.style,{fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:h*s.size/100+'px',color:s.color,
+        Object.assign(box.style,{fontFamily:fontStack(s.font),fontSize:h*s.size/100+'px',color:s.color,
             top:s.position+'%',webkitTextStroke:`${2*h*s.outline/360}px ${s.outline_color||'#000000'}`,
             transform:animTransform,opacity:animOpacity,filter:animFilter,textShadow:composeTextShadow(s,h)});
         if(isPreviewing && cue) {
@@ -996,7 +1004,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const spec=ANIM.title,t=video.currentTime,duration=Number(compSet.title_duration)||0;
         card.textContent=compSet.title_text;
         Object.assign(card.style,{position:'absolute',left:'50%',top:(spec.y*100)+'%',transform:'translate(-50%,-50%)',
-            fontFamily:`"${s.font}",Roboto,"Noto Sans KR",sans-serif`,fontSize:(h*s.size/100*spec.scale)+'px',color:s.color,
+            fontFamily:fontStack(s.font),fontSize:(h*s.size/100*spec.scale)+'px',color:s.color,
             padding:`${spec.pad_y}em ${spec.pad_x}em`,borderRadius:spec.radius+'em',background:'rgba(10,12,20,.78)',
             lineHeight:'1.2',whiteSpace:'nowrap',pointerEvents:'none',zIndex:'4',webkitTextStroke:`${2*h*s.outline/360}px black`,
             opacity:String(Math.max(0,Math.min(1,t/spec.fade_in,(duration-t)/spec.fade_out)))});
@@ -1016,7 +1024,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const note=$('duplicateNote');
         if(note){
             const duplicate=Boolean(c&&state.hasText&&state.entry.status==='approved'&&project.style.track_mode==='both'&&project.style.hide_duplicate_translation!==false
-                &&CaptionTiming.normalizeWs(state.entry.text)===CaptionTiming.normalizeWs(c.text));
+                &&CaptionTiming.sameWords(state.entry.text,c.text));
             note.hidden=!duplicate;
             if($('showDuplicateTranslation'))$('showDuplicateTranslation').checked=Boolean(c?.show_duplicate_translation);
         }
@@ -1062,6 +1070,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
     }
     const shortTime=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+    const languageName=code=>[...($('translation_language').options||[])].find(o=>o.value===code)?.textContent||code;
     function drawList() {
         const list=$('cueList'),cues=project?.cues||[];
         const q=String($('cueSearch')?.value||'').trim().toLowerCase(),lang=project?.style?.translation_language||'en';
@@ -1080,8 +1089,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             parts.time.textContent=shortTime(c.start);
             parts.time.title=`${fmt(c.start)} to ${fmt(c.end)}`;
             parts.text.textContent=c.text;
-            parts.trans.textContent=state.hasText?state.entry.text:'Add a translation';
-            parts.trans.classList?.toggle('empty',!state.hasText);
+            parts.trans.textContent=state.hiddenDuplicate?`Already in ${languageName(lang)}`:state.hasText?state.entry.text:'Add a translation';
+            parts.trans.classList?.toggle('empty',!state.hasText||state.hiddenDuplicate);
             if(active){editorPlaced=true;if(editor.parentElement!==parts.body){finishTyping();parts.body.append(editor);}}
         });
         editor.hidden=!editorPlaced;
@@ -2891,8 +2900,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         if(project.style.track_mode==='original'){project.style.track_mode='both';dirty=true;generation++;await save();}
         refresh();
-        const total=open.length,kept=Object.keys(lines).length-total;
-        say(`${total} line${total===1?'':'s'} translated.${unsure?` ${unsure} marked to check.`:''}${kept?` Kept ${kept} you wrote yourself.`:''}`);
+        const same=open.filter(id=>lines[id].route==='same').length,total=open.length-same,kept=Object.keys(lines).length-open.length;
+        say(`${total} line${total===1?'':'s'} translated.${same?` ${same} already in ${languageName(proposal.language)}.`:''}${unsure?` ${unsure} marked to check.`:''}${kept?` Kept ${kept} you wrote yourself.`:''}`);
     }
     document.querySelectorAll('[data-track]').forEach(b=>{b.onclick=()=>{$('track_mode').value=b.dataset.track;$('track_mode').onchange();};});
     async function downloadCaptionFile(path, filename) {
