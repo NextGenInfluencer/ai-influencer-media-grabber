@@ -1452,6 +1452,8 @@ def download_video():
                     found, saved = expand_collection(
                         url, os.path.join(output_root, platform_folder(url)), browser, q.put, mode=profile_mode,
                         selected_urls=selected_urls, audio_only=quality == 'audio_only')
+                    if found:
+                        creators.learn_profile_name(url, found[0].get('creator'))
                     jobs.extend(found)
                     already_saved += saved
                 except Exception as e:

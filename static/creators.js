@@ -231,7 +231,7 @@
     const save = button('Save creator', async () => {
       save.disabled = true;
       try {
-        const creator = await api('/api/creators', 'POST', { url, name: info.username });
+        const creator = await api('/api/creators', 'POST', { url, name: info.creator || info.username });
         save.textContent = 'Saved to Creators';
         await load();
         fetchPicture(creator);

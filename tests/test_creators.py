@@ -88,6 +88,21 @@ class ListTests(CreatorTestCase):
         file = self.media('other disk', 'Instagram', 'anna', 'b.jpg')
         self.assertIn(file, creators.creator_files(creators.get(card['id']), elsewhere / 'none', [{'file_path': str(file)}]))
 
+    def test_downloads_are_found_under_the_display_name(self):
+        creator = creators.save_creator('https://www.instagram.com/anna.films/')
+        listing = {'items': [{'url': f'https://www.instagram.com/p/{CODE}/'}], 'creator': 'Anna | Films ✨', 'avatar': ''}
+        self.media('Instagram', ds.safe_media_name('Anna | Films ✨'), 'Reels', f'Hi_{CODE}.mp4')
+        self.assertEqual(creators.cards(self.tmp, [])[0]['files'], 0)
+        with patch.object(pd, 'list_collection', return_value=listing):
+            creators.new_posts(creator['id'], set())
+        self.assertEqual(creators.cards(self.tmp, [])[0]['files'], 1)
+        # After a change of name both folders count, and "Dr. Anna" is saved in "Dr".
+        creators.learn_profile_name('https://www.instagram.com/anna.films/reels/', 'Dr. Anna')
+        self.media('Instagram', 'Dr', 'Photos', 'b.jpg')
+        self.assertEqual(creators.cards(self.tmp, [])[0]['files'], 2)
+        creators.learn_profile_name('https://www.instagram.com/someone/', 'Someone')
+        self.assertEqual(len(creators.cards(self.tmp, [])), 1)
+
     def test_removing_keeps_downloads(self):
         creator = creators.save_creator('https://www.tiktok.com/@anna')
         file = self.media('TikTok', 'anna', 'a_7300000000000000001.mp4')

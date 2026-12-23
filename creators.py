@@ -164,6 +164,27 @@ def save_creator(url: str, name: str = '') -> dict:
         return row
 
 
+def learn_name(creator: dict, name: str | None) -> None:
+    """Remember the name a site shows for a creator: Instagram downloads are saved in a folder of that name."""
+    name = ' '.join(str(name or '').split())[:100]
+    with _lock:
+        row = get(creator['id'])
+        if name and name != row['name']:
+            # A creator can change their name; downloads made before that stay in the old folder.
+            update(row['id'], name=name, old_names=[*row.get('old_names', []), row['name']][-20:])
+
+
+def learn_profile_name(url: str, name: str | None) -> None:
+    """``learn_name`` for a profile link, when it belongs to a saved creator."""
+    try:
+        site, handle, _ = identify(url)
+    except CreatorError:
+        return
+    for row in _load():
+        if row['site'] == site and row['handle'] == handle:
+            learn_name(row, name)
+
+
 def set_note(creator_id: str, note: str) -> dict:
     return update(creator_id, note=' '.join(str(note or '').split())[:MAX_NOTE])
 
@@ -232,7 +253,9 @@ def _media_files(folder: Path) -> list[Path]:
 # --- Cards ------------------------------------------------------------------------------------
 
 def _folder_names(creator: dict) -> set[str]:
-    names = {creator['handle'], creator['name']}
+    names = {creator['handle'], creator['name'], *creator.get('old_names', [])}
+    if creator['site'] == 'instagram':  # The downloader drops everything after the last dot.
+        names |= {safe_media_name(name).rsplit('.', 1)[0] for name in names}
     names |= {safe_media_name(name) for name in names} | {yt_dlp.utils.sanitize_filename(name) for name in names}
     return {name.casefold() for name in names}
 
@@ -319,7 +342,9 @@ def _read_picture(url: str) -> bytes:
 
 def _instagram_picture(creator: dict, browser) -> tuple[bytes, str]:
     # Instagram refuses gallery-dl's own request for the picture, but its list of posts names it.
-    url = profile_download.list_collection(creator['url'], browser, limit=12).get('avatar')
+    listing = profile_download.list_collection(creator['url'], browser, limit=12)
+    url = listing.get('avatar')
+    learn_name(creator, listing.get('creator'))
     if not url:
         raise CreatorError('Instagram did not give a profile picture.')
     return _read_picture(url), ''
@@ -352,11 +377,11 @@ def fetch_picture(creator_id: str, browser=None) -> dict:
     target = picture_path(creator_id)
     target.parent.mkdir(parents=True, exist_ok=True)
     with _lock:
-        creator = update(creator_id, **({'name': name[:100]} if name else {}))  # Fails if removed meanwhile.
+        learn_name(creator, name)  # Fails if the creator was removed meanwhile.
         temporary = target.with_suffix('.tmp')
         picture.save(temporary, 'JPEG', quality=90)
         os.replace(temporary, target)
-    return creator
+        return get(creator_id)
 
 
 # --- New posts --------------------------------------------------------------------------------
@@ -369,11 +394,13 @@ def _feeds(creator: dict, browser) -> list[Callable[[int], list[dict]]]:
 
     def read_tab(limit, tab):
         try:
-            return profile_download.list_collection(f'{url}/{tab}', browser, limit=limit)['items']
+            listing = profile_download.list_collection(f'{url}/{tab}', browser, limit=limit)
         except Exception as exc:
             if re.search(r'does not have a .* tab|No public videos were found|has no public posts', str(exc)):
                 return []  # Not every profile uses every tab.
             raise
+        learn_name(creator, listing.get('creator'))
+        return listing['items']
     tabs = ('posts', 'reels') if creator['site'] == 'instagram' else ('videos', 'shorts', 'streams')
     return [lambda limit, tab=tab: read_tab(limit, tab) for tab in tabs]
 
