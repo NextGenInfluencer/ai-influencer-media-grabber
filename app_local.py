@@ -1453,7 +1453,7 @@ def download_video():
                     failure_messages.append(error_msg[:300])
                     q.put({"status": f"Error: {error_msg}"})
             total = len(jobs)
-            last_final_path = None
+            saved_paths = []
             last_target_dir = None
             for idx, job in enumerate(jobs, 1):
                 url = job['url']
@@ -1488,7 +1488,7 @@ def download_video():
                     for entry in entries:
                         check_cancelled()
                         final_path, problems = postprocess_download(entry, url, processing_options, q.put, prefix, namer)
-                        last_final_path = final_path
+                        saved_paths.append(final_path)
                         failed_count += len(problems)
                         failure_messages.extend(problems)
                     consecutive_failures = 0
@@ -1504,13 +1504,16 @@ def download_video():
                     q.put({"status": f"{prefix}Error: {error_msg}"})
 
             invalidate_gallery_cache()
+            result = {"done": True, "file_path": saved_paths[-1] if saved_paths else None, "output_path": last_target_dir,
+                      "saved_count": len(saved_paths), "already_saved": already_saved,
+                      "folder": os.path.commonpath([os.path.dirname(path) for path in saved_paths]) if saved_paths else None}
             if failed_count == 0:
                 skipped_note = f" ({already_saved} already in your library)" if already_saved else ''
-                q.put({"status": f"All Downloads Complete!{skipped_note}", "done": True, "file_path": last_final_path, "output_path": last_target_dir})
+                q.put({**result, "status": f"All Downloads Complete!{skipped_note}"})
             else:
                 summary = '; '.join(failure_messages[:5]) or 'Check the activity log.'
-                q.put({"error": f"Finished with {failed_count} failed item(s): {summary}", "done": True,
-                       "login_required": login_required, "file_path": last_final_path, "output_path": last_target_dir})
+                q.put({**result, "error": f"Finished with {failed_count} failed item(s): {summary}",
+                       "login_required": login_required})
 
         def run_dl():
             increment_active_job()
