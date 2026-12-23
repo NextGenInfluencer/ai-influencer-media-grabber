@@ -1,6 +1,6 @@
 # Changelog
 
-## [v1.0.0] - Unreleased
+## [v1.0.0] - 2026-12-23
 
 The first version of Media Grabber. It starts again from the tools that are used every day.
 
