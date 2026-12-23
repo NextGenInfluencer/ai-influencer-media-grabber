@@ -46,6 +46,7 @@
 - Automatic subtitles with the language left on Auto listen to the whole song to find its language. Before, only the first 30 seconds counted, so a Greek song with an instrumental intro came out as nonsense.
 - Automatic subtitles no longer start with an invented credit such as "Subtitles by the Amara.org community" over an instrumental intro.
 - **Gemma 4 12B translates on PCs with a strong graphics card** (`ai_core/catalog.json`, `ai_core/llm.py`, `ai_core/translate.py`), also lines that mix languages. In a comparison on real songs it kept track of who is speaking better than TranslateGemma. TranslateGemma or Qwen3 14B is used when Gemma 4 is not installed, and laptops keep their lighter models.
+- **Fixed:** a translation no longer fails when the model gets stuck repeating itself on a line. The app asks again in smaller parts.
 - **YouTube playlists as MP3** (`playlist_music.py`, `profile_download.py`, `app_local.py`, `templates/index.html`). A playlist downloaded as sound goes into `Music/<name>`. A box shows the playlist's name, and you can type your own. The name you chose is filled in next time.
   - Songs are numbered in playlist order (`01`, `02`, ...), saved at 320 kbps, and carry title, artist, album, track number and a square cover. Single MP3 downloads get title, artist and cover too.
   - Downloading a playlist again only fetches new songs, also after you change the folder name. Private and deleted videos are left out and counted.
