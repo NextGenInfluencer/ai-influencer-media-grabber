@@ -5,12 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="media-token" content="{{ api_token }}">
 <title>{{ captions_title }}</title>
-<link rel="stylesheet" href="/static/app_shell.css?v=6.0.0">
+<meta name="saved-choices" content='{{ saved_choices|default({})|tojson }}'>
+<script>
+    // Choices made before the app had its own window: fill them in once, without replacing newer ones.
+    (function (saved) {
+        if (localStorage.getItem('mg.choicesTakenOver')) return;
+        for (const [name, value] of Object.entries(saved)) if (localStorage.getItem(name) === null) localStorage.setItem(name, value);
+        localStorage.setItem('mg.choicesTakenOver', '1');
+    })(JSON.parse(document.querySelector('meta[name="saved-choices"]').content));
+</script>
+<link rel="stylesheet" href="/static/app_shell.css?v=7.2">
 <link rel="stylesheet" href="/static/ai_setup.css?v=5.0">
 <link rel="stylesheet" href="/static/captions.css?v=6.0.0">
 <script src="/static/ai_setup.js?v=5.0" defer></script>
-<script src="/static/app_shell.js?v=6.2.0" defer></script>
-<script src="/static/captions.js?v=6.2.0" defer></script>
+<script src="/static/app_shell.js?v=7.0" defer></script>
+<script src="/static/captions.js?v=6.3.0" defer></script>
 </head>
 <body class="studio no-project">
 <header class="topbar">

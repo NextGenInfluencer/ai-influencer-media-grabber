@@ -58,7 +58,7 @@ import creator_composition
 import creators
 import quick_download
 import saved_work
-from app_exit import CHOICES, ExitControl, load_choice, save_choice, save_preferences
+from app_exit import CHOICES, ExitControl, load_choice, load_settings, save_choice, save_preferences, save_setting
 from assets import hwaccel
 from typing import Any, Optional, cast
 
@@ -733,7 +733,7 @@ def shazam_file(audio_path):
         print("Shazam error:", str(e) or type(e).__name__)
         return None
 
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.1.0"
 PORT = one_copy.port()
 # The window titles are how the app finds its own windows, so a copy on another port must not share them.
 APP_TITLE = "Media Grabber" if PORT == 5000 else f"Media Grabber {PORT}"
@@ -818,7 +818,7 @@ exit_control = ExitControl(APP_SETTINGS_FILE, running_work, stop_all_work, relea
 @app.context_processor
 def window_titles():
     exit_control.pages.loading()  # every app page is rendered through here
-    return {'app_title': APP_TITLE, 'captions_title': CAPTIONS_TITLE}
+    return {'app_title': APP_TITLE, 'captions_title': CAPTIONS_TITLE, 'saved_choices': load_settings(PREFERENCES_FILE)}
 
 @app.route('/')
 def index():
@@ -2640,7 +2640,8 @@ def close_choice():
         if choice not in CHOICES:
             return jsonify(error='Choose ask, keep or exit.'), 400
         save_choice(APP_SETTINGS_FILE, choice)
-    return jsonify(choice=load_choice(APP_SETTINGS_FILE), available=exit_control.tray is not None, work=running_work())
+    return jsonify(choice=load_choice(APP_SETTINGS_FILE), available=exit_control.tray is not None, work=running_work(),
+                   browser=exit_control.tray is not None and exit_control.own is None)
 
 def _watchdog_loop():
     if not ENABLE_WATCHDOG:
@@ -2669,6 +2670,13 @@ def shutdown_app():
         exit_control.exit()
     threading.Thread(target=do_shutdown, daemon=True).start()
     return jsonify({"status": "App shutting down..."})
+
+@app.route('/api/exit_answer', methods=['POST'])
+def exit_answer():
+    """Answer to the exit question that the app's own window shows in the page."""
+    data = request.get_json(silent=True) or {}
+    known = exit_control.answered(data.get('id'), data.get('choice'), data.get('remember') is True)
+    return jsonify(ok=known), 200 if known else 409
 
 @app.route('/api/preferences', methods=['POST'])
 def keep_preferences():
@@ -2714,6 +2722,9 @@ def restart_server():
             script_path = os.path.abspath(__file__)
             python_exe = sys.executable
             extra_args = ["--no-browser"] if "--no-browser" in sys.argv else []
+            if exit_control.own and exit_control.own.visible():
+                # The window ends with this process, so the new one opens it again on the same screen.
+                extra_args = [f"--open={exit_control.pages.place}"]
 
             helper_cmd = (
                 "import time, subprocess\n"
@@ -2737,6 +2748,8 @@ def restart_server():
             print(f"Failed to schedule server restart: {e}", flush=True)
         finally:
             time.sleep(0.2)
+            if exit_control.own:
+                exit_control.own.close()
             exit_control.remove_icon()
             os._exit(0)
     threading.Thread(target=restart_task, daemon=True).start()
@@ -2943,6 +2956,28 @@ def api_download_engines_update():
         _maintenance_lock.release()
     return jsonify(result), (200 if result.get("ok") else 500)
 
+def own_window():
+    """The app's own window, or None when this PC has no WebView2 and a browser has to show the app."""
+    if os.name != 'nt' or os.environ.get('MEDIA_GRABBER_WINDOW') == 'browser':
+        return None
+    from own_window import OwnWindow, webview_version
+    loader = os.path.join(app.root_path, 'assets', 'webview2')
+    version = webview_version(loader)
+    if not version:
+        print('No Microsoft Edge WebView2 on this PC: the app opens in the browser.', flush=True)
+        return None
+    launcher = os.path.join(app.root_path, 'launch-silent.vbs')
+    # Browser caches do not belong in Documents, where they would be backed up or synced.
+    local = os.environ.get('LOCALAPPDATA')
+    data = os.path.join(DEFAULT_SAVE_DIR, 'Window data') if os.environ.get('MEDIA_GRABBER_DATA_DIR') or not local \
+        else os.path.join(local, 'MediaGrabberWindow')
+    window = OwnWindow(APP_TITLE, f'http://127.0.0.1:{PORT}', data, loader,
+                       os.path.join(app.root_path, 'assets', 'app_icon.ico'), exit_control.close_clicked, exit_control.end_asked,
+                       exit_control.use_browser, load_settings(APP_SETTINGS_FILE).get('window'),
+                       lambda placement: save_setting(APP_SETTINGS_FILE, 'window', placement),
+                       f'"{os.path.expandvars("%SystemRoot%")}\\System32\\wscript.exe" "{launcher}"' if PORT == 5000 else '')
+    return window if window.start() else None
+
 def open_desktop_window(url=f"http://127.0.0.1:{PORT}"):
     candidates = [
         os.path.expandvars(r'%ProgramFiles%\Google\Chrome\Application\chrome.exe'),
@@ -2982,9 +3017,6 @@ if __name__ == '__main__':
     print("\n" + "="*50, flush=True)
     print(f" SERVER ONLINE AND READY! http://127.0.0.1:{PORT} ", flush=True)
     print("="*50 + "\n", flush=True)
-    if "--no-browser" not in sys.argv:
-        threading.Timer(1.25, exit_control.show_window).start()
-    # Long-lived SSE streams and polling each hold a worker thread.
     server = create_server(app, host='127.0.0.1', port=PORT, threads=24)
 
     def copied_link():
@@ -2994,5 +3026,10 @@ if __name__ == '__main__':
     exit_control.start(os.path.join(app.root_path, 'assets', 'app_icon.ico'),
                        [('Open Media Grabber', exit_control.show_window), ('Download copied link', copied_link),
                         ('Open downloads folder', lambda: os.startfile(DEFAULT_SAVE_DIR))], tray_tip)
+    exit_control.own = own_window()
     atexit.register(exit_control.remove_icon)
+    if "--no-browser" not in sys.argv:
+        first_screen = next((item[7:] for item in sys.argv if item.startswith('--open=')), '/')
+        exit_control.show_window(first_screen)
+    # Long-lived SSE streams and polling each hold a worker thread.
     server.run()

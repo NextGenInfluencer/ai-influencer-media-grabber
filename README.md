@@ -107,10 +107,10 @@ Clean one file, many or a whole folder. The cleaned copies are saved separately.
 
 You need Windows 10 or 11 (64-bit). Everything else is included.
 
-1. Download **`Media-Grabber-v1.0.2-Setup.exe`** from the [latest release](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and run it. It doesn't need administrator rights.
+1. Download **`Media-Grabber-v1.1.0-Setup.exe`** from the [latest release](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) and run it. It doesn't need administrator rights.
 2. Open **Media Grabber** from your desktop or the Start menu.
 
-**Windows may say "Windows protected your PC"** because the installer isn't signed with a paid certificate. To check your download, run `Get-FileHash .\Media-Grabber-v1.0.2-Setup.exe` in PowerShell and compare the result with the `SHA256SUMS` file on the release page. Then choose **More info** and **Run anyway**. [More about security](SECURITY.md).
+**Windows may say "Windows protected your PC"** because the installer isn't signed with a paid certificate. To check your download, run `Get-FileHash .\Media-Grabber-v1.1.0-Setup.exe` in PowerShell and compare the result with the `SHA256SUMS` file on the release page. Then choose **More info** and **Run anyway**. [More about security](SECURITY.md).
 
 **Already have an earlier version?** Install over it without uninstalling first. Your downloads, projects and history stay. Versions before 1.0.0 can't offer this one by themselves, because its number is lower.
 

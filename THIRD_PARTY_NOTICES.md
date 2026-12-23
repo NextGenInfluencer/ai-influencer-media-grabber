@@ -17,6 +17,7 @@ Versions are the ones pinned in `requirements*.txt` for this release.
 |---|---|---|
 | Python 3.13 (embeddable distribution) | PSF License 2.0 | https://www.python.org/ |
 | pip | MIT | Installed into the private runtime |
+| Microsoft WebView2 loader 1.0.4402.50 | BSD-3-Clause | `assets/webview2/WebView2Loader.dll`, opens the app window. License: `assets/webview2/LICENSE.txt`. WebView2 itself is not included; it is part of Windows 11 and Microsoft Edge |
 | Node.js | MIT (plus bundled third-party licenses) | `node_runtime/node.exe`, used by yt-dlp for YouTube. Full text: `assets/NODE-LICENSE.txt` |
 | FFmpeg 7.1 "essentials" build (gyan.dev), shipped inside **imageio-ffmpeg** | **GPL-3.0-or-later** (built with `--enable-gpl --enable-version3`); the imageio-ffmpeg wrapper is BSD-2-Clause | Runs as a separate program. Source: https://ffmpeg.org/download.html and build scripts at https://www.gyan.dev/ffmpeg/builds/ |
 

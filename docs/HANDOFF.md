@@ -25,6 +25,7 @@ Numbering started again at 1.0.0. Releases up to 5.3.1 cannot see 1.0.0 as an up
 - `download_support.py` + `app_local.py`: downloads, cookies (`/api/cookies/*`), history, gallery, updater.
 - `static/ai_setup.js`: Setup wizard (`window.openAISetup`), AI Engines, Downloads & Storage, first-use notices (`window.ensureNoticeAccepted`).
 - `app_exit.py`: which app windows are open, the "Exit or keep running?" decision and the full exit. `win_desktop.py`: its Windows parts (icon by the clock, dialog, processes), ctypes only.
+- `own_window.py`: the app's own window (Microsoft Edge WebView2 through ctypes). It is hidden, not closed. Pages cannot call Python. Without WebView2, `open_desktop_window()` opens a browser window instead; test that with `MEDIA_GRABBER_WINDOW=browser`.
 - `quick_download.py`: "Download copied link" from the icon by the clock.
 - `storage_utils.py`: atomic JSON writes with Windows retry.
 - `safe_update.py` + `release_manifest.json`: OTA updates. Updates that change any `requirements*.txt` are refused; those need the full installer.
