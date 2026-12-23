@@ -1028,6 +1028,28 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             note.hidden=!duplicate;
             if($('showDuplicateTranslation'))$('showDuplicateTranslation').checked=Boolean(c?.show_duplicate_translation);
         }
+        drawVersion(c);
+    }
+    /* The other model's translation of a line, kept only until the page closes. */
+    const versions=new Map();
+    let versionLoading=null,secondModel=null,secondAsked='';
+    /** Ask once per project whether a second model is installed. This loads no model. */
+    async function findSecondModel() {
+        const id=project.id;if(secondAsked===id)return;
+        secondAsked=id;secondModel=null;
+        const {model}=await api(`/api/captions/${id}/another-version`).catch(()=>({}));
+        if(project?.id===id&&secondAsked===id){secondModel=model||null;drawVersion(current());}
+    }
+    const versionKey=(c,lang)=>JSON.stringify([c.id,lang,c.text]);
+    function drawVersion(c) {
+        const lang=project?.style?.translation_language||'en',state=c?CaptionTiming.translationState(c,lang,project.style):{};
+        const offer=Boolean(secondModel&&state.hasText&&!state.duplicate),key=c&&versionKey(c,lang),found=offer&&versions.get(key);
+        $('versionBox').hidden=!found;
+        if(found){$('versionFrom').textContent=found.from;$('versionText').textContent=found.text;}
+        $('anotherVersion').hidden=!offer||Boolean(found);
+        $('anotherVersion').disabled=!c||busy||Boolean(versionLoading);
+        $('anotherVersion').textContent=versionLoading&&versionLoading===key?'Loading the other model…':'Another version';
+        if(state.hasText)findSecondModel();
     }
     /** Moving a focused field makes the browser fire its change event halfway through a redraw, so finish it first. */
     function finishTyping() {
@@ -1070,6 +1092,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
     }
     const shortTime=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+    let translationSetup=null, translationModelsLoaded=false, translationModelsPending=null;
     const languageName=code=>[...($('translation_language').options||[])].find(o=>o.value===code)?.textContent||code;
     function drawList() {
         const list=$('cueList'),cues=project?.cues||[];
@@ -2646,6 +2669,32 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         await writeTranslation(c,lang,entry.text,{status:'approved',note:''});
         say('Translation kept.');
     });
+    $('anotherVersion').onclick=act(async()=>{
+        const c=current(),lang=project.style.translation_language||'en',before=c?.translations?.[lang]?.text;
+        if(!before||versionLoading)return;
+        const key=versionKey(c,lang),id=project.id;
+        versionLoading=key;drawVersion(c);
+        say('Loading the other translation model. The first one is unloaded before that, so this can take a minute.');
+        try {
+            await save();
+            const result=await api(`/api/captions/${id}/another-version`,'POST',{cue_id:c.id,language:lang,current:before});
+            if(project?.id!==id)return;
+            if(result.text){versions.set(key,{text:result.text,from:`${result.model} says`});say('');}
+            else say('Both translation models say the same for this line.');
+        } finally {versionLoading=null;drawVersion(current());}
+    });
+    $('useVersion').onclick=act(async()=>{
+        const c=current(),lang=project.style.translation_language||'en',key=versionKey(c,lang),found=versions.get(key);
+        if(!found||busy)return;
+        // A repeated line, such as a chorus, that had the same translation changes with it. Locked lines survive Translate.
+        const old=c.translations[lang].text,same=project.cues.filter(x=>x.text===c.text&&x.translations?.[lang]?.text===old);
+        checkpoint();
+        for(const line of same)await CaptionTiming.setCueTranslation(line,lang,found.text,{status:'approved',locked:true,note:''});
+        for(const line of same)versions.set(versionKey(line,lang),{text:old,from:'What it was before'});
+        changed(false);drawTimeline();drawList();fillSelection();
+        say(`Changed. Translating again won’t replace it.${same.length>1?` ${same.length} lines with the same words changed.`:''}`);
+    });
+    $('closeVersion').onclick=()=>{const c=current();if(c){versions.delete(versionKey(c,project.style.translation_language||'en'));drawVersion(c);}};
     if($('retranslateLine')) $('retranslateLine').onclick=act(async()=>{
         await translateLine();
     });
@@ -2837,9 +2886,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     $('applyLyricReview').onclick=act(()=>finishLyricReview('apply'));
     $('discardLyricReview').onclick=act(()=>finishLyricReview('discard'));
     for(const id of ['translationNotes','translationGlossary','translationModel'])$(id).onchange=()=>{
-        if(project)edit(()=>{project.translation_settings={notes:$('translationNotes').value,glossary:$('translationGlossary').value,model:$('translationModel').value};},false);
+        if(project)edit(()=>{project.translation_settings={notes:$('translationNotes').value,glossary:$('translationGlossary').value,model:$('translationModel').value};},false);secondAsked='';
     };
-    let translationSetup=null, translationModelsLoaded=false, translationModelsPending=null;
     const ROLE_LABELS={helper:'Helper',translator:'Translator'};
     async function refreshTranslationModels(){
         if(translationModelsPending) return translationModelsPending;

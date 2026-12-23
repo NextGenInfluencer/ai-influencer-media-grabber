@@ -291,7 +291,7 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
     return {line['id']: results[line['id']] for line in lines}
 
 
-def compare_line(text, target, *, before='', after='', context='', glossary='', notes='', model=None):
+def compare_line(text, target, *, before='', after='', context='', glossary='', notes='', model=None, roles=('translator', 'helper')):
     """A/B one line: the Translator and the Helper outputs side by side.
 
     Each side reports its own error instead of a fabricated result; when neither side has a
@@ -303,7 +303,7 @@ def compare_line(text, target, *, before='', after='', context='', glossary='', 
     kind, source = classify_line(text, target)
     line = [{'id': 'line', 'text': text}]
     sides, errors = {}, {}
-    for role in ('translator', 'helper'):
+    for role in roles:
         try:
             choice = llm.resolve(role, model=model if role == 'translator' else None)
             if role == 'translator' and choice.get('prompt_format') == 'translategemma' and source:
@@ -319,6 +319,32 @@ def compare_line(text, target, *, before='', after='', context='', glossary='', 
         except AIUnavailable as exc:
             errors[role] = exc
             sides[role] = {'error': exc.message, 'setup_hint': exc.setup_hint}
-    if len(errors) == 2:
-        raise errors['translator']
+    if len(errors) == len(roles):
+        raise errors[roles[0]]
     return {'kind': kind, 'source_language': source, **sides}
+
+
+def second_model(model=None):
+    """The helper model when it is a different one from the translator, else None."""
+    try:
+        main, helper = llm.resolve('translator', model=model), llm.resolve('helper')
+    except AIUnavailable:
+        return None
+    return helper['model'] if helper['model'] != main['model'] else None
+
+
+def another_version(text, target, current, *, model=None, **context):
+    """Translate one line with the model that did not write ``current``: ``{text, model}``.
+
+    ``text`` is None when both models say the same. Models run one after the other, never together.
+    """
+    if not second_model(model):
+        raise AIUnavailable('Another version needs a second translation model on this PC.', setup_hint='ai_setup')
+    # The helper writes the lines that mix languages, the translator all others.
+    usual = 'helper' if classify_line(text, target)[0] == 'mixed' else 'translator'
+    other = 'translator' if usual == 'helper' else 'helper'
+    for role in (other, usual):
+        side = compare_line(text, target, model=model, roles=(role,), **context)[role]
+        if not same_words(side['text'], current):
+            return {'text': side['text'], 'model': side['model']}
+    return {'text': None, 'model': None}

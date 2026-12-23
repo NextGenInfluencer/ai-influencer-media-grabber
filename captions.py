@@ -2794,6 +2794,34 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
             context=song_context(cues), notes=settings.get('notes', ''), glossary=settings.get('glossary', ''))
         return jsonify(cue_id=cues[index]['id'], language=language, source=cues[index]['text'], **result)
 
+    @bp.get('/api/captions/<pid>/another-version')
+    def second_translation_model(pid):
+        """Whether a second translation model is installed; loads nothing."""
+        return jsonify(model=ai_translate.second_model(translation_model(read(pid).get('translation_settings'))))
+
+    @bp.post('/api/captions/<pid>/another-version')
+    def another_version(pid):
+        """The other model's translation of one line; nothing is saved until the person picks it."""
+        data = read(pid)
+        if data['state'] == 'busy':
+            return jsonify(error='Wait for the current task.'), 409
+        options = request.get_json() or {}
+        language = options.get('language') or 'en'
+        if language not in composition_model.LANGUAGES:
+            raise ValueError('Choose a supported target language.')
+        cues = data['cues']
+        index = next((i for i, c in enumerate(cues) if c['id'] == options.get('cue_id')), None)
+        if index is None:
+            raise ValueError('Choose a lyric line first.')
+        settings = data.get('translation_settings', {})
+        result = ai_translate.another_version(
+            cues[index]['text'], language, str(options.get('current') or ''), model=translation_model(settings),
+            before=cues[index - 1]['text'] if index > 0 else '',
+            after=cues[index + 1]['text'] if index + 1 < len(cues) else '',
+            context=song_context(cues), notes=settings.get('notes', ''), glossary=settings.get('glossary', ''))
+        name = result['model'] and (ai_catalog.get(result['model'])['name'] if ai_catalog.exists(result['model']) else result['model'])
+        return jsonify(text=result['text'], model=name)
+
     @bp.post('/api/captions/<pid>/translation-proposal')
     def apply_translation(pid):
         with lock:
