@@ -45,6 +45,7 @@ class PostIdTests(unittest.TestCase):
         self.assertEqual(creators._instagram_id(CODE + 'privateSuffix'), PK)
         for url, path in ((f'https://www.instagram.com/p/{CODE}/?img_index=1', ''),
                           (f'https://www.instagram.com/anna/reel/{CODE}/', ''),
+                          ('', f'Instagram/anna/Carousels/2026-12-20 {CODE}/02 - Hi_DDoYz5oxABD.jpg'),
                           ('', f'Instagram/anna/{PK}_{int(PK) + 1}.jpg'),
                           ('', f'Instagram\\anna\\Reels\\Video by anna_{CODE} (1).mp4'),
                           ('', f'Instagram/anna/Carousels/2026-12-20 {CODE}/01.jpg')):
@@ -155,10 +156,30 @@ class NewPostTests(CreatorTestCase):
     def test_instagram_reads_both_tabs_once_per_post(self):
         creator = creators.save_creator('https://www.instagram.com/anna/')
         reel, photo = {'url': f'https://www.instagram.com/reel/{CODE}/'}, {'url': 'https://www.instagram.com/p/DDoYz5oxABD/'}
-        tabs = {'https://www.instagram.com/anna/reels/': [reel],
-                'https://www.instagram.com/anna/posts/': [{'url': f'https://www.instagram.com/p/{CODE}/'}, photo]}
-        with patch.object(ds, 'extract_instagram_profile', side_effect=lambda url, browser, limit: {'posts': tabs[url]}):
-            self.assertEqual(creators.new_posts(creator['id'], set()), [reel['url'], photo['url']])
+        tabs = {'https://www.instagram.com/anna/posts': [{'url': f'https://www.instagram.com/p/{CODE}/'}, photo],
+                'https://www.instagram.com/anna/reels': [reel]}
+
+        def listing(url, browser, limit):
+            if not tabs[url]:
+                raise RuntimeError('@anna has no public posts')
+            return {'items': tabs[url]}
+        with patch.object(pd, 'list_collection', side_effect=listing):
+            self.assertEqual(creators.new_posts(creator['id'], set()), [f'https://www.instagram.com/p/{CODE}/', photo['url']])
+            tabs['https://www.instagram.com/anna/reels'] = []
+            self.assertEqual(len(creators.new_posts(creator['id'], set())), 2)
+
+    def test_instagram_picture_comes_from_the_post_list(self):
+        creator = creators.save_creator('https://www.instagram.com/anna/')
+        data = io.BytesIO()
+        Image.new('RGB', (150, 150), 'red').save(data, 'JPEG')
+        with patch.object(pd, 'list_collection', return_value={'items': [], 'avatar': 'https://cdn/a.jpg'}), \
+                patch.object(creators, '_read_picture', return_value=data.getvalue()) as read:
+            creators.fetch_picture(creator['id'])
+        read.assert_called_once_with('https://cdn/a.jpg')
+        with Image.open(creators.picture_path(creator['id'])) as picture:
+            self.assertEqual(picture.size, (150, 150))  # Small pictures are not blown up.
+        with patch.object(pd, 'list_collection', return_value={'items': [], 'avatar': ''}), self.assertRaises(creators.CreatorError):
+            creators.fetch_picture(creator['id'])
 
     def test_youtube_channel_without_shorts(self):
         creator = creators.save_creator('https://www.youtube.com/@anna')

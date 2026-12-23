@@ -71,8 +71,7 @@ class TestV4Routes(unittest.TestCase):
 
     def test_instagram_profile_detection_and_extraction(self):
         """Verify Instagram profile URL recognition and metadata extraction."""
-        from download_support import is_instagram_profile_url, extract_instagram_username, extract_instagram_profile
-        from unittest.mock import patch
+        from download_support import is_instagram_profile_url, extract_instagram_username
 
         self.assertTrue(is_instagram_profile_url('https://www.instagram.com/j1aa11/'))
         self.assertTrue(is_instagram_profile_url('https://www.instagram.com/j1aa11/?hl=en'))
@@ -88,17 +87,6 @@ class TestV4Routes(unittest.TestCase):
         self.assertEqual(extract_instagram_username('https://www.instagram.com/j1aa11/'), 'j1aa11')
         self.assertEqual(extract_instagram_username('@_j1aa11'), '_j1aa11')
         self.assertEqual(extract_instagram_username('https://www.instagram.com/j1aa11/reels/'), 'j1aa11')
-
-        # Listing goes through gallery-dl (mocked: no network) and returns a valid profile structure
-        from types import SimpleNamespace
-        completed = SimpleNamespace(returncode=0, stdout='[]', stderr='')
-        with patch('download_support.subprocess.run', return_value=completed) as run:
-            prof = extract_instagram_profile('https://www.instagram.com/j1aa11/', browser='firefox')
-            self.assertTrue(prof.get('is_profile'))
-            self.assertEqual(prof.get('username'), 'j1aa11')
-            self.assertEqual(prof.get('platform'), 'instagram')
-            self.assertIn('posts', prof)
-            self.assertIn('--dump-json', run.call_args.args[0])
 
 
 if __name__ == '__main__':

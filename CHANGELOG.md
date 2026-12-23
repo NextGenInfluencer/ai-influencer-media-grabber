@@ -23,8 +23,16 @@
   - YouTube channels and playlists read every video before saving the first one, and ignored Stop meanwhile. Posts now download one at a time with `[3/195]` progress, Stop works between posts, and one private or broken post no longer ends the whole download.
   - Posts already in the library are skipped, and ten failures in a row stop the run instead of retrying a blocked profile hundreds of times.
   - TikTok profiles and YouTube channels show the profile card with **Inspect & Select**. TikTok photo posts save into the creator's folder instead of a `Gallery-…` folder.
+- **Whole Instagram profiles rebuilt (`profile_download.py`, `ig_gallery_dl.py`, `download_support.py`):**
+  - A profile is listed first and then saved post by post, like TikTok and YouTube, with progress, Stop between posts, and posts you already have skipped. Reels no longer wait about nine seconds each for a separate lookup.
+  - Photos, reels and carousels are told apart by what Instagram says they are. Files go into `Instagram/<creator>/Reels`, `Photos` or `Carousels/<date> <post>`, where a carousel's photos and videos stay together in order. An unfinished carousel continues where it stopped. Files you already have stay where they are.
+  - Profiles of accounts that changed their name can be listed again, and posts made with someone else stay with the profile you downloaded.
+- Translating after subtitles or lyric sync no longer stalls for minutes: the speech model's 3 GB stayed on the graphics card after it was released, leaving too little room for the translator (`ai_core/asr.py`).
+- Automatic subtitles no longer start with an invented credit such as "Subtitles by the Amara.org community" over an instrumental intro.
 - Short links such as `vm.tiktok.com` show their title and thumbnail in the preview.
 - Song identification gives up after 12 seconds instead of holding a download for almost a minute.
+- Media Tools: with a graphics card, every size setting from Standard Web to Extreme produced the same file. Each setting now has its own size, and Maximum Quality is higher than High Quality (`assets/hwaccel.py`, `app_local.py`).
+- Listing an Instagram profile while Firefox or cookies.txt has no Instagram sign-in now says so instead of showing an internal error.
 
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**

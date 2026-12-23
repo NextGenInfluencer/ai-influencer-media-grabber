@@ -175,48 +175,6 @@ class TestInstagramCarousel(unittest.TestCase):
         self.assertEqual(res.json["thumbnail"], "https://cdn.example.com/preview.jpg")
         self.assertEqual(mock_extract.call_count, 1)
 
-    @patch("download_support._run_gallery_dl")
-    @patch("download_support.instagram_download")
-    def test_instagram_profile_download_modes(self, mock_dl, mock_run):
-        from download_support import instagram_profile_download
-
-        target = self.test_dir / "creator_jane"
-        commands = []
-
-        def run(command, report):
-            commands.append(command)
-            target.mkdir(parents=True, exist_ok=True)
-            (target / f"new_{len(commands)}.jpg").write_bytes(b"img")
-            return 0, ["saved"], 0
-
-        mock_run.side_effect = run
-        mock_dl.side_effect = lambda post_url, *args, **kwargs: {
-            "_type": "playlist",
-            "entries": [{"filepath": f"/mock/{post_url.strip('/').split('/')[-1]}.jpg", "title": "post"}]
-        }
-
-        # 1. Mode: 'photos' -> one gallery-dl run filtered to image extensions
-        res = instagram_profile_download("https://www.instagram.com/creator_jane/", str(self.test_dir),
-                                         browser="none", report=lambda r: None, mode="photos")
-        self.assertEqual(len(res["entries"]), 1)
-        self.assertIn("--filter", commands[-1])
-        self.assertIn("jpg", commands[-1][commands[-1].index("--filter") + 1])
-        self.assertEqual(commands[-1][-1], "https://www.instagram.com/creator_jane/posts/")
-
-        # 2. Mode: 'videos' -> filter on video extensions; only the file created by this run counts
-        res_vids = instagram_profile_download("https://www.instagram.com/creator_jane/", str(self.test_dir),
-                                              browser="none", report=lambda r: None, mode="videos")
-        self.assertEqual(len(res_vids["entries"]), 1)
-        self.assertIn("mp4", commands[-1][commands[-1].index("--filter") + 1])
-        mock_dl.assert_not_called()
-
-        # 3. Mode: 'selected' -> only the specified URLs, one native download each
-        res_sel = instagram_profile_download("https://www.instagram.com/creator_jane/", str(self.test_dir),
-                                             browser="none", report=lambda r: None, mode="selected",
-                                             selected_urls=["https://www.instagram.com/reel/reel2/"])
-        self.assertEqual(len(res_sel["entries"]), 1)
-        self.assertEqual(mock_dl.call_count, 1)
-
 
 if __name__ == "__main__":
     unittest.main()

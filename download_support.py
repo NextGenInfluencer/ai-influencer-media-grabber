@@ -35,7 +35,6 @@ _HEADERS = {
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic'}
 VIDEO_EXTENSIONS = {'.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'}
 DEFAULT_IG_VIDEO_FORMAT = 'bv*+ba/b'
-PROFILE_LISTING_RANGE = '1-48'
 _RESERVED_IG_PATHS = {'p', 'reel', 'reels', 'stories', 'tv', 'explore', 'direct', 'accounts', 'api',
                       'graphql', 'about', 'developer', 'share'}
 _IG_POST_SEGMENTS = {'p', 'reel', 'reels', 'tv'}
@@ -258,8 +257,8 @@ def migrate_legacy_cookies() -> bool:
 class LoginRequiredError(RuntimeError):
     """The site refused anonymous access; the user must choose Firefox or import cookies.txt."""
 
-    def __init__(self, site: str = 'Instagram'):
-        super().__init__(f'{site} requires login → choose Firefox or import cookies.txt')
+    def __init__(self, site: str = 'Instagram', message: str | None = None):
+        super().__init__(message or f'{site} requires login → choose Firefox or import cookies.txt')
         self.site = site
 
 
@@ -335,23 +334,6 @@ def extract_instagram_profile_tab(url: str) -> str | None:
     return None
 
 
-def instagram_profile_urls(url: str, mode: str = 'all') -> list[str]:
-    """Resolve Instagram profile endpoint URLs so Reels and Posts are both covered when requested."""
-    username = extract_instagram_username(url)
-    tab = extract_instagram_profile_tab(url)
-    posts_url = f'https://www.instagram.com/{username}/posts/'
-    reels_url = f'https://www.instagram.com/{username}/reels/'
-    if mode == 'photos':
-        return [posts_url]
-    if mode == 'reels' or (tab == 'reels' and mode in {'all', 'videos'}):
-        return [reels_url]
-    if tab == 'photos' and mode == 'all':
-        return [posts_url]
-    if tab == 'posts':
-        return [posts_url]
-    return [posts_url, reels_url]
-
-
 def extract_instagram_username(url: str) -> str:
     """Extract clean username from an Instagram profile URL or handle."""
     clean = url.strip()
@@ -384,6 +366,23 @@ def _uses_login_session(browser: str | None) -> bool:
     return bool(browser) and browser != 'none'
 
 
+def _missing_instagram_login(browser: str | None) -> LoginRequiredError | None:
+    """Explain a failed listing when the chosen login session holds no Instagram sign-in."""
+    if not _uses_login_session(browser):
+        return None
+    try:
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, **cookie_options(browser)[0]}) as ydl:
+            signed_in = any(cookie.name == 'sessionid' and cookie.domain.endswith('instagram.com') and not cookie.is_expired()
+                            for cookie in ydl.cookiejar)
+    except Exception:
+        return None
+    if signed_in:
+        return None
+    source = 'Your cookies.txt has no current Instagram sign-in. Export it again' if browser == COOKIES_FILE \
+        else 'Firefox is not signed in to Instagram. Sign in to instagram.com in Firefox'
+    return LoginRequiredError(message=f'{source}, then try again.')
+
+
 def _session_args(browser: str | None) -> tuple[dict, list[str]]:
     try:
         return cookie_options(browser)
@@ -395,162 +394,6 @@ def _session_args(browser: str | None) -> tuple[dict, list[str]]:
 
 def _gallery_dl(*args: str) -> list[str]:
     return [sys.executable, '-m', 'ig_gallery_dl', *args]
-
-
-def _gallery_dl_ytdl_args() -> list[str]:
-    """Configure gallery-dl's ytdl downloader with bundled FFmpeg and .mp4 fallback filenames."""
-    raw_opts: dict[str, Any] = {'merge_output_format': 'mp4'}
-    try:
-        import imageio_ffmpeg
-        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-        if ffmpeg_exe:
-            raw_opts['ffmpeg_location'] = str(ffmpeg_exe)
-    except Exception:
-        pass
-    return [
-        '-o', f'downloader.ytdl.raw-options={json.dumps(raw_opts)}',
-        '-o', "extractor.instagram.filename={sidecar_media_id:?/_/}{media_id}.{extension|'mp4'}",
-    ]
-
-
-def _repair_extensionless_mp4s(folder: Path, _before: dict[str, tuple[float, int]]) -> None:
-    """Rename newly saved extensionless ISO BMFF ('ftyp') video files to .mp4."""
-    folder = Path(folder)
-    if not folder.is_dir():
-        return
-    for file in folder.rglob('*'):
-        if not file.is_file() or file.suffix != '' or file.name.startswith('.') or file.name.endswith('.part'):
-            continue
-        try:
-            with file.open('rb') as handle:
-                header = handle.read(12)
-        except OSError:
-            continue
-        if len(header) < 8 or header[4:8] != b'ftyp':
-            continue
-        candidate = file.with_suffix('.mp4')
-        if candidate.exists():
-            candidate = file.with_name(f'{_unique_stem(file.parent, file.stem)}.mp4')
-        try:
-            os.replace(file, candidate)
-        except OSError:
-            pass
-
-
-def parse_gallery_dl_listing(output: str, username: str) -> tuple[list[dict], str, list[str]]:
-    """Parse ``gallery-dl --dump-json`` output into picker posts, an avatar URL and error messages."""
-    try:
-        messages = json.loads(output) if output and output.strip() else []
-    except ValueError:
-        return [], '', ['gallery-dl returned unreadable data']
-    posts: dict[str, dict] = {}
-    avatar = ''
-    errors: list[str] = []
-    for message in messages if isinstance(messages, list) else []:
-        if not isinstance(message, list) or not message:
-            continue
-        kind = message[0]
-        if kind == -1 and len(message) > 1 and isinstance(message[1], dict):
-            errors.append(str(message[1].get('message') or message[1].get('error') or 'Unknown error'))
-            continue
-        if kind == 2 and len(message) > 1:
-            meta, file_url = message[1], ''
-        elif kind == 3 and len(message) > 2:
-            meta, file_url = message[2], str(message[1])
-        else:
-            continue
-        if not isinstance(meta, dict):
-            continue
-        code = meta.get('post_shortcode') or meta.get('shortcode')
-        if not code:
-            continue
-        post = posts.setdefault(code, {
-            'id': code,
-            'url': meta.get('post_url') or f'https://www.instagram.com/p/{code}/',
-            'title': '',
-            'thumbnail': '',
-            'type': 'photo',
-            'count': 0,
-        })
-        description = str(meta.get('description') or '').strip()
-        if description and not post['title']:
-            post['title'] = description.splitlines()[0][:120]
-        if kind == 2:
-            post['count'] = int(meta.get('count') or post['count'] or 0)
-            if meta.get('type') == 'reel':
-                post['type'] = 'video'
-            user = meta.get('user') if isinstance(meta.get('user'), dict) else {}
-            avatar = avatar or user.get('profile_pic_url_hd') or user.get('profile_pic_url') or ''
-        else:
-            if not post['thumbnail']:
-                post['thumbnail'] = meta.get('display_url') or ('' if meta.get('video_url') else file_url)
-            extension = '.' + str(meta.get('extension') or '').lower()
-            if meta.get('video_url') or extension in VIDEO_EXTENSIONS:
-                post['type'] = 'video'
-    for post in posts.values():
-        post['title'] = post['title'] or f'Post by @{username}'
-    return list(posts.values()), avatar, errors
-
-
-def extract_instagram_profile(url: str, browser=None, limit: int | None = None) -> dict:
-    """List recent posts and reels of a profile for the picker using gallery-dl (no files downloaded)."""
-    username = extract_instagram_username(url)
-    tab = extract_instagram_profile_tab(url)
-    _, session_args = _session_args(browser)
-    if tab == 'reels':
-        listing_urls = [f'https://www.instagram.com/{username}/reels/']
-    elif tab in ('photos', 'posts'):
-        listing_urls = [f'https://www.instagram.com/{username}/posts/']
-    else:
-        listing_urls = [
-            f'https://www.instagram.com/{username}/reels/',
-            f'https://www.instagram.com/{username}/posts/',
-        ]
-
-    posts_by_id: dict[str, dict] = {}
-    avatar = ''
-    all_errors: list[str] = []
-    for target_url in listing_urls:
-        post_range = f'1-{limit}' if limit else PROFILE_LISTING_RANGE
-        command = _gallery_dl('--dump-json', '--post-range', post_range, *session_args, target_url)
-        result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                                timeout=max(180, limit or 0))
-        batch_posts, batch_avatar, batch_errors = parse_gallery_dl_listing(result.stdout or '', username)
-        problems = ' '.join(batch_errors + [result.stderr or ''])
-        if not posts_by_id and not batch_posts and (is_login_error(problems) or (batch_errors and not _uses_login_session(browser))):
-            raise LoginRequiredError()
-        avatar = avatar or batch_avatar
-        all_errors.extend(batch_errors)
-        for post in batch_posts:
-            pid = post.get('id') or post.get('url')
-            existing = posts_by_id.get(pid)
-            if existing is None:
-                posts_by_id[pid] = post
-            elif post.get('type') == 'video':
-                existing['type'] = 'video'
-                if '/reel/' in str(post.get('url') or ''):
-                    existing['url'] = post['url']
-
-    if not posts_by_id and (is_login_error(' '.join(all_errors)) or (all_errors and not _uses_login_session(browser))):
-        raise LoginRequiredError()
-    if not posts_by_id and all_errors:
-        raise RuntimeError(f'Could not list @{username}: {all_errors[0]}')
-    posts = list(posts_by_id.values())
-    reel_count = sum(1 for post in posts if post.get('type') == 'video')
-    default_mode = 'reels' if tab == 'reels' else ('photos' if tab == 'photos' else 'all')
-    return {
-        'is_profile': True,
-        'platform': 'instagram',
-        'username': username,
-        'title': f'Instagram Profile: @{username}',
-        'uploader': username,
-        'thumbnail': avatar or (posts[0]['thumbnail'] if posts else ''),
-        'duration': 0,
-        'post_count': len(posts),
-        'reel_count': reel_count,
-        'default_mode': default_mode,
-        'posts': posts,
-    }
 
 
 def snapshot_media(folder: Path) -> dict[str, tuple[float, int]]:
@@ -619,6 +462,23 @@ def _instagram_extract(url: str, browser) -> dict:
     return info
 
 
+def _instagram_listed_post(post: dict) -> dict:
+    """The same details as ``_instagram_extract``, from a profile listing instead of a request."""
+    with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True}) as ydl:
+        extractor = InstagramMediaIE()
+        extractor.set_downloader(ydl)
+        return extractor._extract_product(post, get_comments=False)
+
+
+def _post_folder(info: dict, entries: list[dict]) -> Path:
+    """Folder for a post inside its creator's folder; a carousel's slides stay together in one."""
+    if info.get('_type') == 'playlist':
+        timestamp = info.get('timestamp') or entries[0].get('timestamp')
+        date = time.strftime('%Y-%m-%d', time.localtime(timestamp)) if timestamp else ''
+        return Path('Carousels') / safe_media_name(f"{date} {info.get('id') or 'post'}".strip())
+    return Path('Reels' if _has_video(entries[0]) else 'Photos')
+
+
 def _post_entries(info: dict) -> list[dict]:
     entries = info.get('entries') if info.get('_type') == 'playlist' else [info]
     return [entry for entry in (entries or []) if isinstance(entry, dict)]
@@ -626,8 +486,6 @@ def _post_entries(info: dict) -> list[dict]:
 
 def extract_instagram_preview(url, browser=None):
     """Extract metadata for UI preview without requiring video formats."""
-    if is_instagram_profile_url(url):
-        return extract_instagram_profile(url, browser=browser)
     info = _instagram_extract(url, browser)
     if not info:
         return None
@@ -711,10 +569,19 @@ def _image_extension(media_url: str) -> str:
     return suffix if suffix in IMAGE_EXTENSIONS else '.jpg'
 
 
-def instagram_download(url, output_path, browser, report, custom_name=None, download_opts=None):
-    """Download every slide of an Instagram post/reel/carousel from a single extraction."""
-    report({'status': 'Fetching Instagram post details...'})
-    info = _instagram_extract(url, browser)
+def instagram_download(url, output_path, browser, report, custom_name=None, download_opts=None,
+                       post=None, slides=None, creator=None):
+    """Download every slide of an Instagram post/reel/carousel from a single extraction.
+
+    ``post`` is the post as a profile listing described it, which saves the request.
+    ``slides`` ('photo' or 'video') keeps only that kind of slide.
+    ``creator`` names the folder, so a profile's posts made with someone else stay with that profile.
+    """
+    if post:
+        info = _instagram_listed_post(post)
+    else:
+        report({'status': 'Fetching Instagram post details...'})
+        info = _instagram_extract(url, browser)
     if not info:
         raise RuntimeError('Could not extract Instagram post data')
     entries = _post_entries(info)
@@ -722,8 +589,8 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
         raise RuntimeError('No media entries found in Instagram post')
 
     raw_uploader = info.get('uploader') or info.get('channel') or entries[0].get('uploader') or 'Instagram'
-    safe_uploader = safe_media_name(raw_uploader).rsplit('.', 1)[0] or 'Instagram'
-    target_dir = Path(output_path) / safe_uploader
+    safe_uploader = safe_media_name(creator or raw_uploader).rsplit('.', 1)[0] or 'Instagram'
+    target_dir = Path(output_path) / safe_uploader / _post_folder(info, entries)
     target_dir.mkdir(parents=True, exist_ok=True)
 
     total = len(entries)
@@ -733,15 +600,21 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
         entry_id = str(entry.get('id') or f"slide_{idx}")
         raw_title = custom_name or entry.get('title') or info.get('title') or f"Post by {safe_uploader}"
         is_video = _has_video(entry)
+        if slides and slides != ('video' if is_video else 'photo'):
+            continue
         if not is_video and raw_title.startswith('Video by '):
             raw_title = 'Photo by ' + raw_title[9:]
         clean_title = safe_media_name(raw_title).rsplit('.', 1)[0]
         base_name = f"{idx:02d} - {clean_title}_{entry_id}" if total > 1 else f"{clean_title}_{entry_id}"
+        # A carousel has its own folder, so a slide found there was saved by an earlier, unfinished run.
+        saved = next((file for file in target_dir.glob(f'*_{glob_escape(entry_id)}.*')
+                      if file.suffix.lower() in MEDIA_EXTENSIONS), None) if total > 1 else None
         stem = _unique_stem(target_dir, base_name)
-        prefix = f"[{idx}/{total}] " if total > 1 else ""
 
-        if is_video:
-            report({'status': f"{prefix}Downloading slide {idx}/{total} (VIDEO)..."})
+        if saved:
+            dest_file = saved
+        elif is_video:
+            report({'status': f"Downloading slide {idx}/{total} (VIDEO)..."})
             dest_file = _download_video_entry(entry, url, browser, target_dir / stem, download_opts)
         else:
             thumbs = entry.get('thumbnails') or []
@@ -749,7 +622,7 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
                 continue
             media_url = thumbs[-1]['url']
             ext = _image_extension(media_url)
-            report({'status': f"{prefix}Downloading slide {idx}/{total} ({ext[1:].upper()})..."})
+            report({'status': f"Downloading slide {idx}/{total} ({ext[1:].upper()})..."})
             dest_file = target_dir / f"{stem}{ext}"
             _download_image(media_url, dest_file)
 
@@ -768,94 +641,18 @@ def instagram_download(url, output_path, browser, report, custom_name=None, down
     return {'_type': 'playlist', 'entries': downloaded_entries}
 
 
-# --- Instagram profiles -----------------------------------------------------------------------
-
-def instagram_profile_download(url, output_path, browser, report, mode='all', selected_urls=None,
-                               custom_name=None, download_opts=None):
-    """Download a profile: chosen posts one by one, or posts & reels (all/photos/videos/reels) via gallery-dl."""
-    username = extract_instagram_username(url)
-    safe_uploader = safe_media_name(username).rsplit('.', 1)[0] or 'Instagram'
-    target_dir = Path(output_path) / safe_uploader
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    chosen = [u for u in (selected_urls or []) if isinstance(u, str) and u.startswith(('http://', 'https://'))]
-    if chosen:
-        return _download_selected_posts(chosen, username, output_path, browser, report, custom_name, download_opts)
-
-    tab = extract_instagram_profile_tab(url)
-    effective_mode = 'reels' if (tab == 'reels' and mode == 'all') else ('photos' if (tab == 'photos' and mode == 'all') else mode)
-
-    _, session_args = _session_args(browser)
-    command = _gallery_dl('-D', str(target_dir), *_gallery_dl_ytdl_args(), *session_args)
-    if effective_mode == 'photos':
-        command.extend([
-            '-o', 'extractor.instagram.videos=false',
-            '--filter', "not vars().get('video_url') and vars().get('extension') in ('jpg', 'jpeg', 'png', 'webp', 'heic')",
-        ])
-    elif effective_mode in ('videos', 'reels'):
-        command.extend([
-            '--filter', "vars().get('video_url') or vars().get('type') == 'reel' or vars().get('extension') in ('mp4', 'mov', 'webm', 'm4v', 'mkv')",
-        ])
-    command.extend(instagram_profile_urls(url, mode=effective_mode))
-
-    report({'status': f"Downloading @{username} via gallery-dl ({effective_mode})..."})
-    before = snapshot_media(target_dir)
-    code, lines, skipped = _run_gallery_dl(command, report)
-    _repair_extensionless_mp4s(target_dir, before)
-    created = new_media_files(target_dir, before)
-    if not created:
-        log = ' '.join(lines[-20:])
-        if is_login_error(log) or (code != 0 and not _uses_login_session(browser)):
-            raise LoginRequiredError()
-        if code != 0:
-            raise RuntimeError(f"gallery-dl could not download @{username} (exit code {code}); see activity log")
-        if skipped:
-            raise RuntimeError(f"Nothing new to download: all {skipped} files from @{username} are already in your library")
-        raise RuntimeError(f"No media were saved from @{username} (no matching public posts)")
-    if code != 0:
-        report({'status': f"gallery-dl reported errors (exit code {code}); {len(created)} new file(s) were saved"})
-    return {'_type': 'playlist', 'entries': _entries_for(created, url, 'Instagram', username)}
-
-
-def _download_selected_posts(urls, username, output_path, browser, report, custom_name, download_opts):
-    total = len(urls)
-    report({'status': f"Downloading {total} selected posts from @{username}..."})
-    downloaded, failed = [], 0
-    for index, post_url in enumerate(urls, 1):
-        subprocess.check_cancelled()
-        report({'status': f"[{index}/{total}] Downloading post..."})
-        try:
-            result = instagram_download(post_url, output_path, browser, report,
-                                        custom_name=custom_name, download_opts=download_opts)
-            downloaded.extend(result.get('entries') or [])
-        except LoginRequiredError:
-            raise
-        except Exception as exc:
-            if 'cancelled' in str(exc).lower():
-                raise
-            failed += 1
-            report({'status': f"Skipping post {index}: {exc}"})
-    if not downloaded:
-        raise RuntimeError(f"No posts could be downloaded from @{username}")
-    return {'_type': 'playlist', 'entries': downloaded, 'failed_items': failed}
-
-
 # --- Generic gallery fallback -----------------------------------------------------------------
 
-def gallery_download(url, output_path, browser, report, custom_name=None, profile_mode='all',
-                     selected_urls=None, download_opts=None, folder_name=None):
-    """Instagram posts/profiles natively; anything else through gallery-dl.
+def gallery_download(url, output_path, browser, report, custom_name=None, download_opts=None,
+                     folder_name=None, post=None, slides=None, creator=None):
+    """Instagram posts natively; anything else through gallery-dl.
 
     Files go into ``folder_name`` when the creator is known, otherwise into a fresh folder.
     """
     if is_instagram_url(url):
-        if is_instagram_profile_url(url):
-            return instagram_profile_download(url, output_path, browser, report, mode=profile_mode,
-                                              selected_urls=selected_urls, custom_name=custom_name,
-                                              download_opts=download_opts)
         try:
             return instagram_download(url, output_path, browser, report, custom_name=custom_name,
-                                      download_opts=download_opts)
+                                      download_opts=download_opts, post=post, slides=slides, creator=creator)
         except LoginRequiredError:
             raise
         except Exception as exc:

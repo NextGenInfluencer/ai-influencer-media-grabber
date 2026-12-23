@@ -1,7 +1,9 @@
 """Speech: stable-ts Whisper from local files only, VAD, language detection, alignment."""
+import gc
 import importlib.util
 import json
 import os
+import re
 import shutil
 import logging
 import sys
@@ -17,6 +19,9 @@ from .errors import AIUnavailable, ModelMissing
 log = logging.getLogger(__name__)
 SAMPLE_RATE = 16000
 WINDOW_SECONDS = 30
+_INVENTED_CREDITS = re.compile(
+    r'(υπότιτλοι|subtitles by|sous-titres|untertitel|subtítulos|sottotitoli|legendas)\b.*\b(authorwave|amara\.org|zdf|ard|qtss)\b.*'
+    r'|υπότιτλοι authorwave', re.IGNORECASE)
 PREFERENCE = ('whisper-large-v3', 'whisper-large-v3-turbo', 'whisper-small', 'whisper-base')
 _state = {'name': None, 'model': None, 'device': None}
 _lock = threading.RLock()
@@ -80,6 +85,8 @@ def release():
         if _state['model'] is None:
             return
         _state.update(name=None, model=None, device=None)
+        # The model refers to itself, so without this its 3 GB stay on the graphics card.
+        gc.collect()
         torch = sys.modules.get('torch')  # loaded with the model; never imported just to release
         if torch is not None and torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -130,6 +137,11 @@ def _load_audio(audio):
     return np.frombuffer(result.stdout, np.int16).flatten().astype(np.float32) / 32768.0
 
 
+def _is_invented_credit(text):
+    """Subtitle credits Whisper writes over music or silence, learned from subtitled videos."""
+    return bool(_INVENTED_CREDITS.fullmatch(' '.join(str(text).split()).strip(' .!♪')))
+
+
 def transcribe(audio, *, language=None, word_timestamps=True, vad=True):
     model = get_model()
     audio = _load_audio(audio)
@@ -144,6 +156,7 @@ def transcribe(audio, *, language=None, word_timestamps=True, vad=True):
                                   condition_on_previous_text=False, progress_callback=_progress, verbose=None)
         check_cancelled()
     data = result.to_dict()
+    data['segments'] = [segment for segment in data.get('segments') or [] if not _is_invented_credit(segment.get('text', ''))]
     data['meta'] = meta
     return data
 

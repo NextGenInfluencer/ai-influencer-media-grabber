@@ -308,12 +308,24 @@ def _youtube_picture(creator: dict, browser) -> tuple[bytes, str]:
     url = pictures.get('avatar_uncropped') or (square[-1] if square else None)
     if not url:
         raise CreatorError('YouTube did not give a profile picture.')
-    response = requests.get(url, timeout=20, stream=True)
-    response.raise_for_status()
-    return response.raw.read(MAX_PICTURE_BYTES, decode_content=True), str(info.get('channel') or '')
+    return _read_picture(url), str(info.get('channel') or '')
 
 
-def _gallery_dl_picture(creator: dict, browser) -> tuple[bytes, str]:
+def _read_picture(url: str) -> bytes:
+    with requests.get(url, headers=support._HEADERS, timeout=20, stream=True) as response:
+        response.raise_for_status()
+        return response.raw.read(MAX_PICTURE_BYTES, decode_content=True)
+
+
+def _instagram_picture(creator: dict, browser) -> tuple[bytes, str]:
+    # Instagram refuses gallery-dl's own request for the picture, but its list of posts names it.
+    url = profile_download.list_collection(creator['url'], browser, limit=12).get('avatar')
+    if not url:
+        raise CreatorError('Instagram did not give a profile picture.')
+    return _read_picture(url), ''
+
+
+def _tiktok_picture(creator: dict, browser) -> tuple[bytes, str]:
     _, session_args = support.cookie_options(browser)
     with tempfile.TemporaryDirectory(prefix='mg-picture-') as folder:
         code, lines, _ = support._run_gallery_dl(
@@ -326,12 +338,17 @@ def _gallery_dl_picture(creator: dict, browser) -> tuple[bytes, str]:
         raise CreatorError(f'{SITES[creator["site"]]} did not give a profile picture (code {code}).')
 
 
+_PICTURES = {'instagram': _instagram_picture, 'tiktok': _tiktok_picture, 'youtube': _youtube_picture}
+
+
 def fetch_picture(creator_id: str, browser=None) -> dict:
     """Save the app's own copy of a profile picture. A picture that was saved before is only replaced by a new one."""
     creator = get(creator_id)
-    data, name = (_youtube_picture if creator['site'] == 'youtube' else _gallery_dl_picture)(creator, browser)
+    data, name = _PICTURES[creator['site']](creator, browser)
     with Image.open(io.BytesIO(data)) as image:
-        picture = ImageOps.fit(ImageOps.exif_transpose(image).convert('RGB'), (PICTURE_SIZE, PICTURE_SIZE))
+        image = ImageOps.exif_transpose(image).convert('RGB')
+        side = min(PICTURE_SIZE, *image.size)
+        picture = ImageOps.fit(image, (side, side))
     target = picture_path(creator_id)
     target.parent.mkdir(parents=True, exist_ok=True)
     with _lock:
@@ -347,20 +364,18 @@ def fetch_picture(creator_id: str, browser=None) -> dict:
 def _feeds(creator: dict, browser) -> list[Callable[[int], list[dict]]]:
     """One listing function per tab of the profile; each returns that tab's posts, newest first."""
     url = creator['url'].rstrip('/')
-    if creator['site'] == 'instagram':
-        return [lambda limit, tab=tab: support.extract_instagram_profile(f'{url}/{tab}/', browser, limit=limit)['posts']
-                for tab in ('reels', 'posts')]
     if creator['site'] == 'tiktok':
         return [lambda limit: profile_download.list_collection(url, browser, limit=limit)['items']]
 
-    def youtube_tab(limit, tab):
+    def read_tab(limit, tab):
         try:
             return profile_download.list_collection(f'{url}/{tab}', browser, limit=limit)['items']
         except Exception as exc:
-            if re.search(r'does not have a .* tab|No public videos were found', str(exc)):
-                return []
+            if re.search(r'does not have a .* tab|No public videos were found|has no public posts', str(exc)):
+                return []  # Not every profile uses every tab.
             raise
-    return [lambda limit, tab=tab: youtube_tab(limit, tab) for tab in ('videos', 'shorts', 'streams')]
+    tabs = ('posts', 'reels') if creator['site'] == 'instagram' else ('videos', 'shorts', 'streams')
+    return [lambda limit, tab=tab: read_tab(limit, tab) for tab in tabs]
 
 
 def new_posts(creator_id: str, known: set[str], browser=None) -> list[str]:
