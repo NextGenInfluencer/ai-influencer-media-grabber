@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import job_process
 from assets import lyric_translation
 from ai_core import engines, hardware, llm, models, settings, translate
-from ai_core.errors import AIUnavailable, ModelMissing
+from ai_core.errors import AIUnavailable, ModelMissing, InvalidAnswer
 from tests._ai_support import HIGH_INFO, LAPTOP_INFO, FakeOllama, IsolatedAIMixin
 
 TOOLS = [{'type': 'function', 'function': {'name': 'shift_timing', 'description': 'Shift captions',
@@ -263,6 +263,23 @@ class TranslationRoutingTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual([line['text'] for line in json.loads(calls[0][1][-1]['content'])['lines']], [line['text'] for line in lines])
         self.assertEqual(calls[0][1][0]['content'], translate.SYSTEM_SINGLE)
+
+    def test_a_model_that_gets_stuck_is_asked_differently(self):
+        asked = []
+
+        def chat(role, messages, **options):
+            lines = json.loads(messages[-1]['content'])['lines']
+            asked.append((len(lines), options['temperature']))
+            if len(lines) > 1 or (lines[0]['text'] == 'Πού είσαι' and options['temperature'] < 0.8):
+                raise InvalidAnswer('stuck')
+            return {'content': json.dumps({'lines': [{'id': lines[0]['id'], 'text': 'x', 'note': ''}]})}
+        lines = [{'id': 'a', 'text': 'Σ\' αγαπώ'}, {'id': 'b', 'text': 'Πού είσαι'}]
+        with patch.object(translate.llm, 'resolve', return_value={'prompt_format': None}), patch.object(translate.llm, 'chat', side_effect=chat):
+            self.assertEqual(set(translate.translate_lines(lines, 'en')), {'a', 'b'})
+        self.assertEqual(asked, [(2, 0.2), (1, 0.2), (1, 0.2), (1, 0.8)])
+        with patch.object(translate.llm, 'resolve', return_value={'prompt_format': None}), \
+                patch.object(translate.llm, 'chat', side_effect=InvalidAnswer('stuck')), self.assertRaises(AIUnavailable):
+            translate.translate_lines(lines[:1], 'en')
 
     def test_one_line_from_a_model_chosen_by_name(self):
         for text in ('Σ\' αγαπώ', 'Σ\' αγαπώ baby'):

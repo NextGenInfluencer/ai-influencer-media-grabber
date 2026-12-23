@@ -16,7 +16,7 @@ from assets.lyric_translation import require_local_ollama_model
 from job_process import check_cancelled
 
 from . import catalog, engines, gpu, hardware, models, settings
-from .errors import AIUnavailable, ModelMissing
+from .errors import AIUnavailable, InvalidAnswer, ModelMissing
 
 ROLE_CAPABILITY = {'helper': 'tools', 'translator': None}
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -392,7 +392,7 @@ def chat(role, messages, *, tools=None, schema=None, max_tokens=1024, temperatur
         try:
             json.loads(content)
         except ValueError as exc:
-            raise AIUnavailable('The local model returned invalid structured data. Nothing was changed.') from exc
+            raise InvalidAnswer('The local model returned invalid structured data. Nothing was changed.') from exc
     return {'content': content, 'tool_calls': calls, 'model': choice['model'], 'backend': choice['backend']}
 
 
