@@ -8,6 +8,8 @@
   - TikTok profiles and YouTube channels show the profile card with **Inspect & Select**. TikTok photo posts save into the creator's folder instead of a `Gallery-…` folder.
 - Short links such as `vm.tiktok.com` show their title and thumbnail in the preview.
 - Song identification gives up after 12 seconds instead of holding a download for almost a minute.
+- Media Tools: with a graphics card, every size setting from Standard Web to Extreme produced the same file. Each setting now has its own size, and Maximum Quality is higher than High Quality (`assets/hwaccel.py`, `app_local.py`).
+- Listing an Instagram profile while Firefox or cookies.txt has no Instagram sign-in now says so instead of showing an internal error.
 
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**

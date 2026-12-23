@@ -37,7 +37,7 @@ def run_render(command, *, cwd, runner):
     job_process.check_cancelled()
     output = Path(cwd) / command[-1]
     retry_output = output.with_name('.cpu-' + uuid.uuid4().hex + output.suffix)
-    skip_options = {'-c:v', '-preset', '-cq', '-b:v', '-global_quality', '-quality', '-rc', '-qp_p', '-q:v'}
+    skip_options = {'-c:v', '-preset', '-cq', '-b:v', '-global_quality', '-quality', '-rc', '-qp_i', '-qp_p', '-q:v'}
     retry = []
     i = 0
     while i < len(command) - 1:
@@ -164,10 +164,12 @@ def get_video_encoder_args(
     codec: str = "h264",
     quality: str = "standard",
     force_cpu: bool = False,
+    level: int | None = None,
 ) -> list[str]:
     """
     Return optimal FFmpeg command line arguments for the detected hardware or CPU encoder.
     Quality presets: 'draft', 'standard', 'high', 'lossless', '60fps', '4k'
+    ``level`` replaces the preset's quality number on the x264 CRF scale (higher = smaller file).
     """
     if quality not in {'draft', 'standard', 'high', '60fps', '4k', 'lossless'}:
         raise ValueError('Unsupported encoder quality.')
@@ -175,6 +177,20 @@ def get_video_encoder_args(
         return ['-c:v', 'libx265' if codec == 'hevc' else 'libx264', '-preset', 'medium', '-x265-params', 'lossless=1'] if codec == 'hevc' else ['-c:v', 'libx264', '-preset', 'medium', '-crf', '0']
     info = detect_best_encoder(preferred_codec=codec, force_cpu=force_cpu)
     enc = info["encoder"]
+
+    if level is not None:
+        if not 0 <= level <= 51:
+            raise ValueError('Unsupported encoder level.')
+        value = str(level)
+        if "nvenc" in enc:
+            return ["-c:v", enc, "-preset", "p5", "-cq", value, "-b:v", "0"]
+        if "qsv" in enc:
+            return ["-c:v", enc, "-preset", "medium", "-global_quality", str(max(1, level))]
+        if "amf" in enc:
+            return ["-c:v", enc, "-quality", "balanced", "-rc", "cqp", "-qp_i", value, "-qp_p", value]
+        if "videotoolbox" in enc:
+            return ["-c:v", enc, "-q:v", str(min(95, max(15, 65 - 3 * (level - 23))))]
+        return ["-c:v", enc, "-preset", "medium", "-crf", value]
 
     # 1. NVIDIA NVENC
     if "nvenc" in enc:

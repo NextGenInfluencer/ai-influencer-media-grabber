@@ -258,8 +258,8 @@ def migrate_legacy_cookies() -> bool:
 class LoginRequiredError(RuntimeError):
     """The site refused anonymous access; the user must choose Firefox or import cookies.txt."""
 
-    def __init__(self, site: str = 'Instagram'):
-        super().__init__(f'{site} requires login → choose Firefox or import cookies.txt')
+    def __init__(self, site: str = 'Instagram', message: str | None = None):
+        super().__init__(message or f'{site} requires login → choose Firefox or import cookies.txt')
         self.site = site
 
 
@@ -382,6 +382,23 @@ def friendly_download_error(message: str, url: str = '') -> str:
 
 def _uses_login_session(browser: str | None) -> bool:
     return bool(browser) and browser != 'none'
+
+
+def _missing_instagram_login(browser: str | None) -> LoginRequiredError | None:
+    """Explain a failed listing when the chosen login session holds no Instagram sign-in."""
+    if not _uses_login_session(browser):
+        return None
+    try:
+        with yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, **cookie_options(browser)[0]}) as ydl:
+            signed_in = any(cookie.name == 'sessionid' and cookie.domain.endswith('instagram.com') and not cookie.is_expired()
+                            for cookie in ydl.cookiejar)
+    except Exception:
+        return None
+    if signed_in:
+        return None
+    source = 'Your cookies.txt has no current Instagram sign-in. Export it again' if browser == COOKIES_FILE \
+        else 'Firefox is not signed in to Instagram. Sign in to instagram.com in Firefox'
+    return LoginRequiredError(message=f'{source}, then try again.')
 
 
 def _session_args(browser: str | None) -> tuple[dict, list[str]]:
@@ -532,6 +549,9 @@ def extract_instagram_profile(url: str, browser=None) -> dict:
     if not posts_by_id and (is_login_error(' '.join(all_errors)) or (all_errors and not _uses_login_session(browser))):
         raise LoginRequiredError()
     if not posts_by_id and all_errors:
+        missing_login = _missing_instagram_login(browser)
+        if missing_login:
+            raise missing_login
         raise RuntimeError(f'Could not list @{username}: {all_errors[0]}')
     posts = list(posts_by_id.values())
     reel_count = sum(1 for post in posts if post.get('type') == 'video')
@@ -806,6 +826,9 @@ def instagram_profile_download(url, output_path, browser, report, mode='all', se
         if is_login_error(log) or (code != 0 and not _uses_login_session(browser)):
             raise LoginRequiredError()
         if code != 0:
+            missing_login = _missing_instagram_login(browser)
+            if missing_login:
+                raise missing_login
             raise RuntimeError(f"gallery-dl could not download @{username} (exit code {code}); see activity log")
         if skipped:
             raise RuntimeError(f"Nothing new to download: all {skipped} files from @{username} are already in your library")

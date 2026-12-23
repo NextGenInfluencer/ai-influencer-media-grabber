@@ -118,6 +118,27 @@ class GalleryDlListingTests(TempDirTestCase):
         self.assertIn('requires login', str(caught.exception))
 
 
+class MissingLoginTests(unittest.TestCase):
+    def check(self, *cookies):
+        from types import SimpleNamespace
+
+        class FakeYDL:
+            def __init__(self, params):
+                self.cookiejar = [SimpleNamespace(name=name, domain='.instagram.com', is_expired=lambda: False) for name in cookies]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with patch('download_support.sys.platform', 'win32'), patch.object(ds.yt_dlp, 'YoutubeDL', FakeYDL):
+            return ds._missing_instagram_login('firefox')
+
+    def test_browser_without_instagram_sign_in_is_explained(self):
+        self.assertIn('Firefox is not signed in to Instagram', str(self.check('csrftoken')))
+        self.assertIsNone(self.check('sessionid'))
+        self.assertIsNone(ds._missing_instagram_login('none'))
+
+
 class ProfileDownloadTests(TempDirTestCase):
     def test_empty_profile_download_is_an_error_not_success(self):
         with patch('download_support._run_gallery_dl', return_value=(0, ['nothing'], 0)):

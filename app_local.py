@@ -1125,19 +1125,22 @@ def convert_media():
                         if af_filters and format_opt in ["mp4", "mp4_hevc", "mov_prores", "mov", "mkv", "avi", "webm"]:
                             cmd.extend(["-af", ",".join(af_filters)])
 
+                        # "High Quality" keeps the encoder's own preset; every other choice sets its level.
+                        enc_level = {"14": None, "0": 10}.get(crf_val, int(crf_val))
+                        audio_rate = "128k" if int(crf_val) >= 28 else "320k"
                         if format_opt in ["mp4", "mkv", "avi"]:
-                            enc_args = hwaccel.get_video_encoder_args(codec="h264", quality="high" if crf_val in ["0", "14"] else "standard")
-                            cmd.extend([*enc_args, "-c:a", "aac", "-b:a", "320k", "-pix_fmt", "yuv420p"])
+                            enc_args = hwaccel.get_video_encoder_args(codec="h264", quality="high", level=enc_level)
+                            cmd.extend([*enc_args, "-c:a", "aac", "-b:a", audio_rate, "-pix_fmt", "yuv420p"])
                         elif format_opt == "mp4_hevc":
                             # 4K HEVC Master with Apple/Windows compatible hvc1 tag
-                            enc_args = hwaccel.get_video_encoder_args(codec="hevc", quality="high" if crf_val in ["0", "14"] else "standard")
-                            cmd.extend([*enc_args, "-tag:v", "hvc1", "-c:a", "aac", "-b:a", "320k", "-pix_fmt", "yuv420p"])
+                            enc_args = hwaccel.get_video_encoder_args(codec="hevc", quality="high", level=enc_level)
+                            cmd.extend([*enc_args, "-tag:v", "hvc1", "-c:a", "aac", "-b:a", audio_rate, "-pix_fmt", "yuv420p"])
                         elif format_opt == "mov_prores":
                             # Apple ProRes 422 Studio Master (HQ)
                             cmd.extend(["-c:v", "prores_ks", "-profile:v", "3", "-c:a", "pcm_s16le"])
                         elif format_opt == "mov":
-                            enc_args = hwaccel.get_video_encoder_args(codec="h264", quality="high" if crf_val in ["0", "14"] else "standard")
-                            cmd.extend([*enc_args, "-c:a", "aac", "-b:a", "320k", "-pix_fmt", "yuv420p"])
+                            enc_args = hwaccel.get_video_encoder_args(codec="h264", quality="high", level=enc_level)
+                            cmd.extend([*enc_args, "-c:a", "aac", "-b:a", audio_rate, "-pix_fmt", "yuv420p"])
                         elif format_opt == "webm":
                             cmd.extend(["-c:v", "libvpx-vp9", "-crf", crf_val, "-b:v", "0", "-c:a", "libopus"])
                         elif format_opt == "gif":
