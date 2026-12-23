@@ -67,7 +67,7 @@ class FullAppTests(unittest.TestCase):
         self.assertNotIn('error', events[-1], events)
         self.assertTrue(events[-1]['done'])
         for number in range(2):
-            self.assertTrue((self.root / f'video{number}_first_frame.png').exists())
+            self.assertTrue((self.root / 'Details' / f'video{number}_first_frame.png').exists())
         self.assertEqual(len(self.module.load_history()), 2)
 
     def test_deleted_history_stays_deleted(self):

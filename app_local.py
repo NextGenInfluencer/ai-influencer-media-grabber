@@ -1811,6 +1811,7 @@ def list_gallery():
                 parent = item_path.split('/')[0] if '/' in item_path else ''
                 uploader = parent if parent not in ('', saved_work.DETAILS) and not parent.startswith('Gallery-') else None
             norm_fp = os.path.normpath(file_path).lower()
+            post_type, group = saved_work.post_type(item_path) if place == 'Instagram' else (None, None)
 
             media.append({
                 "name": file,
@@ -1819,6 +1820,8 @@ def list_gallery():
                 "category": category,
                 "place": place,
                 "title": title,
+                "post_type": post_type,
+                "group": group,
                 "path": f"{folder}/{item_path}",
                 "full_path": file_path,
                 "type": "video" if ext in ['.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v'] else "audio" if ext in ['.mp3', '.wav', '.m4a', '.flac', '.ogg'] else "image",
@@ -1982,12 +1985,13 @@ def batch_clean():
     data = request.json
     target_dirs = data.get('target_dirs', [])
     inject_exif = data.get('inject_exif', False)
+    privacy_only = data.get('privacy_only') is True
 
     output_dir = saved_work.export_dir(DEFAULT_SAVE_DIR, 'cleaned')
 
     try:
         from cleaner import run_batch_cleaner
-        return Response(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif), mimetype='text/event-stream')
+        return Response(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -2001,6 +2005,7 @@ def batch_clean_upload():
         return jsonify({"error": "No selected files"}), 400
 
     inject_exif = request.form.get('inject_exif', 'false').lower() == 'true'
+    privacy_only = request.form.get('privacy_only', 'false').lower() == 'true'
 
     output_dir = saved_work.export_dir(DEFAULT_SAVE_DIR, 'cleaned')
     # Uploaded copies still hold their private metadata, so they never sit beside the cleaned files.
@@ -2019,7 +2024,7 @@ def batch_clean_upload():
                 file_path = os.path.join(file_folder, safe_media_name(file.filename))
                 file.save(file_path)
                 uploaded_paths.append(file_path)
-        response = Response(tracked_cleaner(uploaded_paths, output_dir, is_upload=True, inject_exif=inject_exif), mimetype='text/event-stream')
+        response = Response(tracked_cleaner(uploaded_paths, output_dir, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
         response.call_on_close(discard_uploads)
         return response
     except Exception as e:

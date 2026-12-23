@@ -93,7 +93,9 @@ Edit, convert, compress, and re-frame any local video, audio, or image file comp
 
 Cleanse AI-generated images, videos, and audio files in batch or folder mode while keeping your original files untouched.
 
-- **Strip Embedded AI & Tracking Signatures**:
+- **Privacy Only (default)**:
+  - Removes location, device, author, dates and editing history without re-encoding, HEIC photos included. AI labels and Content Credentials stay in place.
+- **Strip Embedded AI & Tracking Signatures** (Original clean):
   - Purges embedded `SynthID`, `C2PA` manifests, `EXIF`/`XMP` tags, encoder strings, and container tracking payloads.
 - **Visual & Bitstream Fingerprint Reset**:
   - Applies imperceptible microscopic pixel jitter, subtle edge cropping, and fresh bitstream encoding to neutralize platform re-compression flags.

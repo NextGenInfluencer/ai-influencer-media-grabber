@@ -3,6 +3,8 @@
 Layout of the media folder (``Documents/Media Grabber`` unless overridden)::
 
     Instagram/<creator>/clip.mp4            downloads, one folder per site and creator
+    Instagram/<creator>/Reels/              Instagram posts are sorted by type: Reels, Photos and
+    Instagram/<creator>/Carousels/<post>/   Carousels, with one folder for each carousel
     Instagram/<creator>/Details/clip.url    helper files of a download (link, song, caption, first frame)
     Exports/Captions Studio/My video.mp4    finished Captions Studio videos
     Exports/Media Tools/clip (edited).mp4   Media Tools results
@@ -33,6 +35,7 @@ LEGACY_EXPORT_FOLDERS = {'Conversions': 'tools', 'AI Cleaned': 'cleaned', 'Refer
 ORIGINALS = 'Originals before cleaning'
 PROJECTS = 'Caption Projects'
 STOCK = 'Stock Media'
+POST_TYPES = {'Reels': 'reel', 'Photos': 'photo', 'Carousels': 'carousel'}
 # App data that is never the user's media.
 INTERNAL_FOLDERS = frozenset({'cookies', 'models', 'engines', 'cache', 'Fonts'})
 
@@ -54,6 +57,8 @@ def readable_stem(name, fallback='Untitled'):
     if extension.lower() in MEDIA_EXTENSIONS:
         name = base
     if not name:
+        return fallback
+    if not name.strip(' .'):
         return fallback
     # The dummy suffix keeps dots inside the name ("Vol. 2") from being taken for an extension.
     stem = os.path.splitext(safe_media_name(name[:_MAX_STEM] + '.x'))[0].strip(' .')
@@ -136,6 +141,18 @@ def helper_candidates(media_path, suffix):
     if os.path.basename(folder) == DETAILS:
         return [os.path.join(folder, helper), os.path.join(os.path.dirname(folder), helper)]
     return [os.path.join(folder, DETAILS, helper), os.path.join(folder, helper)]
+
+
+def post_type(relative_path):
+    """``(type, group)`` of an Instagram download from its folder, e.g. ``creator/Carousels/<post>/01.jpg``.
+
+    ``group`` names the carousel a slide belongs to. Both are ``None`` for files saved before sorting.
+    """
+    folders = relative_path.replace('\\', '/').split('/')[1:-1]
+    kind = POST_TYPES.get(folders[0]) if folders else None
+    if kind == 'carousel' and len(folders) > 1 and folders[1] != DETAILS:
+        return kind, '/'.join(relative_path.replace('\\', '/').split('/')[:3])
+    return kind, None
 
 
 def is_first_frame(name):
