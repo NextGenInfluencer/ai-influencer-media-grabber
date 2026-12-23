@@ -47,8 +47,8 @@ Function IsServerOnline()
             Dim resp
             resp = LCase(http.responseText)
             If InStr(resp, """needs_restart"": true") > 0 Or InStr(resp, """needs_restart"":true") > 0 Then
-                ' Stale process detected with outdated code: terminate so a fresh server launches
-                WshShell.Run "powershell -NoProfile -Command ""Get-NetTCPConnection -LocalPort 5000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }""", 0, True
+                ' Stale process detected with outdated code: ask it to end (so it removes its icon by the clock), then force it
+                WshShell.Run "powershell -NoProfile -Command ""Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { taskkill /PID $_.OwningProcess; Wait-Process -Id $_.OwningProcess -Timeout 4 -ErrorAction SilentlyContinue; Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }""", 0, True
                 WScript.Sleep 1000
                 IsServerOnline = False
             Else

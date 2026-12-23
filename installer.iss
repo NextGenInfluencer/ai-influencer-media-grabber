@@ -115,5 +115,38 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: "
 Name: "{autoprograms}\{#MyAppName}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\{#MyAppExeName}"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\app_icon.ico"
 Name: "{autoprograms}\{#MyAppName}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\assets\app_icon.ico"
 
+[Code]
+// The app keeps running next to the clock after its window closes. Stop it before its files are replaced or
+// removed: ask first, so its icon goes too, then force. Only programs in this app's own folders are touched.
+procedure CloseRunningApp();
+var
+  Folder, Script: String;
+  ResultCode: Integer;
+begin
+  Folder := ExpandConstant('{app}');
+  if not DirExists(Folder + '\python_runtime') then
+    Exit;
+  StringChangeEx(Folder, '''', '''''', True);
+  Script := '$own = ''' + Folder + '\python_runtime\'', ''' + Folder + '\node_runtime\''; ' +
+    'function Get-Own { Get-CimInstance Win32_Process | Where-Object { $path = $_.ExecutablePath; $path -and ($own | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }) } }; ' +
+    'Get-Own | ForEach-Object { taskkill /PID $_.ProcessId }; ' +
+    'foreach ($i in 1..10) { if (-not (Get-Own)) { exit }; Start-Sleep -Milliseconds 300 }; ' +
+    'Get-Own | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 1';
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -Command "' + Script + '"', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseRunningApp();
+  Result := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    CloseRunningApp();
+end;
+
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\{#MyAppExeName}"""; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

@@ -3199,19 +3199,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(loopEl){loopEl.checked = !loopEl.checked; loopEl.dispatchEvent(new Event('change'));}
         }
     });
-    function sendCaptionsHeartbeat() {
-        fetch('/api/heartbeat', {
-            method: 'POST',
-            headers: token ? { 'X-Media-Token': token } : {},
-            keepalive: true,
-        }).catch(()=>{});
-    }
-    setInterval(sendCaptionsHeartbeat, 4000);
-    sendCaptionsHeartbeat();
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') sendCaptionsHeartbeat();
-    });
-    window.addEventListener('focus', () => sendCaptionsHeartbeat());
     
     if($('shortcutsBtn')) $('shortcutsBtn').onclick = () => {
         const d = $('shortcutsDialog');

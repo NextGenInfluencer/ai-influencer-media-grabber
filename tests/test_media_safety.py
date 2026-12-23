@@ -52,7 +52,7 @@ class MediaTests(unittest.TestCase):
         cls.ns = dict(globals(), app=cls.app, DEFAULT_SAVE_DIR=str(cls.save), record_export=lambda path, kind: None, APP_VERSION='test', _approved_media_roots=set(), _approved_preview_files=set(), invalidate_gallery_cache=lambda: None, increment_active_job=lambda: None, decrement_active_job=lambda: None)
         cls.ns['asr'] = SimpleNamespace(transcribe=lambda *args, **kwargs: {
             'segments': [{'start': 0, 'end': 0.5, 'text': 'test caption'}]})
-        names = {'tracked_cleaner', 'batch_clean_upload', 'parse_time_seconds', 'format_srt_timestamp', 'convert_media', 'is_safe_path', 'preview_file', 'serve_media', 'delete_gallery_item', 'protect_local_service', 'secure_local_response', 'index'}
+        names = {'keep_going', 'tracked_cleaner', 'batch_clean_upload', 'parse_time_seconds', 'format_srt_timestamp', 'convert_media', 'is_safe_path', 'preview_file', 'serve_media', 'delete_gallery_item', 'protect_local_service', 'secure_local_response', 'index'}
         tree = ast.parse((ROOT / 'app_local.py').read_text(encoding='utf-8'))
         selected = ast.Module(body=[n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names], type_ignores=[])
         exec(compile(selected, str(ROOT / 'app_local.py'), 'exec'), cls.ns)

@@ -89,3 +89,13 @@ if ($existing) {
     Assert ((Hashes $userFiles) -eq $before) 'user files are unchanged after the app started'
 }
 Stop-Process $app.Id -Force
+
+# The app stays next to the clock after its window closes, so it is often running when it is removed.
+$health = Start-App $folder
+$uninstaller = (Installed)[0].UninstallString.Trim('"')
+Start-Process $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+foreach ($i in 1..30) { if (-not (Installed)) { break }; Start-Sleep 1 }
+$running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$folder\python_runtime\*" })
+Assert ($running.Count -eq 0) 'uninstalling ends the running app'
+Assert (-not (Test-Path "$folder\python_runtime\python.exe")) 'uninstalling removes the program'
+if ($existing) { Assert ((Hashes $userFiles) -eq $before) 'user files are unchanged after uninstalling' }
