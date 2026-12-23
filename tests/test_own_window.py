@@ -1,9 +1,11 @@
 """The app's own window: which links it shows, where it opens, and what X and Exit do with it."""
 import ctypes
+import json
 import os
 import re
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -32,7 +34,8 @@ class CloseTests(unittest.TestCase):
         self.addCleanup(ended.stop)
 
     def page(self, waiting, unsaved):
-        self.own.run_script.return_value = [waiting, unsaved]
+        # This page does not draw the question itself, so the Windows dialog asks.
+        self.own.run_script.side_effect = lambda script: [waiting, unsaved] if script == app_exit.PAGE_STATE else False
 
     def click_x(self, answer, remember=False):
         self.control.question.ask.return_value = (answer, remember)
@@ -79,8 +82,54 @@ class CloseTests(unittest.TestCase):
         self.ended.assert_not_called()
 
     def test_page_that_does_not_answer_does_not_block_x(self):
-        self.own.run_script.return_value = None
+        self.own.run_script.side_effect = lambda script: None
         self.assertEqual(self.control.page_state(), (0, False))
+
+    def test_page_asks_in_the_apps_own_style(self):
+        shown = {}
+
+        def page(script):
+            if script == app_exit.PAGE_STATE:
+                return [0, True]
+            if 'showExitQuestion' in script:
+                shown.update(json.loads(re.search(r'showExitQuestion\((\{.*\})\)', script)[1]))
+                threading.Timer(0.1, self.control.answered, [shown['id'], 'keep', True]).start()
+                return True
+
+        self.own.run_script.side_effect = page
+        self.control.close_clicked()
+        self.control.question.ask.assert_not_called()
+        self.own.hide.assert_called_once()
+        self.assertTrue(shown['remember'])
+        self.assertIn('not saved', shown['lines'][0])
+        self.assertEqual(app_exit.load_choice(self.settings), 'keep')
+        self.assertFalse(self.control.answered(shown['id'], 'exit'))  # an old question cannot end the app
+
+    def test_lost_question_is_asked_again(self):
+        open_now = [True]
+        self.own.run_script.side_effect = lambda script: [0, False] if script == app_exit.PAGE_STATE else open_now[0]
+        first = threading.Thread(target=self.control.close_clicked)
+        first.start()
+        while not self.control._in_page:
+            time.sleep(0.01)
+        self.control.close_clicked()  # the question is on screen: nothing more happens
+        self.control.question.ask.assert_not_called()
+        open_now[0] = None  # frozen
+        self.control.question.ask.return_value = ('cancel', False)
+        self.control.close_clicked()
+        first.join(5)
+        self.assertFalse(first.is_alive())
+        self.control.question.ask.assert_called_once()
+
+    def test_other_programs_can_end_an_idle_app(self):
+        self.page(0, True)
+        self.control.question.ask.return_value = ('cancel', False)
+        self.control.end_asked()
+        self.control.question.ask.assert_called_once()
+        self.ended.assert_not_called()
+        self.page(0, False)
+        self.control.end_asked()
+        self.ended.assert_called_with(0)
 
     def test_x_is_ignored_while_the_app_ends(self):
         self.control.ending = True
@@ -136,6 +185,25 @@ class WindowTests(unittest.TestCase):
         for link in ('file:///C:/a.exe', 'javascript:alert(1)', 'ms-settings:', 'C:\\a.exe', '', 'http://[bad'):
             self.assertEqual(link_kind(link, self.HOME), '')
 
+    def test_outside_pages_never_load(self):
+        import own_window as own
+        window = own.OwnWindow('t', self.HOME, '', '', '', None, None, None)
+        window._environment = 'environment'
+        for link, inside in ((self.HOME + '/captions', True), ('https://example.com/', False), ('http://127.0.0.1:1/', False)):
+            with patch.object(own, 'get_text', return_value=link), patch.object(own, 'get'), patch.object(own, 'put') as put, \
+                    patch.object(own, 'call') as call, patch.object(own.os, 'startfile') as outside:
+                window._navigation(None, 'details')
+                self.assertEqual(put.called, not inside)      # cancelled
+                self.assertEqual(outside.called, not inside)  # opened in the normal browser
+                put.reset_mock()
+                window._outside_page(None, 'details')
+                self.assertEqual(put.called, not inside)      # and answered with "no content"
+                self.assertEqual(call.called, not inside)
+                outside.reset_mock()
+                window._new_window(None, 'details')
+                self.assertTrue(put.called)                   # never a second window
+                self.assertEqual(outside.called, not inside)
+
     def test_damaged_places_are_ignored(self):
         from own_window import usable_placement
         self.assertEqual(usable_placement({'rect': [1, 2, 900, 700], 'maximized': True}), ([1, 2, 900, 700], True))
@@ -157,14 +225,17 @@ class WindowTests(unittest.TestCase):
     def test_window_opens_hidden_and_x_only_asks(self):
         import own_window as own
         import win_desktop
-        asked = threading.Event()
+        asked, ended = threading.Event(), threading.Event()
         with tempfile.TemporaryDirectory() as folder:
             window = own.OwnWindow('Media Grabber unit test', self.HOME, folder, folder, str(ROOT / 'assets/app_icon.ico'),
-                                   asked.set, lambda: None)
+                                   asked.set, ended.set, lambda: None)
             self.assertTrue(window.start())
             self.assertFalse(window.visible())
-            win_desktop.PostMessage(window.hwnd, win_desktop.WM_CLOSE, 0, 0)
+            win_desktop.PostMessage(window.hwnd, own.WM_SYSCOMMAND, own.SC_CLOSE, 0)
             self.assertTrue(asked.wait(5))
+            self.assertFalse(ended.is_set())
+            win_desktop.PostMessage(window.hwnd, win_desktop.WM_CLOSE, 0, 0)
+            self.assertTrue(ended.wait(5))
             self.assertIsNone(window.run_script('1'))
             window.close()
         self.assertEqual(own.webview_version(folder), '')  # no loader there

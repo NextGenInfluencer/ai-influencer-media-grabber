@@ -2671,6 +2671,13 @@ def shutdown_app():
     threading.Thread(target=do_shutdown, daemon=True).start()
     return jsonify({"status": "App shutting down..."})
 
+@app.route('/api/exit_answer', methods=['POST'])
+def exit_answer():
+    """Answer to the exit question that the app's own window shows in the page."""
+    data = request.get_json(silent=True) or {}
+    known = exit_control.answered(data.get('id'), data.get('choice'), data.get('remember') is True)
+    return jsonify(ok=known), 200 if known else 409
+
 @app.route('/api/preferences', methods=['POST'])
 def keep_preferences():
     try:
@@ -2965,7 +2972,7 @@ def own_window():
     data = os.path.join(DEFAULT_SAVE_DIR, 'Window data') if os.environ.get('MEDIA_GRABBER_DATA_DIR') or not local \
         else os.path.join(local, 'MediaGrabberWindow')
     window = OwnWindow(APP_TITLE, f'http://127.0.0.1:{PORT}', data, loader,
-                       os.path.join(app.root_path, 'assets', 'app_icon.ico'), exit_control.close_clicked,
+                       os.path.join(app.root_path, 'assets', 'app_icon.ico'), exit_control.close_clicked, exit_control.end_asked,
                        exit_control.use_browser, load_settings(APP_SETTINGS_FILE).get('window'),
                        lambda placement: save_setting(APP_SETTINGS_FILE, 'window', placement),
                        f'"{os.path.expandvars("%SystemRoot%")}\\System32\\wscript.exe" "{launcher}"' if PORT == 5000 else '')

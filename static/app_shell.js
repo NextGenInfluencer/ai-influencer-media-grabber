@@ -112,6 +112,46 @@
     window.addEventListener('pageshow', (event) => { if (event.persisted) heartbeat(); });
   }
 
+  // --- "Exit Media Grabber?", asked by the app's own window when X is clicked ---
+  let exitQuestion = null;
+  window.exitQuestionOpen = () => Boolean(exitQuestion?.open);
+  window.showExitQuestion = ({ id, lines, remember }) => {
+    exitQuestion?.remove();
+    const dialog = exitQuestion = document.createElement('dialog');
+    dialog.className = 'mg-dialog exit-question';
+    dialog.setAttribute('aria-labelledby', 'exitQuestionTitle');
+    dialog.innerHTML = `
+      <form method="dialog">
+        <div class="mg-dialog-head"><h2 id="exitQuestionTitle">Exit Media Grabber?</h2></div>
+        <div class="mg-dialog-body"></div>
+        <div class="mg-dialog-foot">
+          <label class="mg-check push"><input type="checkbox"><span>Remember my choice</span></label>
+          <button class="mg-btn is-quiet" value="cancel">Cancel</button>
+          <button class="mg-btn" value="exit">Exit</button>
+          <button class="mg-btn is-main" value="keep" autofocus>Keep running</button>
+        </div>
+      </form>`;
+    dialog.querySelector('.mg-dialog-body').append(...lines.map(line => {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = line;
+      return paragraph;
+    }));
+    dialog.querySelector('.mg-check').hidden = !remember;
+    // Esc closes the dialog without a value, which means Cancel. Keys must not reach the page's shortcuts.
+    dialog.addEventListener('keydown', event => event.stopPropagation());
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      nativeFetch('/api/exit_answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Media-Token': tokenTag()?.content || '' },
+        body: JSON.stringify({ id, choice: dialog.returnValue || 'cancel', remember: dialog.querySelector('input').checked }),
+      }).catch(() => {});
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    return true;
+  };
+
   initHeartbeat();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initShell);

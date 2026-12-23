@@ -19,6 +19,7 @@ import win_desktop as win
 
 user32, H, B, U, D = win.user32, wintypes.HWND, wintypes.BOOL, wintypes.UINT, wintypes.DWORD
 WM_MOVE, WM_SIZE, WM_ACTIVATE, WM_SETFOCUS, WM_ERASEBKGND, WM_GETMINMAXINFO = 0x3, 0x5, 0x6, 0x7, 0x14, 0x24
+WM_SYSCOMMAND, SC_CLOSE = 0x112, 0xF060
 WM_EXITSIZEMOVE, WM_DPICHANGED, WM_CALL = 0x232, 0x2E0, 0x8002
 WS_OVERLAPPEDWINDOW, WS_CLIPCHILDREN, WS_POPUP = 0xCF0000, 0x2000000, 0x80000000
 GWL_STYLE = -16
@@ -87,6 +88,7 @@ PROCESS_FAILED = '79e0aea4-990b-42d9-aa1d-0fcc2e5bc7f1'
 SCRIPT_DONE = '49511172-cc67-4bca-9923-137112f4c4cc'
 NEW_WINDOW = 'd4c185fe-c81c-4989-97af-2d3fa7ab5651'
 FULLSCREEN_CHANGED = 'e45d98b1-afef-45be-8baf-6c7728867f73'
+RESOURCE_REQUESTED = 'ab00b74c-15f1-4646-80e8-e76341d25d71'
 KEY_PRESSED = 'b29c7e28-fa79-41a8-8e44-65811c76dcb2'
 
 
@@ -200,11 +202,12 @@ def usable_placement(saved):
 class OwnWindow:
     """One window, on its own thread. It is hidden rather than closed, so pages and their lists stay alive."""
 
-    def __init__(self, title, home, data_folder, loader_folder, icon_path, on_close, on_failure, placement=None,
+    def __init__(self, title, home, data_folder, loader_folder, icon_path, on_close, on_end, on_failure, placement=None,
                  on_placement=lambda placement: None, relaunch=''):
         self.title, self.home, self.data_folder = title, home, data_folder
         self.loader_folder, self.icon_path, self.relaunch = loader_folder, icon_path, relaunch
-        self.on_close, self.on_failure, self.on_placement = on_close, on_failure, on_placement
+        # on_close: X was clicked. on_end: another program, such as the installer, asks the app to end.
+        self.on_close, self.on_end, self.on_failure, self.on_placement = on_close, on_end, on_failure, on_placement
         self.hwnd = None
         self._placement = usable_placement(placement)
         self._maximized = False
@@ -437,6 +440,9 @@ class OwnWindow:
         put(settings, 6, False)   # no messages from the page
         put(settings, 16, False)  # no host objects
         self._listen(self._view, 7, NAVIGATION_STARTING, self._navigation)
+        self._listen(self._view, 55, RESOURCE_REQUESTED, self._outside_page)
+        for address in ('http://*', 'https://*'):
+            call(self._view, 57, address, 1, types=(ctypes.c_wchar_p, ctypes.c_int))  # documents only
         self._listen(self._view, 23, PERMISSION_REQUESTED, self._permission)
         self._listen(self._view, 25, PROCESS_FAILED, self._process_failed)
         self._listen(self._view, 44, NEW_WINDOW, self._new_window)
@@ -458,6 +464,15 @@ class OwnWindow:
             put(details, 8, True)
             if kind == 'web':
                 os.startfile(link)
+
+    def _outside_page(self, _, details):
+        """Second lock: Edge can load a page although its navigation was cancelled. "No content" keeps ours."""
+        if link_kind(get_text(get(details, 3), 3), self.home) == 'app':
+            return
+        response = ctypes.c_void_p()
+        call(self._environment, 4, None, 204, 'No Content', '', ctypes.byref(response),
+             types=(ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_void_p))
+        put(details, 5, response, ctypes.c_void_p)
 
     def _new_window(self, _, details):
         put(details, 6, True)
@@ -526,8 +541,9 @@ class OwnWindow:
                     except Exception as exc:
                         print(f'[window] {exc}', flush=True)
                 return 0
-            if message == win.WM_CLOSE:
-                threading.Thread(target=self.on_close, daemon=True).start()
+            if message == win.WM_CLOSE or (message == WM_SYSCOMMAND and wparam & 0xFFF0 == SC_CLOSE):
+                # X, Alt+F4 and the taskbar send the command; other programs send only WM_CLOSE.
+                threading.Thread(target=self.on_end if message == win.WM_CLOSE else self.on_close, daemon=True).start()
                 return 0
             if message == WM_SIZE:
                 if wparam != 1:  # not when minimised

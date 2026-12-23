@@ -3,10 +3,12 @@
 ``WindowTracker`` knows which app pages are open, ``ExitControl`` decides what to do when the last one
 closes, and the Windows parts live in ``win_desktop.py``.
 """
+import json
 import os
 import re
 import threading
 import time
+import uuid
 from pathlib import Path
 
 from download_support import read_json_with_recovery, write_json_with_backup
@@ -143,7 +145,7 @@ def save_preferences(path, values):
     return kept
 
 
-def question_text(work, waiting=0, unsaved=False):
+def question_lines(work, waiting=0, unsaved=False):
     lines = []
     if work:
         lines.append(f'Still running: {", ".join(work)}. Exiting stops {"it" if len(work) == 1 else "them"}.')
@@ -152,7 +154,11 @@ def question_text(work, waiting=0, unsaved=False):
     if unsaved:
         lines.append('Captions Studio has changes that are not saved. Exiting loses them.')
     lines.append('If you keep it running, it waits next to the clock, under the ^\u00a0arrow.')
-    return '\n\n'.join(lines)
+    return lines
+
+
+def question_text(*details):
+    return '\n\n'.join(question_lines(*details))
 
 
 def helpers_to_stop(processes, root, really_child=lambda pid, parent: True):
@@ -198,6 +204,7 @@ class ExitControl:
         self._before_start = set()
         self._exit_lock = threading.Lock()
         self._question_lock = threading.Lock()
+        self._in_page = None       # the question that the page is showing now: {'id', 'done', 'answer'}
 
     # --- Icon and windows ---
 
@@ -321,7 +328,7 @@ class ExitControl:
 
     def close_clicked(self):
         """X on the app's own window. It stays open behind the question."""
-        if self.ending:
+        if self.ending or self._page_is_asking():
             return
         choice = load_choice(self.settings_path)
         if choice == 'keep':
@@ -331,7 +338,9 @@ class ExitControl:
         if choice == 'exit' and not (self.work() or waiting or unsaved):
             self.exit()
             return
-        answer = self._ask('Remember my choice' if choice == 'ask' else None, waiting, cancel=True, unsaved=unsaved)
+        can_remember = choice == 'ask'
+        answer = self._ask_in_page(can_remember, waiting, unsaved) or self._ask(
+            'Remember my choice' if can_remember else None, waiting, cancel=True, unsaved=unsaved)
         if answer is None:
             return
         picked, remember = answer
@@ -341,6 +350,45 @@ class ExitControl:
             self.own.hide()
         elif picked == 'exit':
             self.exit()
+
+    def _ask_in_page(self, can_remember, waiting, unsaved):
+        """Ask in the app's own style. None when the page does not show it, for example because it is frozen."""
+        question = {'id': uuid.uuid4().hex, 'done': threading.Event(), 'answer': ('dismissed', False)}
+        details = json.dumps({'id': question['id'], 'lines': question_lines(self.work(), waiting, unsaved), 'remember': can_remember})
+        self._in_page = question
+        try:
+            if self.own.run_script(f'Boolean(window.showExitQuestion && window.showExitQuestion({details}))') is not True:
+                return None
+            question['done'].wait()
+            return question['answer']
+        finally:
+            if self._in_page is question:
+                self._in_page = None
+
+    def answered(self, question_id, choice, remember=False):
+        question = self._in_page
+        if not question or question['id'] != question_id or choice not in ('exit', 'keep', 'cancel'):
+            return False
+        question['answer'] = (choice, remember and choice != 'cancel')
+        question['done'].set()
+        return True
+
+    def _page_is_asking(self):
+        """False also ends a question that got lost, for example because the page was loaded again or froze."""
+        question = self._in_page
+        if not question:
+            return False
+        if self.own.run_script('Boolean(window.exitQuestionOpen && window.exitQuestionOpen())') is True:
+            return True
+        question['done'].set()
+        return False
+
+    def end_asked(self):
+        """Another program asks the app to end. Only ask back when something would be lost."""
+        if self.work() or any(self.page_state()):
+            self.close_clicked()
+        else:
+            self.end_now()
 
     def exit_from_tray(self):
         waiting, unsaved = self.page_state()

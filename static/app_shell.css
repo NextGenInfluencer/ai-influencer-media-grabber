@@ -279,3 +279,10 @@ details.header-menu > summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .mg-btn, .mg-bar > div { transition: none; }
 }
+
+/* The exit question of the app's own window */
+dialog.mg-dialog.exit-question { width: min(500px, calc(100% - 48px)); padding: 0; }
+.exit-question form { margin: 0; padding: 0; }
+.exit-question p { margin: 0 0 10px; color: var(--mg-text); font: 400 14px/1.5 var(--mg-font); }
+.exit-question .mg-dialog-foot { flex-wrap: wrap; }
+.exit-question .mg-check[hidden] { display: none; }
