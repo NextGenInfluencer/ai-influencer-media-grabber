@@ -40,7 +40,7 @@ from media_safety import contained_path, safe_media_name, crop_filter, MEDIA_EXT
 from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredError, atomic_write_json,
                               browser_options, cookie_options, cookie_status, delete_cookies,
                               extract_instagram_preview, ffmpeg_filter_path, friendly_download_error,
-                              gallery_download, host_matches, import_cookie_bytes, is_instagram_profile_url,
+                              gallery_download, host_matches, import_cookie_bytes,
                               is_instagram_url, migrate_legacy_cookies, platform_folder,
                               read_json_with_recovery, wants_playlist, write_json_with_backup,
                               check_download_engines, download_engines_status,
@@ -1268,15 +1268,13 @@ def preview_url():
         return jsonify({"error": str(e)}), 400
 
     try:
-        if is_instagram_profile_url(url):
-            return jsonify(extract_instagram_preview(url, browser=browser))
+        if is_collection_url(url):
+            return jsonify(preview_collection(url, browser=browser))
         if is_instagram_url(url):
             ig_info = extract_instagram_preview(url, browser=browser)
             if not ig_info:
                 return jsonify({"error": "Instagram returned no data for this post"}), 502
             return jsonify(ig_info)
-        if is_collection_url(url):
-            return jsonify(preview_collection(url, browser=browser))
         ydl_opts: dict[str, Any] = {
             'quiet': True,
             'no_warnings': True,
@@ -1449,6 +1447,7 @@ def download_video():
                     already_saved += saved
                 except Exception as e:
                     check_cancelled()
+                    login_required = login_required or isinstance(e, LoginRequiredError)
                     failed_count += 1
                     error_msg = friendly_download_error(strip_ansi(e), url)
                     failure_messages.append(error_msg[:300])
@@ -1474,20 +1473,15 @@ def download_video():
                     last_target_dir = target_dir
                     namer = None
                     if is_instagram_url(url):
-                        if is_instagram_profile_url(url):
-                            q.put({"status": f"{prefix}Instagram Profile detected. Downloading {profile_mode} media..."})
                         info = gallery_download(url, target_dir, browser, q.put, custom_name=custom_name,
-                                                profile_mode=profile_mode, selected_urls=selected_urls,
-                                                download_opts=common_opts)
+                                                download_opts=common_opts, post=job.get('post'), slides=job.get('slides'),
+                                                creator=job.get('creator'))
                     else:
                         info, namer = download_with_ytdlp(url, target_dir, prefix, job)
 
                     entries = list(media_entries(info))
                     if not entries:
                         raise RuntimeError('Nothing was downloaded from this URL')
-                    if isinstance(info, dict) and info.get('failed_items'):
-                        failed_count += int(info['failed_items'])
-                        failure_messages.append(f"{prefix}{info['failed_items']} post(s) could not be downloaded")
                     for entry in entries:
                         check_cancelled()
                         final_path, problems = postprocess_download(entry, url, processing_options, q.put, prefix, namer)

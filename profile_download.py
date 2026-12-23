@@ -1,8 +1,7 @@
-"""Whole TikTok profiles, YouTube channels and playlists, expanded into single posts.
+"""Whole Instagram and TikTok profiles, YouTube channels and playlists, expanded into single posts.
 
 The downloader handles the returned posts one by one, so a large profile shows progress,
-can be stopped between posts, and loses only the posts that fail. Instagram profiles have
-their own path in ``download_support``.
+can be stopped between posts, and loses only the posts that fail.
 """
 from __future__ import annotations
 
@@ -13,12 +12,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 import yt_dlp
+from yt_dlp.extractor.instagram import _pk_to_id
 
 import download_support as support
-from ig_gallery_dl import TIKTOK_POST_MARK
+from ig_gallery_dl import INSTAGRAM_POST_MARK, LISTED_MARK, TIKTOK_POST_MARK
 from media_safety import MEDIA_EXTENSIONS, safe_media_name
 
 PREVIEW_LIMIT = 48
+INSTAGRAM_PREVIEW_LIMIT = 24  # two pages; Instagram limits accounts that read quickly
 MAX_CONSECUTIVE_FAILURES = 10
 AUDIO_EXTENSIONS = {'.mp3', '.m4a', '.wav', '.ogg', '.opus', '.flac'}
 
@@ -56,7 +57,7 @@ def is_youtube_collection_url(url: str) -> bool:
 
 
 def is_collection_url(url: str) -> bool:
-    return is_tiktok_profile_url(url) or is_youtube_collection_url(url)
+    return support.is_instagram_profile_url(url) or is_tiktok_profile_url(url) or is_youtube_collection_url(url)
 
 
 # --- Listing ----------------------------------------------------------------------------------
@@ -96,6 +97,85 @@ def _list_tiktok(url: str, browser, report: Callable[[dict], Any], limit: int | 
     items = list(posts.values())
     return {'platform': 'tiktok', 'username': username, 'title': f'TikTok Profile: @{username}',
             'folder': None, 'items': items[:limit] if limit else items}
+
+
+def _instagram_kind(post: dict) -> str:
+    if post.get('carousel_media'):
+        return 'carousel'
+    if post.get('media_type') != 2:
+        return 'photo'
+    return 'reel' if post.get('product_type') == 'clips' else 'video'
+
+
+def _instagram_item(post: dict, username: str) -> dict:
+    kind = _instagram_kind(post)
+    slides = post.get('carousel_media') or [post]
+    caption = ' '.join(((post.get('caption') or {}).get('text') or '').split())
+    images = (post.get('image_versions2') or slides[0].get('image_versions2') or {}).get('candidates') or [{}]
+    complete = all(slide.get('video_versions') or slide.get('video_dash_manifest') or slide.get('media_type') != 2
+                   for slide in slides)
+    return {
+        'id': post['code'],
+        'url': f"https://www.instagram.com/{'reel' if kind == 'reel' else 'p'}/{post['code']}/",
+        'title': caption[:120] or f'Post by @{username}',
+        'thumbnail': images[-1].get('url') or '',
+        'type': 'video' if kind in {'reel', 'video'} else 'photo',
+        'kind': kind,
+        'count': len(slides),
+        # Per slide: whether it is a video, and the names earlier versions may have saved it under.
+        'slides': [(slide.get('media_type') == 2, {str(slide.get('pk')), _pk_to_id(slide['pk']) if slide.get('pk') else post['code']})
+                   for slide in slides],
+        'post': post if complete else None,
+    }
+
+
+def _list_instagram(url: str, browser, report: Callable[[dict], Any], limit: int | None, mode: str) -> dict:
+    username = support.extract_instagram_username(url)
+    tab = support.extract_instagram_profile_tab(url)
+    if limit:
+        tabs = ['reels' if tab == 'reels' else 'posts']
+    else:
+        # Reels can be hidden from the main grid, so the Reels tab is read as well.
+        tabs = ['posts'] if 'photos' in (mode, tab) or tab == 'posts' else ['posts', 'reels']
+    _, session_args = support.cookie_options(browser)
+    items: dict[str, dict] = {}
+    creator: dict = {}
+
+    def progress(message):
+        listed = re.search(LISTED_MARK + r'(\d+)', message['status'])
+        if listed:
+            report({'status': f'Listing @{username}: {listed[1]} {name} found...'})
+
+    for name in tabs:
+        command = support._gallery_dl('-o', 'extractor.instagram.list-only=true',
+                                      '-o', 'extractor.instagram.sleep-request=' + ('2-4' if limit else '3-6'), *session_args)
+        if limit:
+            command.extend(['-o', f'extractor.instagram.list-limit={limit}'])
+        code, lines, _ = support._run_gallery_dl([*command, f'https://www.instagram.com/{username}/{name}/'], progress)
+        for line in lines:
+            if line.startswith(INSTAGRAM_POST_MARK):
+                post = json.loads(line[len(INSTAGRAM_POST_MARK):])
+                user = post.get('user') or {}
+                if user.get('username', '').lower() == username.lower() and len(user) > len(creator):
+                    creator = user  # a post made with someone else may name them instead
+                if post.get('code'):
+                    items.setdefault(post['code'], _instagram_item(post, username))
+        if code == 0:
+            continue
+        if items:
+            report({'status': f'Instagram stopped listing @{username}; downloading the {len(items)} posts found so far'})
+            continue
+        if not support._uses_login_session(browser):
+            raise support.LoginRequiredError()
+        missing_login = support._missing_instagram_login(browser)
+        if missing_login:
+            raise missing_login
+        raise RuntimeError(f'Instagram did not list any posts for @{username}. The account may be private or renamed, '
+                           'or Instagram is limiting your account for a while. Try again later.')
+    if not items:
+        raise RuntimeError(f'@{username} has no public posts')
+    return {'platform': 'instagram', 'username': username, 'title': f'Instagram Profile: @{username}', 'folder': None,
+            'avatar': creator.get('profile_pic_url') or '', 'creator': creator.get('full_name') or username, 'items': list(items.values())}
 
 
 def _list_youtube(url: str, browser, limit: int | None) -> dict:
@@ -141,27 +221,35 @@ def _list_youtube(url: str, browser, limit: int | None) -> dict:
 
 
 def list_collection(url: str, browser=None, report: Callable[[dict], Any] = lambda message: None,
-                    limit: int | None = None) -> dict:
+                    limit: int | None = None, mode: str = 'all') -> dict:
+    if support.is_instagram_profile_url(url):
+        return _list_instagram(url, browser, report, limit, mode)
     if is_tiktok_profile_url(url):
         return _list_tiktok(url, browser, report, limit)
     return _list_youtube(url, browser, limit)
 
 
+def _preview_limit(url: str) -> int:
+    return INSTAGRAM_PREVIEW_LIMIT if support.is_instagram_profile_url(url) else PREVIEW_LIMIT
+
+
 def preview_collection(url: str, browser=None) -> dict:
     """Recent posts in the shape the profile card and post picker expect."""
-    listing = list_collection(url, browser, limit=PREVIEW_LIMIT)
-    posts = listing['items']
+    listing = list_collection(url, browser, limit=_preview_limit(url))
+    posts = [{key: item[key] for key in ('id', 'url', 'title', 'thumbnail', 'type', 'kind', 'count') if key in item}
+             for item in listing['items']]
+    tab = support.extract_instagram_profile_tab(url)
     return {
         'is_profile': True,
         'platform': listing['platform'],
         'username': listing['username'],
         'title': listing['title'],
         'uploader': listing['username'],
-        'thumbnail': next((post['thumbnail'] for post in posts if post['thumbnail']), ''),
+        'thumbnail': listing.get('avatar') or next((post['thumbnail'] for post in posts if post['thumbnail']), ''),
         'duration': 0,
         'post_count': len(posts),
         'reel_count': sum(post['type'] == 'video' for post in posts),
-        'default_mode': 'all',
+        'default_mode': tab if tab in {'reels', 'photos'} else 'all',
         'posts': posts,
     }
 
@@ -170,7 +258,7 @@ def preview_collection(url: str, browser=None) -> dict:
 
 def _is_saved(names: list[str], item_id: str) -> bool:
     # Files are named "<title>_<id>" (yt-dlp, plus an optional " (1)") or "<id>_<slide> <title>" (TikTok photos).
-    return any(re.sub(r' \(\d+\)$', '', name).endswith('_' + item_id) or name.startswith(item_id + '_')
+    return any(re.sub(r' \(\d+\)$', '', name).endswith('_' + item_id) or name.startswith(item_id + '_') or name == item_id
                for name in names)
 
 
@@ -183,22 +271,44 @@ def saved_media_names(folder: Path, audio_only: bool) -> list[str]:
             if file.suffix.lower() in wanted and not file.stem.endswith('_first_frame')]
 
 
+def _matches(item: dict, mode: str) -> bool:
+    """Photos and videos also match the slides of that kind inside an Instagram carousel."""
+    if mode == 'reels':
+        return item.get('kind', 'reel' if item['type'] == 'video' else 'photo') == 'reel'
+    if mode in {'photos', 'videos'}:
+        kinds = {is_video for is_video, _ in item['slides']} if item.get('slides') else {item['type'] == 'video'}
+        return (mode == 'videos') in kinds
+    return True
+
+
+def _item_saved(item: dict, names: list[str], only: str | None) -> bool:
+    if not item.get('slides'):
+        return _is_saved(names, item['id'])
+    return all(any(_is_saved(names, name) for name in slide_names) for is_video, slide_names in item['slides']
+               if only is None or only == ('video' if is_video else 'photo'))
+
+
 def expand_collection(url: str, target_dir, browser, report, mode: str = 'all', selected_urls=None,
                       audio_only: bool = False) -> tuple[list[dict], int]:
     """Return (jobs still to download, number of posts already in the library)."""
-    listing = list_collection(url, browser, report)
+    tab = support.extract_instagram_profile_tab(url)
+    if mode == 'all' and tab in {'reels', 'photos'}:
+        mode = tab
+    chosen = [u for u in (selected_urls or []) if isinstance(u, str) and u.startswith(('http://', 'https://'))]
+    listing = list_collection(url, browser, report, limit=_preview_limit(url) if chosen else None, mode=mode)
     items = listing['items']
-    chosen = {u for u in (selected_urls or []) if isinstance(u, str)}
+    only = None
     if chosen:
-        items = [item for item in items if item['url'] in chosen]
-    elif mode == 'photos':
-        items = [item for item in items if item['type'] == 'photo']
-    elif mode in {'videos', 'reels'}:
-        items = [item for item in items if item['type'] == 'video']
+        listed = {item['url']: item for item in items}
+        items = [listed.get(u) or {'id': _path_parts(u)[-1], 'url': u, 'type': 'video'} for u in chosen]
+    else:
+        items = [item for item in items if _matches(item, mode)]
+        only = {'photos': 'photo', 'videos': 'video'}.get(mode)
     if not items:
         raise RuntimeError(f'No matching posts were found for {listing["username"]}')
     names = saved_media_names(Path(target_dir), audio_only)
     folder = safe_media_name(listing['folder']) if listing['folder'] else None
-    jobs = [{'url': item['url'], 'folder': folder, 'index': index if folder else None}
-            for index, item in enumerate(items, 1) if not _is_saved(names, item['id'])]
+    jobs = [{'url': item['url'], 'folder': folder, 'index': index if folder else None,
+             'post': item.get('post'), 'slides': only, 'creator': listing.get('creator')}
+            for index, item in enumerate(items, 1) if not _item_saved(item, names, only)]
     return jobs, len(items) - len(jobs)
