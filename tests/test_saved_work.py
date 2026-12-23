@@ -153,9 +153,10 @@ class LibraryTests(unittest.TestCase):
 
     def clean(self, *names):
         photos = []
-        for number, name in enumerate(names):
+        for name in names:
             data = io.BytesIO()
-            Image.new('RGB', (64, 64), (number * 40, time.time_ns() % 255, 90)).save(data, 'PNG')
+            # Every picture must differ: the cleaner skips one it has already processed.
+            Image.new('RGB', (64, 64), tuple(os.urandom(3))).save(data, 'PNG')
             photos.append((io.BytesIO(data.getvalue()), name))
         response = self.client.post('/api/batch_clean_upload', headers=self.headers, data={'files': photos}, buffered=True)
         response.close()

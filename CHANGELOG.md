@@ -1,6 +1,8 @@
 # Changelog
 
 ## [v5.3.2] - Unreleased
+- **Saved creators on the Download screen** (`creators.py`, `static/creators.js`, `static/creators.css`). Save an Instagram, TikTok or YouTube profile as a card with its picture, latest downloads and a note. **Get new posts** downloads what they posted since last time, and **Check all** does it for every creator. Nothing is checked on its own.
+- **Downloaded posts are remembered** in `downloaded_posts.json`, so a post you deleted is not offered again as new. Pasting its link still downloads it.
 - **New layout for the whole app** (`templates/index.html`, `static/app.css`, `static/app_shell.css`). Five places in the menu: Download, Media Tools, Captions Studio, Metadata Cleaner and Library, with Settings at the bottom. The top bar, the Tasks side panel and duplicate buttons are gone, and every screen uses one plain style.
 - **Download** shows previews and progress in one list under the link box. A profile link downloads everything unless you choose photos, videos, reels or picked posts, and the picker can filter by reels, photos and carousels.
 - **Media Tools** starts with one place to drop a file, then shows the preview beside Shape, File, Look, Sound and Subtitles. Trim by dragging the ends of the bar under the video.
