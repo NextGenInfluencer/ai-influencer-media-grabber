@@ -2045,12 +2045,13 @@ def batch_clean():
     data = request.json
     target_dirs = data.get('target_dirs', [])
     inject_exif = data.get('inject_exif', False)
+    privacy_only = data.get('privacy_only') is True
 
     output_dir = os.path.join(DEFAULT_SAVE_DIR, "AI Cleaned")
 
     try:
         from cleaner import run_batch_cleaner
-        return Response(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif), mimetype='text/event-stream')
+        return Response(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -2064,6 +2065,7 @@ def batch_clean_upload():
         return jsonify({"error": "No selected files"}), 400
 
     inject_exif = request.form.get('inject_exif', 'false').lower() == 'true'
+    privacy_only = request.form.get('privacy_only', 'false').lower() == 'true'
 
 
     upload_folder = os.path.join(DEFAULT_SAVE_DIR, "AI Cleaned", f"Uploaded_{uuid.uuid4().hex}")
@@ -2079,7 +2081,7 @@ def batch_clean_upload():
 
     try:
         from cleaner import run_batch_cleaner
-        return Response(tracked_cleaner(uploaded_paths, upload_folder, is_upload=True, inject_exif=inject_exif), mimetype='text/event-stream')
+        return Response(tracked_cleaner(uploaded_paths, upload_folder, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

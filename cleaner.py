@@ -172,13 +172,21 @@ def clean_photo(file_path, inject_exif=False):
         if os.path.exists(temp_output):
             os.remove(temp_output)
 
+def clean_private(file_path):
+    """Remove private metadata without re-encoding. Returns (ok, message, AI label kept or None)."""
+    from privacy_clean import clean_private_metadata
+    try:
+        return True, 'Success', clean_private_metadata(file_path)
+    except Exception as e:
+        return False, str(e), None
+
 def make_sse(status_msg, done=False):
     data = {"status": status_msg}
     if done:
         data["done"] = True
     return "data: " + json.dumps(data) + "\n\n"
 
-def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=False):
+def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=False, privacy_only=False):
     """Create a separate output per source; never modify selected originals."""
     from media_safety import contained_path, safe_media_name
     output_dir = os.path.realpath(output_dir)
@@ -232,7 +240,8 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
             with open(source, 'rb') as f:
                 for chunk in iter(lambda: f.read(1024 * 1024), b''):
                     digest.update(chunk)
-            key = f'v2:{ext}:{bool(inject_exif)}:{digest.hexdigest()}'
+            mode = 'privacy1' if privacy_only else bool(inject_exif)
+            key = f'v2:{ext}:{mode}:{digest.hexdigest()}'
             with _registry_lock:
                 previous = read_registry().get(key)
             if isinstance(previous, str):
@@ -241,8 +250,12 @@ def run_batch_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=Fals
                     skipped += 1
                     yield make_sse('Already processed; existing output: ' + previous)
                     continue
-            shutil.copy2(source, target)
-            if ext in IMAGE_EXTENSIONS:
+            shutil.copyfile(source, target) if privacy_only else shutil.copy2(source, target)
+            if privacy_only:
+                ok, message, label = clean_private(target)
+                if label:
+                    yield make_sse(f'{name}: kept its AI label or Content Credentials link.')
+            elif ext in IMAGE_EXTENSIONS:
                 ok, message = clean_photo(target, inject_exif)
             else:
                 ok, message = clean_video(target, inject_exif=inject_exif)

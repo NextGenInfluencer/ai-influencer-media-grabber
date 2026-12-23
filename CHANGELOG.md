@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+- **Privacy-only mode for the Metadata Cleaner (`privacy_clean.py`, `cleaner.py`, `app_local.py`, `templates/index.html`):** removes location, device, author, date and editing-history metadata without re-encoding, and keeps AI labels and Content Credentials. Supports HEIC photos and animated images. The original clean is still available as a separate choice.
+- **Metadata Cleaner fixes:** uploaded working copies, which still held private metadata, are deleted after each run; unsupported files are reported; extra audio tracks, palette transparency and 16-bit grayscale levels survive the original clean.
+
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**
   - Added `ig_gallery_dl.py` (`patch_gallery_dl_instagram`) to normalize missing `mp4` extensions on modern extensionless Instagram `o1/v/t2/f2/...` Reel CDN URLs, use GraphQL `user_reels()` payloads (`video_versions` / `video_dash_manifest`) directly without slow/failing per-Reel REST `/v1/media/{id}/info/` fan-out, and isolate non-login per-Reel lookup errors while still failing fast on login walls.
