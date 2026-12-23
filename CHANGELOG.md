@@ -1,10 +1,11 @@
 # Changelog
 
-## [v1.0.2] - Unreleased
+## [v1.0.2] - 2026-12-23
 
 ### Fixed
 - The question after closing the window now comes right away, not a second or two later.
 - Clicking the icon next to the clock more than once, or double-clicking the shortcut, no longer opens several windows. An open window comes to the front, and a window that is still starting is waited for.
+- The list of sites says **Twitter / X** next to the logo, so it no longer looks like two X's.
 
 ### Added
 - **Cancel** in the question opens the window again on the screen you were on. Pressing Esc or closing the question does the same.
