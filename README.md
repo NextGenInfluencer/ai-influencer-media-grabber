@@ -34,7 +34,9 @@ Paste one link or many. You see each one before you download it.
 2. Keep the playlist's name for the folder, or type your own.
 3. Press **Download**.
 
-The songs are saved in `Music\<name>`, numbered in playlist order, with the title, artist and cover picture in each file. Download the playlist again later and you get only the songs you don't have yet. Private and deleted videos are left out.
+The songs are saved in `Music\<name>`, numbered in playlist order, with the title, artist, album and cover picture in each file. The album is the folder's name. Download the playlist again later and you get only the songs you don't have yet. Private and deleted videos are left out.
+
+A playlist downloaded as video goes to `YouTube\<name>` instead.
 
 If the link is for one video in a playlist, choose **Only this video** or **Whole playlist**.
 
