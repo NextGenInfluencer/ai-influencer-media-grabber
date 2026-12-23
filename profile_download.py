@@ -15,6 +15,7 @@ import yt_dlp
 from yt_dlp.extractor.instagram import _pk_to_id
 
 import download_support as support
+import playlist_music
 from ig_gallery_dl import INSTAGRAM_POST_MARK, LISTED_MARK, TIKTOK_POST_MARK
 from media_safety import MEDIA_EXTENSIONS, safe_media_name
 
@@ -185,6 +186,7 @@ def _list_youtube(url: str, browser, limit: int | None) -> dict:
     if limit:
         options['playlistend'] = limit
     items: dict[str, dict] = {}
+    unavailable = 0
 
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=False) or {}
@@ -200,6 +202,8 @@ def _list_youtube(url: str, browser, limit: int | None) -> dict:
                     pending.append(entry)
                 elif entry.get('ie_key') == 'YoutubeTab':
                     pending.append(ydl.extract_info(entry['url'], download=False) or {})
+                elif entry.get('title') in {'[Private video]', '[Deleted video]'}:
+                    unavailable += 1
                 elif entry.get('id'):
                     thumbnails = entry.get('thumbnails') or [{}]
                     items.setdefault(entry['id'], {
@@ -217,7 +221,8 @@ def _list_youtube(url: str, browser, limit: int | None) -> dict:
     listed = list(items.values())
     return {'platform': 'youtube', 'username': name,
             'title': f'YouTube {"Playlist" if is_playlist else "Channel"}: {name}',
-            'folder': name if is_playlist else None, 'items': listed[:limit] if limit else listed}
+            'folder': name if is_playlist else None, 'total': info.get('playlist_count'), 'unavailable': unavailable,
+            'items': listed[:limit] if limit else listed}
 
 
 def list_collection(url: str, browser=None, report: Callable[[dict], Any] = lambda message: None,
@@ -239,7 +244,10 @@ def preview_collection(url: str, browser=None) -> dict:
     posts = [{key: item[key] for key in ('id', 'url', 'title', 'thumbnail', 'type', 'kind', 'count') if key in item}
              for item in listing['items']]
     tab = support.extract_instagram_profile_tab(url)
+    playlist = {'is_playlist': True, 'total': listing.get('total') or len(posts),
+                'folder_name': playlist_music.suggested_name(url, listing['folder'])} if listing['folder'] else {}
     return {
+        **playlist,
         'is_profile': True,
         'platform': listing['platform'],
         'username': listing['username'],
@@ -290,8 +298,11 @@ def _item_saved(item: dict, names: list[str], only: str | None) -> bool:
 
 
 def expand_collection(url: str, target_dir, browser, report, mode: str = 'all', selected_urls=None,
-                      audio_only: bool = False) -> tuple[list[dict], int]:
-    """Return (jobs still to download, number of posts already in the library)."""
+                      audio_only: bool = False, playlist_folder: str | None = None) -> tuple[list[dict], int]:
+    """Return (jobs still to download, number of posts already in the library).
+
+    A playlist goes into one folder inside ``target_dir``, named ``playlist_folder`` or like the playlist.
+    """
     tab = support.extract_instagram_profile_tab(url)
     if mode == 'all' and tab in {'reels', 'photos'}:
         mode = tab
@@ -307,9 +318,25 @@ def expand_collection(url: str, target_dir, browser, report, mode: str = 'all', 
         only = {'photos': 'photo', 'videos': 'video'}.get(mode)
     if not items:
         raise RuntimeError(f'No matching posts were found for {listing["username"]}')
-    names = saved_media_names(Path(target_dir), audio_only)
-    folder = safe_media_name(listing['folder']) if listing['folder'] else None
-    jobs = [{'url': item['url'], 'folder': folder, 'index': index if folder else None,
-             'post': item.get('post'), 'slides': only, 'creator': listing.get('creator')}
-            for index, item in enumerate(items, 1) if not _item_saved(item, names, only)]
+    if listing.get('unavailable'):
+        report({'status': f"{listing['unavailable']} private or deleted video(s) left out"})
+    common = {'slides': only, 'creator': listing.get('creator')}
+    if not listing['folder']:
+        names = saved_media_names(Path(target_dir), audio_only)
+        jobs = [{'url': item['url'], 'folder': None, 'index': None, 'post': item.get('post'), **common}
+                for item in items if not _item_saved(item, names, only)]
+        return jobs, len(items) - len(jobs)
+
+    folder = playlist_music.folder_name(playlist_folder or listing['folder'])
+    if audio_only:
+        # Look where this playlist went before too, also when it was called something else or saved by an older version.
+        saved = playlist_music.saved_song_ids({str(Path(target_dir) / folder), *playlist_music.used_folders(url), str(
+            Path(target_dir).parent / 'YouTube' / safe_media_name(listing['folder']))})
+    else:
+        names = saved_media_names(Path(target_dir), False)
+        saved = {item['id'] for item in items if _is_saved(names, item['id'])}
+    positions = {item['id']: number for number, item in enumerate(listing['items'], 1)}
+    total = max(listing.get('total') or 0, len(listing['items']))
+    jobs = [{'url': item['url'], 'folder': folder, 'index': positions.get(item['id'], number), 'total': total, 'playlist': url, **common}
+            for number, item in enumerate(items, 1) if item['id'] not in saved]
     return jobs, len(items) - len(jobs)
