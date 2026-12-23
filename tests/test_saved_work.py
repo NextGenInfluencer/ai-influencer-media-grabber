@@ -77,6 +77,7 @@ class NamingTests(unittest.TestCase):
                 ('AI Cleaned', 'Original Backups/1/a.jpg', ('export', saved_work.ORIGINALS)),
                 ('Caption Projects', 'abc/captioned_1.mp4', ('export', 'Captions Studio')),
                 ('Caption Projects', 'abc/original.mp4', None),
+                ('Motion Outputs', 'a.mp4', ('export', 'Motion Outputs')),
                 ('Stock Media', 'a.mp4', ('stock', 'Stock Media'))):
             with self.subTest(path=path):
                 self.assertEqual(saved_work.classify(folder, path), expected)

@@ -33,6 +33,9 @@ EXPORT_FOLDERS = {
 # Folders used for the same purpose before version 5.4.
 LEGACY_EXPORT_FOLDERS = {'Conversions': 'tools', 'AI Cleaned': 'cleaned', 'References': 'frames'}
 ORIGINALS = 'Originals before cleaning'
+# Results of tools that were removed; the files stay and still belong to the user's own work.
+REMOVED_TOOL_FOLDERS = frozenset({'AI Studio', 'Characters', 'Driving References', 'Motion Outputs',
+                                  'Storyboard Images', 'Storyboard Videos'})
 PROJECTS = 'Caption Projects'
 STOCK = 'Stock Media'
 POST_TYPES = {'Reels': 'reel', 'Photos': 'photo', 'Carousels': 'carousel'}
@@ -178,6 +181,8 @@ def classify(folder, relative_path):
         return 'export', ORIGINALS  # Kept by earlier versions; these were never cleaned.
     if folder in LEGACY_EXPORT_FOLDERS:
         return 'export', EXPORT_FOLDERS[LEGACY_EXPORT_FOLDERS[folder]]
+    if folder in REMOVED_TOOL_FOLDERS:
+        return 'export', folder
     if folder == STOCK:
         return 'stock', STOCK
     if is_first_frame(name):

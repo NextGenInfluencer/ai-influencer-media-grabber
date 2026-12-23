@@ -26,6 +26,7 @@
     <script src="/static/vendor/tailwind-3.4.17.js"></script>
     <link href="/static/vendor/css/fontawesome-6.4.0.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/app_shell.css?v=5.3.0">
+    <link rel="stylesheet" href="/static/library.css?v=1">
     <link rel="stylesheet" href="/static/ai_setup.css?v=5.0">
     <script src="/static/app_shell.js?v=5.1.1" defer></script>
     <script src="/static/ai_setup.js?v=5.0" defer></script>
@@ -239,13 +240,9 @@
                     <i class="fa-solid fa-shield-halved"></i>
                     <span class="rail-label">Metadata Cleaner</span>
                 </button>
-                <button id="tab-gallery" type="button" onclick="switchTab('gallery')" class="rail-item" title="Downloaded Media Library">
+                <button id="tab-gallery" type="button" onclick="switchTab('gallery')" class="rail-item" title="Find everything you saved">
                     <i class="fa-solid fa-photo-film"></i>
-                    <span class="rail-label">Gallery</span>
-                </button>
-                <button id="tab-history" type="button" onclick="switchTab('history')" class="rail-item" title="Download History">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                    <span class="rail-label">History</span>
+                    <span class="rail-label">Library</span>
                 </button>
             </div>
 
@@ -1085,43 +1082,9 @@ https://www.youtube.com/watch?v=..."></textarea>
                 </form>
             </div>
 
-            <!-- SECTION 4: GALLERY -->
-            <div id="section-gallery" class="hidden flex-1 overflow-y-auto space-y-4">
-                <div class="sticky top-0 bg-[#0c0c0e]/95 backdrop-blur-xl z-10 py-2.5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center space-x-2">
-                        <button id="galleryFavoritesBtn" onclick="toggleFavoritesFilter()" class="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 text-[11px] font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-sm" title="Show only liked / favorited media">
-                            <i id="galleryFavoritesIcon" class="fa-regular fa-heart text-rose-400 text-xs"></i>
-                            <span id="galleryFavoritesCount">Liked (0)</span>
-                        </button>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <input type="text" id="gallerySearch" placeholder="Search downloads..." class="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-pink-500 w-48" oninput="loadGallery()">
-                        <select id="galleryFilter" class="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none cursor-pointer" onchange="loadGallery()">
-                            <option value="All">All Downloads</option>
-                            <option value="Favorites">❤️ Liked Only</option>
-                            <option value="Instagram">Instagram</option>
-                            <option value="TikTok">TikTok</option>
-                            <option value="YouTube">YouTube</option>
-                            <option value="Twitter">Twitter</option>
-                            <option value="Conversions">Conversions / Edits</option>
-                            <option value="AI Cleaned">AI Cleaned</option>
-                            <option value="Other">Other</option>
-                        </select>
-                    </div>
-                </div>
-                <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 p-1"></div>
-            </div>
-
-            <!-- SECTION 5: HISTORY -->
-            <div id="section-history" class="hidden flex-1 overflow-y-auto space-y-4">
-                <div class="sticky top-0 bg-[#0c0c0e] z-10 py-2 border-b border-zinc-800 flex items-center justify-between">
-                    <span class="text-xs font-bold text-zinc-300 uppercase tracking-wider">Download History</span>
-                    <div class="flex items-center space-x-2">
-                        <input type="text" id="historySearch" placeholder="Search title or url..." class="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white focus:outline-none focus:border-pink-500 w-48" oninput="loadHistory()">
-                        <button onclick="clearHistory()" class="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-bold uppercase tracking-wider transition">Clear All</button>
-                    </div>
-                </div>
-                <div id="historyList" class="flex flex-col space-y-2 pb-4"></div>
+            <!-- SECTION 4: LIBRARY (filled by static/library.js) -->
+            <div id="section-gallery" class="hidden flex-1 overflow-y-auto">
+                <div id="libraryRoot" class="lib-root"></div>
             </div>
 
             <!-- SECTION 6: SETTINGS -->
@@ -1194,7 +1157,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                         </div>
                         <div class="pt-3 border-t border-white/[0.06] text-[10px] text-zinc-400 space-y-2 text-left">
                             <div class="flex items-center justify-between"><span class="text-zinc-500">Default Save Path:</span><span class="font-mono text-zinc-300">Documents/Media Grabber</span></div>
-                            <div class="flex items-center justify-between"><span class="text-zinc-500">Cleaned Directory:</span><span class="font-mono text-emerald-400">AI Cleaned/</span></div>
+                            <div class="flex items-center justify-between"><span class="text-zinc-500">Made in the app:</span><span class="font-mono text-emerald-400">Exports/</span></div>
                         </div>
                     </div>
                 </div>
@@ -1276,80 +1239,6 @@ https://www.youtube.com/watch?v=..."></textarea>
     </div>
 
     <!-- Media Preview Lightbox Modal -->
-    <div id="mediaPreviewModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.85); backdrop-filter:blur(24px); align-items:center; justify-content:center; flex-direction:column;" onclick="closeMediaPreview()">
-        <div class="relative w-full max-w-5xl max-h-[92vh] flex flex-col bg-[#101116]/95 border border-white/10 rounded-2xl shadow-2xl overflow-hidden m-4 backdrop-blur-2xl" onclick="event.stopPropagation()">
-            <!-- Modal Header -->
-            <div class="flex items-center justify-between px-5 py-3 border-b border-white/[0.08] bg-white/[0.02]">
-                <div class="flex items-center space-x-3 overflow-hidden pr-3">
-                    <span id="previewModalBadge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-400 border border-blue-500/25 shrink-0">Video</span>
-                    <span id="previewModalTitle" class="text-sm font-semibold text-zinc-100 truncate" title="">File Name</span>
-                    <span id="previewModalMeta" class="text-[11px] text-zinc-500 shrink-0"></span>
-                </div>
-                <div class="flex items-center space-x-2 shrink-0">
-                    <button id="previewModalCloseBtn" onclick="closeMediaPreview()" class="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-400 hover:text-white flex items-center justify-center transition" title="Close (Esc)">
-                        <i class="fa-solid fa-xmark text-sm"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Media Container -->
-            <div class="relative flex-1 bg-black/90 flex items-center justify-center p-2 min-h-[300px] max-h-[70vh] overflow-hidden select-none">
-                <!-- Video Viewer -->
-                <video id="previewModalVideo" controls autoplay playsinline class="max-h-[68vh] max-w-full rounded object-contain shadow-2xl" style="display:none;"></video>
-                <!-- Image Viewer -->
-                <img id="previewModalImage" class="max-h-[68vh] max-w-full object-contain rounded shadow-2xl" style="display:none;" />
-                <!-- Audio Viewer -->
-                <div id="previewModalAudioContainer" class="flex flex-col items-center justify-center p-8 space-y-4 w-full max-w-md" style="display:none;">
-                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-500/20 to-purple-500/20 border border-blue-500/30 flex items-center justify-center shadow-lg">
-                        <i class="fa-solid fa-music text-3xl text-blue-400 animate-pulse"></i>
-                    </div>
-                    <span id="previewModalAudioName" class="text-sm font-bold text-zinc-200 text-center break-all"></span>
-                    <audio id="previewModalAudio" controls class="w-full mt-2"></audio>
-                </div>
-
-                <!-- Nav Buttons on Modal -->
-                <button id="previewModalPrevBtn" onclick="navigateMediaPreview(-1)" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-[#0071e3] text-white flex items-center justify-center backdrop-blur transition border border-white/10 shadow-lg" title="Previous (Left Arrow)">
-                    <i class="fa-solid fa-chevron-left text-sm"></i>
-                </button>
-                <button id="previewModalNextBtn" onclick="navigateMediaPreview(1)" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-[#0071e3] text-white flex items-center justify-center backdrop-blur transition border border-white/10 shadow-lg" title="Next (Right Arrow)">
-                    <i class="fa-solid fa-chevron-right text-sm"></i>
-                </button>
-            </div>
-
-            <!-- Modal Footer Toolbar -->
-            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.08] bg-[#0c0d12]">
-                <div class="flex items-center space-x-2 text-[11px] text-zinc-400 font-mono truncate max-w-md" id="previewModalPath">
-                    <!-- Path display -->
-                </div>
-                <div class="flex items-center space-x-2">
-                    <button id="previewModalLikeBtn" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-rose-500/20 text-zinc-200 border border-zinc-800 hover:border-rose-500/40 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Favorite / Like this file">
-                        <i id="previewModalLikeIcon" class="fa-regular fa-heart text-rose-400"></i>
-                        <span id="previewModalLikeText">Like</span>
-                    </button>
-                    <button id="previewModalFolderBtn" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 hover:border-zinc-700 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Open Enclosing Folder in Explorer">
-                        <i class="fa-solid fa-folder-open text-pink-500"></i>
-                        <span>Folder</span>
-                    </button>
-                    <button id="previewModalOpenFileBtn" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 hover:border-zinc-700 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Open in Windows Default Player">
-                        <i class="fa-solid fa-arrow-up-right-from-square text-cyan-400"></i>
-                        <span>Open File</span>
-                    </button>
-                    <button id="previewModalSnapBtn" onclick="grabPreviewFrame()" class="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs font-bold transition flex items-center space-x-1.5 shadow" title="Save this frame as an image (S)">
-                        <i class="fa-solid fa-camera text-purple-400"></i>
-                        <span>Grab Frame</span>
-                    </button>
-                    <button id="previewModalPostBtn" class="px-3 py-1.5 rounded-lg bg-pink-600/90 hover:bg-pink-500 text-white text-xs font-bold transition flex items-center space-x-1.5 shadow" style="display:none;" title="Visit Source Post">
-                        <i class="fa-solid fa-globe"></i>
-                        <span>Visit Post</span>
-                    </button>
-                    <button id="previewModalDeleteBtn" class="w-8 h-8 rounded-lg bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white flex items-center justify-center transition" title="Delete File">
-                        <i class="fa-solid fa-trash text-xs"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Instagram Profile Post Picker Modal -->
     <div id="profilePostPickerModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.85); backdrop-filter:blur(24px); align-items:center; justify-content:center; flex-direction:column;" onclick="closeProfilePostPicker()">
         <div class="relative w-full max-w-4xl max-h-[88vh] flex flex-col bg-[#101116]/98 border border-white/10 rounded-2xl shadow-2xl overflow-hidden m-4 backdrop-blur-2xl" onclick="event.stopPropagation()">
@@ -1383,6 +1272,7 @@ https://www.youtube.com/watch?v=..."></textarea>
     </div>
 
     <script src="{{ url_for('static', filename='media_stream.js') }}"></script>
+    <script src="/static/library.js?v=1"></script>
     <!-- Scripts -->
     <script>
         // ─── Browser Modal State ───
@@ -1560,12 +1450,16 @@ https://www.youtube.com/watch?v=..."></textarea>
             downloader: ['Downloader', 'Paste social URLs for clean local downloads & creator prep'],
             converter: ['Media Tools', 'Trim, crop 9:16 with CPU face tracking, audio extract & export'],
             cleaner: ['Metadata Cleaner', 'Purge invisible SynthID, C2PA & platform tracking payloads locally'],
-            gallery: ['Gallery', 'Browse, preview & organize downloaded media on disk'],
-            history: ['History', 'Recent downloads and source URL archive'],
+            gallery: ['Library', 'Everything you downloaded or made, and where it is saved'],
             settings: ['Settings', 'Download tools, subtitles & translation, storage'],
         };
 
         function switchTab(tab) {
+            // History is a view of Library; old #history links still open it.
+            if (tab === 'history') {
+                window.showLibraryView?.('history');
+                tab = 'gallery';
+            }
             const targetTab = Object.prototype.hasOwnProperty.call(WORKSPACE_TAB_META, tab) ? tab : 'downloader';
             Object.keys(WORKSPACE_TAB_META).forEach(t => {
                 const isTab = t === targetTab;
@@ -1595,641 +1489,10 @@ https://www.youtube.com/watch?v=..."></textarea>
                 history.replaceState(null, '', '#' + targetTab);
             }
 
-            if (targetTab === 'gallery') loadGallery();
-            if (targetTab === 'history') loadHistory();
+            if (targetTab === 'gallery') window.loadGallery?.();
         }
         window.switchTab = switchTab;
         
-        function formatBytes(bytes, decimals = 2) {
-            if (!+bytes) return '0 Bytes';
-            const k = 1024;
-            const dm = decimals < 0 ? 0 : decimals;
-            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-        }
-
-        window.currentGalleryItems = [];
-        window.currentPreviewIndex = -1;
-
-        function openMediaPreview(index) {
-            if (!window.currentGalleryItems || !window.currentGalleryItems[index]) return;
-            window.currentPreviewIndex = index;
-            const item = window.currentGalleryItems[index];
-            const modal = document.getElementById('mediaPreviewModal');
-            if (!modal) return;
-
-            const url = item.url || '/api/media/' + item.path.split('/').map(encodeURIComponent).join('/');
-            
-            // Set header info
-            const badge = document.getElementById('previewModalBadge');
-            badge.textContent = item.folder || item.type.toUpperCase();
-            
-            const title = document.getElementById('previewModalTitle');
-            title.textContent = item.name;
-            title.title = item.name;
-            
-            const meta = document.getElementById('previewModalMeta');
-            const dateStr = item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : '';
-            meta.textContent = `${formatBytes(item.size)}${dateStr ? ' • ' + dateStr : ''}`;
-
-            const pathEl = document.getElementById('previewModalPath');
-            pathEl.textContent = item.full_path || '';
-            pathEl.title = item.full_path || '';
-
-            // Media viewers
-            const vid = document.getElementById('previewModalVideo');
-            const img = document.getElementById('previewModalImage');
-            const audioCont = document.getElementById('previewModalAudioContainer');
-            const aud = document.getElementById('previewModalAudio');
-
-            vid.style.display = 'none';
-            img.style.display = 'none';
-            audioCont.style.display = 'none';
-
-            vid.pause();
-            aud.pause();
-            vid.src = '';
-            aud.src = '';
-
-            if (item.type === 'video') {
-                vid.src = url;
-                vid.style.display = 'block';
-                vid.load();
-                vid.play().catch(() => {});
-            } else if (item.type === 'image') {
-                img.src = url;
-                img.style.display = 'block';
-            } else {
-                document.getElementById('previewModalAudioName').textContent = item.name;
-                aud.src = url;
-                audioCont.style.display = 'flex';
-                aud.load();
-                aud.play().catch(() => {});
-            }
- 
-            // Buttons
-            const modalLikeBtn = document.getElementById('previewModalLikeBtn');
-            const modalLikeIcon = document.getElementById('previewModalLikeIcon');
-            const modalLikeText = document.getElementById('previewModalLikeText');
-
-            function updateModalLikeUI(isLiked) {
-                if (!modalLikeBtn) return;
-                if (isLiked) {
-                    modalLikeBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/30 text-xs font-bold transition flex items-center space-x-1.5 shadow';
-                    if (modalLikeIcon) modalLikeIcon.className = 'fa-solid fa-heart text-rose-400';
-                    if (modalLikeText) modalLikeText.textContent = 'Liked';
-                    modalLikeBtn.title = 'Unlike (Remove from Liked)';
-                } else {
-                    modalLikeBtn.className = 'px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-rose-500/20 text-zinc-200 hover:text-rose-400 border border-zinc-800 hover:border-rose-500/40 text-xs font-bold transition flex items-center space-x-1.5 shadow';
-                    if (modalLikeIcon) modalLikeIcon.className = 'fa-regular fa-heart text-rose-400';
-                    if (modalLikeText) modalLikeText.textContent = 'Like';
-                    modalLikeBtn.title = 'Like (Save to Liked)';
-                }
-            }
-            updateModalLikeUI(!!item.liked);
-
-            if (modalLikeBtn) {
-                modalLikeBtn.onclick = async (e) => {
-                    e.stopPropagation();
-                    const nextState = !item.liked;
-                    item.liked = nextState;
-                    updateModalLikeUI(nextState);
-                    await toggleGalleryLike(item.full_path, nextState);
-                };
-            }
-
-            document.getElementById('previewModalFolderBtn').onclick = (e) => {
-                e.stopPropagation();
-                openFolder(item.full_path);
-            };
-
-            document.getElementById('previewModalOpenFileBtn').onclick = (e) => {
-                e.stopPropagation();
-                openFile(item.full_path);
-            };
-
-            const postBtn = document.getElementById('previewModalPostBtn');
-            if (item.source_url) {
-                postBtn.style.display = 'flex';
-                postBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    window.open(item.source_url, '_blank');
-                };
-            } else {
-                postBtn.style.display = 'none';
-            }
-
-            document.getElementById('previewModalDeleteBtn').onclick = async (e) => {
-                e.stopPropagation();
-                if (await deleteGalleryItem(item.full_path)) {
-                    closeMediaPreview();
-                }
-            };
-
-            modal.style.display = 'flex';
-        }
-
-        function closeMediaPreview() {
-            const modal = document.getElementById('mediaPreviewModal');
-            if (modal) modal.style.display = 'none';
-            const vid = document.getElementById('previewModalVideo');
-            const aud = document.getElementById('previewModalAudio');
-            if (vid) { vid.pause(); vid.src = ''; }
-            if (aud) { aud.pause(); aud.src = ''; }
-        }
-
-        function navigateMediaPreview(direction) {
-            if (!window.currentGalleryItems || window.currentGalleryItems.length === 0) return;
-            let next = window.currentPreviewIndex + direction;
-            if (next < 0) next = window.currentGalleryItems.length - 1;
-            if (next >= window.currentGalleryItems.length) next = 0;
-            openMediaPreview(next);
-        }
-
-        window.addEventListener('keydown', (e) => {
-            const modal = document.getElementById('mediaPreviewModal');
-            if (modal && modal.style.display === 'flex') {
-                if (e.key === 'Escape') closeMediaPreview();
-                else if (e.key === 'ArrowLeft') navigateMediaPreview(-1);
-                else if (e.key === 'ArrowRight') navigateMediaPreview(1);
-            }
-        });
-
-        async function openFile(path) {
-            if (!path) return;
-            try {
-                const res = await fetch('/api/open_file', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path: path })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    showToast('Open File', 'Opening file in default application');
-                } else {
-                    showToast('Open File Error', data.error || 'Failed to open file');
-                }
-            } catch (e) {
-                console.error("Failed to open file", e);
-                showToast('Open File Error', e.message);
-            }
-        }
-
-        async function grabPreviewFrame() {
-            const item = window.currentGalleryItems?.[window.currentPreviewIndex];
-            const video = document.getElementById('previewModalVideo');
-            if (!item || item.type !== 'video') {
-                showToast('Grab Frame', 'Open a video first, then grab a frame.');
-                return;
-            }
-            try {
-                const res = await fetch('/api/grab_frame', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path: item.full_path, timestamp: video?.currentTime || 0 })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'The frame could not be saved.');
-                showToast('Frame saved', data.path);
-            } catch (e) {
-                showToast('Grab Frame', e.message);
-            }
-        }
-
-        function toggleFavoritesFilter() {
-            const select = document.getElementById('galleryFilter');
-            if (!select) return;
-            if (select.value === 'Favorites') {
-                select.value = 'All';
-            } else {
-                select.value = 'Favorites';
-            }
-            loadGallery();
-        }
-
-        async function toggleGalleryLike(path, wantLiked) {
-            if (!path) return;
-            try {
-                if (window.currentGalleryItems) {
-                    const it = window.currentGalleryItems.find(x => (x.full_path || '') === path);
-                    if (it) it.liked = wantLiked;
-                }
-                const res = await fetch('/api/gallery/like', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path, liked: wantLiked })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    showToast(data.liked ? 'Added to Liked' : 'Removed from Liked', data.liked ? 'Saved to quick access favorites' : 'Removed from favorites');
-                    loadGallery();
-                }
-            } catch (err) {
-                console.error("Toggle like failed:", err);
-            }
-        }
-
-        async function loadGallery() {
-            const filter = document.getElementById('galleryFilter')?.value || 'All';
-            const query = (document.getElementById('gallerySearch')?.value || '').toLowerCase();
-            const grid = document.getElementById('galleryGrid');
-            if (!grid) return;
-            
-            // Sync Quick Filter pill button styling
-            const favBtn = document.getElementById('galleryFavoritesBtn');
-            const favIcon = document.getElementById('galleryFavoritesIcon');
-            if (favBtn) {
-                if (filter === 'Favorites') {
-                    favBtn.className = 'px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 font-bold text-[11px] transition flex items-center space-x-1.5 cursor-pointer shadow-[0_0_12px_rgba(244,63,94,0.25)]';
-                    if (favIcon) favIcon.className = 'fa-solid fa-heart text-rose-400 text-xs';
-                } else {
-                    favBtn.className = 'px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-rose-400 text-[11px] font-medium transition flex items-center space-x-1.5 cursor-pointer shadow-sm';
-                    if (favIcon) favIcon.className = 'fa-regular fa-heart text-rose-400 text-xs';
-                }
-            }
-
-            try {
-                const res = await fetch('/api/gallery');
-                const data = await res.json();
-                
-                const totalLiked = data.filter(item => item.liked).length;
-
-                const countEl = document.getElementById('galleryFavoritesCount');
-
-                if (countEl) countEl.textContent = `Liked (${totalLiked})`;
-
-                const filtered = data.filter(item => {
-                    if (filter === 'Favorites') {
-                        if (!item.liked) return false;
-                    } else {
-                        if (filter !== 'All' && item.folder !== filter) return false;
-                    }
-                    if (query && !item.name.toLowerCase().includes(query)) return false;
-                    return true;
-                });
-                
-                window.currentGalleryItems = filtered;
-                grid.innerHTML = '';
-                
-                if (filtered.length === 0) {
-                    if (filter === 'Favorites') {
-                        grid.innerHTML = `
-                            <div class="col-span-full py-14 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-gradient-to-b from-rose-500/10 via-zinc-900/40 to-transparent border border-rose-500/20 my-2 shadow-xl backdrop-blur-xl">
-                                <div class="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-inner">
-                                    <i class="fa-regular fa-heart text-2xl"></i>
-                                </div>
-                                <div class="max-w-md space-y-1">
-                                    <h4 class="text-sm font-bold text-zinc-200">No Liked Media Yet</h4>
-                                    <p class="text-xs text-zinc-400 leading-relaxed">Click the heart icon on any video or photo card in the gallery to pin it here for instant 1-click access.</p>
-                                </div>
-                                <button type="button" onclick="document.getElementById('galleryFilter').value='All'; loadGallery();" class="mt-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold transition cursor-pointer shadow-md">
-                                    View All Gallery Media
-                                </button>
-                            </div>
-                        `;
-                    } else if (query) {
-                        grid.innerHTML = `
-                            <div class="col-span-full py-12 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-[#080809] border border-zinc-800/80 my-2">
-                                <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500">
-                                    <i class="fa-solid fa-magnifying-glass text-lg"></i>
-                                </div>
-                                <h4 class="text-xs font-bold text-zinc-300">No media matches "${escapeHtml(query)}"</h4>
-                                <button type="button" onclick="document.getElementById('gallerySearch').value=''; loadGallery();" class="text-xs text-pink-400 hover:text-pink-300 hover:underline">Clear Search Filter</button>
-                            </div>
-                        `;
-                    } else {
-                        grid.innerHTML = `
-                            <div class="col-span-full py-14 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-gradient-to-b from-white/[0.04] via-zinc-900/40 to-transparent border border-white/10 my-2 shadow-2xl backdrop-blur-xl">
-                                <div class="w-14 h-14 rounded-2xl bg-zinc-900/90 border border-white/10 flex items-center justify-center text-pink-400 shadow-inner">
-                                    <i class="fa-solid fa-photo-film text-2xl"></i>
-                                </div>
-                                <div class="max-w-md space-y-1">
-                                    <h4 class="text-sm font-bold text-zinc-200">Output Gallery is Empty</h4>
-                                    <p class="text-xs text-zinc-400 leading-relaxed">Download references from TikTok, YouTube, Instagram, or process clips in the Media Editor to view and inspect them here.</p>
-                                </div>
-                                <div class="flex items-center space-x-3 pt-2">
-                                    <button type="button" onclick="switchTab('downloader')" class="px-4 py-2 rounded-xl apple-btn-primary text-xs font-semibold shadow-lg shadow-blue-500/25 transition flex items-center space-x-1.5 cursor-pointer">
-                                        <i class="fa-solid fa-cloud-arrow-down text-xs"></i>
-                                        <span>Start a Download</span>
-                                    </button>
-                                    <button type="button" onclick="openCurrentFolder('path')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-zinc-200 text-xs font-semibold transition flex items-center space-x-1.5 cursor-pointer">
-                                        <i class="fa-regular fa-folder-open text-xs"></i>
-                                        <span>Open Folder</span>
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }
-                    return;
-                }
-                
-                filtered.forEach((item, index) => {
-                    const url = item.url || '/api/media/' + item.path.split('/').map(encodeURIComponent).join('/');
-                    const safePath = item.full_path || '';
-                    
-                    const el = document.createElement('div');
-                    el.className = 'group relative aspect-[9/16] rounded-xl overflow-hidden border border-zinc-800 bg-[#070709] hover:border-pink-500/50 transition cursor-pointer select-none shadow-lg';
-                    
-                    // Card Media
-                    if (item.type === 'video') {
-                        el.innerHTML = `
-                            <video src="${escapeHtml(url)}#t=0.5" class="w-full h-full object-cover pointer-events-none" preload="metadata" muted playsinline></video>
-                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-[4] transition-transform duration-200 group-hover:scale-110">
-                                <div class="w-11 h-11 rounded-full bg-black/60 backdrop-blur border border-white/20 flex items-center justify-center text-white shadow-xl">
-                                    <i class="fa-solid fa-play text-xs ml-0.5"></i>
-                                </div>
-                            </div>
-                        `;
-                    } else if (item.type === 'image') {
-                        el.innerHTML = `<img src="${escapeHtml(url)}" class="w-full h-full object-cover pointer-events-none transition-transform duration-200 group-hover:scale-105" loading="lazy" />`;
-                    } else {
-                        el.innerHTML = `
-                            <div class="w-full h-full flex flex-col items-center justify-center text-xs text-zinc-400 p-4 text-center bg-zinc-900 pointer-events-none">
-                                <i class="fa-solid fa-music text-3xl text-pink-500 mb-2"></i>
-                                <span class="truncate w-full font-bold text-zinc-300 audio-name"></span>
-                            </div>
-                        `;
-                        el.querySelector('.audio-name').textContent = item.name;
-                    }
-
-                    // Pinned heart badge on card if liked (visible without hover)
-                    if (item.liked) {
-                        const pinnedHeart = document.createElement('div');
-                        pinnedHeart.className = 'absolute top-2 right-2 z-[6] w-6 h-6 rounded-full bg-rose-600/90 shadow-md flex items-center justify-center text-white text-[10px] pointer-events-none drop-shadow group-hover:opacity-0 transition-opacity';
-                        pinnedHeart.innerHTML = '<i class="fa-solid fa-heart"></i>';
-                        el.appendChild(pinnedHeart);
-                    }
-                    
-                    // Overlay Container
-                    const overlay = document.createElement('div');
-                    overlay.className = 'absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-2.5 z-10';
-                    
-                    // Top Bar
-                    const topBar = document.createElement('div');
-                    topBar.className = 'flex items-center justify-between';
-                    
-                    const sizeBadge = document.createElement('span');
-                    sizeBadge.className = 'bg-black/80 text-white text-[9px] px-1.5 py-0.5 rounded font-bold border border-white/10';
-                    sizeBadge.textContent = formatBytes(item.size);
-                    topBar.appendChild(sizeBadge);
-                    
-                    if (item.uploader) {
-                        const authorBadge = document.createElement('span');
-                        authorBadge.className = 'bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold truncate max-w-[100px]';
-                        authorBadge.textContent = `@${item.uploader}`;
-                        authorBadge.title = `Influencer: @${item.uploader}`;
-                        topBar.appendChild(authorBadge);
-                    } else if (item.folder) {
-                        const folderBadge = document.createElement('span');
-                        folderBadge.className = 'bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] px-1.5 py-0.5 rounded font-bold';
-                        folderBadge.textContent = item.folder;
-                        topBar.appendChild(folderBadge);
-                    }
-                    
-                    const actionBtns = document.createElement('div');
-                    actionBtns.className = 'flex items-center space-x-1.5';
-
-                    const likeBtn = document.createElement('button');
-                    likeBtn.className = `w-7 h-7 rounded ${item.liked ? 'bg-rose-500 text-white shadow-[0_0_10px_rgba(244,63,94,0.6)]' : 'bg-black/80 hover:bg-rose-500/30 text-zinc-300 hover:text-rose-400 border border-white/10'} flex items-center justify-center transition shadow-lg`;
-                    likeBtn.innerHTML = item.liked ? '<i class="fa-solid fa-heart text-[10px]"></i>' : '<i class="fa-regular fa-heart text-[10px]"></i>';
-                    likeBtn.title = item.liked ? 'Unlike (Remove from Liked)' : 'Like (Add to Liked)';
-                    likeBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        toggleGalleryLike(safePath, !item.liked);
-                    };
-                    actionBtns.appendChild(likeBtn);
-
-                    const delBtn = document.createElement('button');
-                    delBtn.className = 'w-7 h-7 rounded bg-red-500/80 hover:bg-red-500 text-white flex items-center justify-center transition shadow-lg';
-                    delBtn.innerHTML = '<i class="fa-solid fa-trash text-[10px]"></i>';
-                    delBtn.title = 'Delete File';
-                    delBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        deleteGalleryItem(safePath);
-                    };
-                    actionBtns.appendChild(delBtn);
-                    topBar.appendChild(actionBtns);
-                    overlay.appendChild(topBar);
-
-                    // Center Preview Button
-                    const centerDiv = document.createElement('div');
-                    centerDiv.className = 'flex items-center justify-center';
-                    const previewBtn = document.createElement('button');
-                    previewBtn.className = 'px-3 py-1.5 rounded-lg bg-pink-600/90 hover:bg-pink-500 text-white text-xs font-bold shadow-xl flex items-center space-x-1.5 transition transform hover:scale-105 backdrop-blur';
-                    previewBtn.innerHTML = '<i class="fa-solid fa-expand text-[10px]"></i> <span>Preview</span>';
-                    previewBtn.title = 'Open Fullscreen Preview';
-                    previewBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        openMediaPreview(index);
-                    };
-                    centerDiv.appendChild(previewBtn);
-                    overlay.appendChild(centerDiv);
-                    
-                    // Bottom Section
-                    const bottomContainer = document.createElement('div');
-                    bottomContainer.className = 'space-y-1.5';
-                    
-                    // Filename Label
-                    const label = document.createElement('div');
-                    label.className = 'text-[10px] text-white truncate font-medium bg-black/60 px-1.5 py-0.5 rounded';
-                    label.textContent = item.name;
-                    label.title = item.name;
-                    bottomContainer.appendChild(label);
-                    
-                    // Action Buttons Row
-                    const bottomBar = document.createElement('div');
-                    bottomBar.className = 'flex items-center space-x-1.5';
-                    
-                    const folderBtn = document.createElement('button');
-                    folderBtn.className = 'flex-1 py-1.5 bg-zinc-900/90 hover:bg-zinc-800 text-white rounded text-[10px] font-bold uppercase tracking-wider transition shadow-lg backdrop-blur flex items-center justify-center space-x-1 border border-zinc-800/80';
-                    folderBtn.innerHTML = '<i class="fa-solid fa-folder-open text-pink-500"></i> <span>Folder</span>';
-                    folderBtn.title = 'Open enclosing folder in Windows Explorer';
-                    folderBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        openFolder(safePath);
-                    };
-                    bottomBar.appendChild(folderBtn);
-                    
-                    if (item.source_url) {
-                        const postBtn = document.createElement('button');
-                        postBtn.className = 'flex-1 py-1.5 bg-pink-600/90 hover:bg-pink-500 text-white rounded text-[10px] font-bold uppercase tracking-wider transition shadow-lg backdrop-blur flex items-center justify-center space-x-1';
-                        postBtn.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square"></i> <span>Post</span>';
-                        postBtn.title = `Source: ${item.source_url}`;
-                        postBtn.onclick = (e) => {
-                            e.stopPropagation();
-                            window.open(item.source_url, '_blank');
-                        };
-                        bottomBar.appendChild(postBtn);
-                    }
-                    
-                    bottomContainer.appendChild(bottomBar);
-                    overlay.appendChild(bottomContainer);
-                    el.appendChild(overlay);
-                    
-                    // Click on whole card opens preview modal
-                    el.onclick = () => openMediaPreview(index);
-                    
-                    grid.appendChild(el);
-                });
-            } catch (err) {
-                console.error("Gallery loading failed:", err);
-                grid.innerHTML = '<div class="col-span-full py-8 text-center text-red-400 text-xs">Failed to load gallery items.</div>';
-            }
-        }
-        
-        async function deleteGalleryItem(path) {
-            if (!confirm('Delete this file? (Moved to Trash/Recycle Bin)')) return false;
-            try {
-                const res = await fetch('/api/gallery/delete', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    showToast('Deleted', 'File moved to recycle bin');
-                    loadGallery();
-                    return true;
-                } else {
-                    alert('Delete failed: ' + (data.error || 'Unknown error'));
-                    return false;
-                }
-            } catch (err) {
-                alert('Delete failed: ' + err.message);
-                return false;
-            }
-        }
-        
-        async function loadHistory() {
-            const query = (document.getElementById('historySearch')?.value || '').toLowerCase();
-            const list = document.getElementById('historyList');
-            if (!list) return;
-            
-            try {
-                const res = await fetch('/api/history');
-                const data = await res.json();
-                list.innerHTML = '';
-                
-                if (!data || data.length === 0) {
-                    list.innerHTML = `
-                        <div class="py-14 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-gradient-to-b from-white/[0.04] via-zinc-900/40 to-transparent border border-white/10 my-2 shadow-2xl backdrop-blur-xl">
-                            <div class="w-14 h-14 rounded-2xl bg-zinc-900/90 border border-white/10 flex items-center justify-center text-indigo-400 shadow-inner">
-                                <i class="fa-solid fa-clock-rotate-left text-2xl"></i>
-                            </div>
-                            <div class="max-w-md space-y-1">
-                                <h4 class="text-sm font-bold text-zinc-200">No Download History Yet</h4>
-                                <p class="text-xs text-zinc-400 leading-relaxed">Your downloaded videos, audios, and converted media will automatically appear here with 1-click folder access and playback.</p>
-                            </div>
-                            <button type="button" onclick="switchTab('downloader')" class="mt-2 px-4 py-2 rounded-xl apple-btn-primary text-xs font-semibold shadow-lg shadow-blue-500/25 transition flex items-center space-x-1.5 cursor-pointer">
-                                <i class="fa-solid fa-cloud-arrow-down text-xs"></i>
-                                <span>Download First Video</span>
-                            </button>
-                        </div>
-                    `;
-                    return;
-                }
-
-                let displayed = 0;
-                data.forEach(item => {
-                    const titleStr = (item.title || '').toLowerCase();
-                    const urlStr = (item.url || '').toLowerCase();
-                    if (query && !titleStr.includes(query) && !urlStr.includes(query)) return;
-                    displayed++;
-                    
-                    const dateStr = item.timestamp ? new Date(item.timestamp * 1000).toLocaleString() : '';
-                    
-                    const el = document.createElement('div');
-                    el.className = 'p-3 rounded-xl bg-[#080809] border border-zinc-800 hover:border-zinc-700/80 flex items-center justify-between group transition shadow-sm';
-                    
-                    const leftDiv = document.createElement('div');
-                    leftDiv.className = 'flex-1 overflow-hidden pr-4';
-                    leftDiv.innerHTML = `
-                        <div class="flex items-center space-x-2 mb-1">
-                            <span class="px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-400 text-[9px] font-bold uppercase tracking-wider">${escapeHtml(item.platform || 'Other')}</span>
-                            <span class="text-xs font-bold text-zinc-200 truncate flex-1 title-text"></span>
-                        </div>
-                        <div class="flex items-center space-x-3 text-[10px] text-zinc-500">
-                            <span class="truncate max-w-[280px] text-zinc-400 url-link cursor-pointer hover:underline hover:text-pink-400" title="${escapeHtml(item.url || '')}"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(item.url || 'No URL')}</span>
-                            <span><i class="fa-solid fa-clock mr-1"></i>${dateStr}</span>
-                        </div>
-                    `;
-                    leftDiv.querySelector('.title-text').textContent = item.title || 'Untitled Download';
-                    if (item.url && item.url.startsWith('http')) {
-                        leftDiv.querySelector('.url-link').onclick = (e) => {
-                            e.stopPropagation();
-                            window.open(item.url, '_blank');
-                        };
-                    }
-                    
-                    const rightDiv = document.createElement('div');
-                    rightDiv.className = 'flex items-center space-x-2 shrink-0';
-                    
-                    if (item.file_path) {
-                        const folderBtn = document.createElement('button');
-                        folderBtn.className = 'px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-pink-400 hover:text-pink-300 border border-zinc-800 text-xs font-bold flex items-center space-x-1.5 transition shadow';
-                        folderBtn.innerHTML = '<i class="fa-solid fa-folder-open"></i> <span class="text-[10px] uppercase">Folder</span>';
-                        folderBtn.title = 'Open Enclosing Folder in Explorer';
-                        folderBtn.onclick = (e) => {
-                            e.stopPropagation();
-                            openFolder(item.file_path);
-                        };
-                        rightDiv.appendChild(folderBtn);
-
-                        const openBtn = document.createElement('button');
-                        openBtn.className = 'w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-cyan-400 flex items-center justify-center transition border border-zinc-800';
-                        openBtn.innerHTML = '<i class="fa-solid fa-play text-[10px]"></i>';
-                        openBtn.title = 'Open File in Default Media Player';
-                        openBtn.onclick = (e) => {
-                            e.stopPropagation();
-                            openFile(item.file_path);
-                        };
-                        rightDiv.appendChild(openBtn);
-                    }
-                    
-                    const delBtn = document.createElement('button');
-                    delBtn.className = 'w-8 h-8 rounded-lg bg-zinc-900 hover:bg-red-500/20 text-zinc-500 hover:text-red-400 flex items-center justify-center transition border border-zinc-800';
-                    delBtn.innerHTML = '<i class="fa-solid fa-trash text-xs"></i>';
-                    delBtn.title = 'Remove from History';
-                    delBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        deleteHistoryItem(item.id);
-                    };
-                    rightDiv.appendChild(delBtn);
-                    
-                    el.appendChild(leftDiv);
-                    el.appendChild(rightDiv);
-                    list.appendChild(el);
-                });
-                
-                if (displayed === 0) {
-                    list.innerHTML = `
-                        <div class="py-12 px-6 text-center flex flex-col items-center justify-center space-y-3 rounded-2xl bg-[#080809] border border-zinc-800/80 my-2">
-                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500">
-                                <i class="fa-solid fa-magnifying-glass text-lg"></i>
-                            </div>
-                            <h4 class="text-xs font-bold text-zinc-300">No history entries match "${escapeHtml(query)}"</h4>
-                            <button type="button" onclick="document.getElementById('historySearch').value=''; loadHistory();" class="text-xs text-pink-400 hover:text-pink-300 hover:underline">Clear Search</button>
-                        </div>
-                    `;
-                }
-            } catch (err) {
-                console.error("History loading failed:", err);
-                list.innerHTML = '<div class="text-center text-red-400 text-xs py-8">Failed to load history.</div>';
-            }
-        }
-        
-        async function clearHistory() {
-            if (!confirm('Clear all download history?')) return;
-            await fetch('/api/history', { method: 'DELETE' });
-            loadHistory();
-        }
-        
-        async function deleteHistoryItem(id) {
-            await fetch('/api/history/' + id, { method: 'DELETE' });
-            loadHistory();
-        }
-
         // Form Submit for Downloader JS
         let previewTimeout = null;
         const processedUrls = new Set();
@@ -3009,8 +2272,8 @@ https://www.youtube.com/watch?v=..."></textarea>
 
                                     row.appendChild(actionsDiv);
                                 }
-                                if (typeof loadGallery === 'function') loadGallery();
-                                if (typeof loadHistory === 'function') loadHistory();
+                                window.loadGallery?.();
+                                window.loadHistory?.();
                                 finished = true;
                                 break;
                             }
@@ -3476,7 +2739,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                                         statusContainer.appendChild(actionBtn);
                                     }
                                     
-                                    if (typeof loadGallery === 'function') loadGallery();
+                                    window.loadGallery?.();
                                     break;
                                 }
                             } catch (err) {}
@@ -3604,7 +2867,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                         }
                     }
                 }
-                if (typeof loadGallery === 'function') loadGallery();
+                window.loadGallery?.();
             } catch (err) {
                 terminal.textContent += `[Error] ${err.message}\n`;
             } finally {

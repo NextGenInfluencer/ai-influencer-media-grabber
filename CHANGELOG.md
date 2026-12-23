@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+- **One Library screen** replaces Gallery and History (`static/library.js`, `static/library.css`). It shows downloads, exports, Captions Studio projects and history, with the folder each file is in.
+- **Work made in the app is saved in one `Exports` folder** (`saved_work.py`), in a subfolder per tool and under a readable name. Finished Captions Studio videos used to stay inside the project's own folder. Existing files are not moved.
+- **Helper files of a download** (link, song, post text, first frame, transcript) go into a `Details` folder, so a creator's folder holds only their videos and photos.
 - **Removed tools that were not working well or not used:** AI Video Studio, Face Swap, Characters, Copilot and its suggestion cards, AI Narrator, AI Backdrop, Scene Prompt, Smart SEO & Hooks, cloud AI keys, Lineage Map, VRAM controls, Laptop Mode, Kling Prep and Carousel Studio. The app no longer generates images or video. Downloading carousels is unchanged.
 - **Settings is one short page** (download tools; subtitles and translation). The AI setup no longer opens on first launch, only when subtitles or translation need it.
 - **Download options are remembered** from the Downloader itself (H.264, first frame, clean metadata, identify song).

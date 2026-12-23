@@ -1865,7 +1865,8 @@ def open_folder():
         return jsonify({"error": "Path not found or forbidden"}), 403
 
     abs_path = os.path.abspath(path)
-    if not os.path.exists(abs_path):
+    missing = not os.path.exists(abs_path)
+    if missing:
         # Fall back to parent folder if available
         parent = os.path.dirname(abs_path)
         if os.path.exists(parent):
@@ -1888,7 +1889,7 @@ def open_folder():
             # Linux
             dir_to_open = os.path.dirname(abs_path) if os.path.isfile(abs_path) else abs_path
             subprocess.Popen(['xdg-open', dir_to_open])
-        return jsonify({"success": True})
+        return jsonify({"success": True, "missing": missing})
     except Exception as e:
         print(f"Error opening folder: {e}")
         return jsonify({"error": str(e)}), 500

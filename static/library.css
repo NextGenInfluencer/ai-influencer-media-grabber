@@ -1,0 +1,53 @@
+/* Library screen (static/library.js). Colours and controls come from app_shell.css. */
+.lib-root { display: flex; flex-direction: column; gap: 14px; padding-bottom: 32px; font: 400 14px/1.5 var(--mg-font); color: var(--mg-text); }
+.lib-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.lib-search { flex: 1 1 220px; max-width: 320px; }
+.lib-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lib-filters:empty { display: none; }
+.lib-filters .mg-select { width: auto; max-width: 240px; }
+.lib-where { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 30px; font-size: 13px; color: var(--mg-muted); }
+.lib-where strong { font-weight: 500; color: var(--mg-text); }
+
+.lib-day { margin: 20px 0 10px; font: 650 14px/1.3 var(--mg-font); }
+.lib-day:first-child { margin-top: 4px; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 20px 14px; }
+.lib-tile { min-width: 0; }
+.lib-thumb { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 0; border-radius: 10px; background: var(--mg-panel); overflow: hidden; cursor: pointer; }
+.lib-thumb img, .lib-thumb video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.lib-thumb:hover { box-shadow: 0 0 0 2px var(--mg-control-hover); }
+:where(.lib-thumb, .lib-act):focus-visible { outline: 2px solid var(--mg-text); outline-offset: 2px; }
+.lib-audio { display: grid; place-items: center; height: 100%; font-size: 28px; color: var(--mg-muted); }
+.lib-mark { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; background: rgba(20, 21, 23, .82); color: var(--mg-text); font: 600 12px/1 var(--mg-font); }
+.lib-name { margin-top: 8px; font-size: 13px; font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-from { display: flex; align-items: center; gap: 2px; min-height: 28px; font-size: 13px; color: var(--mg-muted); }
+.lib-from > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-act { flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #8d9098; font-size: 13px; cursor: pointer; }
+.lib-act:hover { background: var(--mg-control); color: var(--mg-text); }
+.lib-act.is-on { color: var(--mg-accent); }
+.lib-more { display: flex; justify-content: center; padding-top: 24px; }
+
+.lib-list { display: flex; flex-direction: column; gap: 1px; border-radius: 10px; overflow: hidden; }
+.lib-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; background: var(--mg-panel); }
+.lib-row-main { flex: 1; min-width: 0; }
+.lib-row .lib-name { margin: 0; }
+.lib-row .lib-from { min-height: 0; }
+.lib-gone { flex-shrink: 0; font-size: 13px; color: var(--mg-warn); }
+
+.lib-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 72px 24px; text-align: center; }
+.lib-empty h3 { margin: 0; font: 650 18px/1.3 var(--mg-font); }
+.lib-empty p { max-width: 420px; margin: 0 0 8px; color: var(--mg-muted); }
+
+.lib-dialog h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-stage { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 0; padding: 0 16px; }
+.lib-player { display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; height: 56vh; border-radius: 10px; background: #111214; overflow: hidden; }
+.lib-player img, .lib-player video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lib-player audio { width: min(420px, 90%); }
+.lib-facts { display: flex; flex-direction: column; gap: 2px; padding: 14px 24px; font-size: 13px; color: var(--mg-muted); }
+.lib-path strong { font-weight: 500; color: var(--mg-text); }
+.lib-path .mg-link { margin-left: 10px; color: var(--mg-muted); }
+.lib-dialog .mg-dialog-foot { flex-wrap: wrap; }
+
+@media (max-width: 700px) {
+  .lib-row { flex-wrap: wrap; }
+  .lib-row-main { flex-basis: 100%; }
+}
