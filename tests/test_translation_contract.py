@@ -31,6 +31,16 @@ class TranslationRecordTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), [lyric_tracks.source_hash(s) for s in samples])
         self.assertEqual(lyric_tracks.normalize_ws(' a \n\t b '), 'a b')
 
+    def test_answer_format_leftovers_are_cut_from_translations(self):
+        from ai_core import translate
+        for raw in ("I love you baby'}, {", 'I love you baby"}]}', 'I love you baby", "note": ""}, {', 'I love you baby'):
+            answer = {'content': json.dumps({'lines': [{'id': '1', 'text': raw, 'note': ''}]})}
+            with patch.object(translate.llm, 'chat', return_value=answer):
+                done = translate._batch('helper', '', [dict(id='a', text='사랑해 baby')], 'en', '', '', '', None)
+            self.assertEqual(done['a']['text'], 'I love you baby')
+        self.assertEqual(translate._strip_json('[laughs] hello', '[γέλια] γεια'), '[laughs] hello')
+        self.assertEqual(translate._strip_json("Don't stop, 'baby'", 'x'), "Don't stop, 'baby'")
+
     def test_same_words_rule_is_identical_on_server_and_client(self):
         pairs = [('Baby tonight', 'Baby, tonight!'), ("I'm here", 'im here'), ('사랑해', '사랑해.'), ('사랑해', 'I love you'),
                  ('ΑΓΑΠΗ', 'αγαπη'), ('!!', '??'), ('!!', '!!'), ('사랑해 baby', 'I love you baby')]

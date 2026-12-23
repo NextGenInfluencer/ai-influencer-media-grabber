@@ -97,8 +97,9 @@
       <textarea id="text" rows="1" maxlength="1000" aria-label="Original line"></textarea>
       <textarea id="sideTranslationText" rows="1" maxlength="2000" placeholder="Type a translation" aria-label="Translation"></textarea>
       <div id="translationReviewBox" class="checkBox" role="status" hidden><p id="translationReviewText"></p><div class="row"><button id="keepTranslation" type="button">Keep it</button><button id="retranslateLine" type="button">Translate again</button></div></div>
+      <div id="versionBox" class="helpBox" hidden><span id="versionFrom" class="hint"></span><p id="versionText"></p><div class="row"><button id="useVersion" type="button">Use this one</button><button id="closeVersion" type="button" class="quiet">Close</button></div></div>
       <div id="duplicateNote" class="checkBox" hidden><label class="check"><input id="showDuplicateTranslation" type="checkbox"><span>Same as the original, so it is hidden. Show it anyway</span></label></div>
-      <div class="row lineTools"><button id="split" type="button" title="S">Split</button><button id="merge" type="button">Join next</button><button id="translateSelected" type="button">Translate</button><button id="delete" type="button" title="Delete">Delete</button></div>
+      <div class="row lineTools"><button id="split" type="button" title="S">Split</button><button id="merge" type="button">Join next</button><button id="translateSelected" type="button">Translate</button><button id="anotherVersion" type="button" title="See how the other translation model puts this line" hidden>Another version</button><button id="delete" type="button" title="Delete">Delete</button></div>
     </div>
   </section>
 
