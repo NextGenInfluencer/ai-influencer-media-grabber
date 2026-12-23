@@ -97,6 +97,21 @@ class SpeechTests(IsolatedAIMixin, unittest.TestCase):
         with self.assertRaises(ModelMissing):
             asr.whisper_model_name()
 
+    def test_speech_model_is_light_on_laptops_and_large_on_strong_graphics_cards(self):
+        def chosen(profile, *installed):
+            with patch.object(asr.hardware, 'current_profile', return_value=profile), \
+                 patch.object(asr.hardware, 'detect', return_value=dict(HIGH_INFO)), \
+                 patch.object(asr.models, 'installed', side_effect=lambda item: item in installed):
+                return asr.speech_item()['id']
+        everything = ('whisper-base', 'whisper-small', 'whisper-large-v3-turbo', 'whisper-large-v3')
+        self.assertEqual(chosen('laptop', *everything), 'whisper-small')
+        self.assertEqual(chosen('gpu_mid', *everything), 'whisper-large-v3-turbo')
+        self.assertEqual(chosen('gpu_high', *everything), 'whisper-large-v3-turbo')
+        self.assertEqual(chosen('gpu_ultra', *everything), 'whisper-large-v3')
+        # Without the recommended one, a laptop takes the lighter of what is there.
+        self.assertEqual(chosen('laptop', 'whisper-large-v3', 'whisper-large-v3-turbo'), 'whisper-large-v3-turbo')
+        self.assertEqual(chosen('essentials', *everything), 'whisper-small')
+
     def test_loads_from_local_download_root_only(self):
         local = self.root / 'models' / 'whisper' / 'large-v3-turbo.pt'
         fake_model = MagicMock()
