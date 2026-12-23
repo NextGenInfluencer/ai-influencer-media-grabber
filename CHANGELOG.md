@@ -13,6 +13,9 @@
 - Right-click it for **Open Media Grabber**, **Download copied link**, **Open downloads folder** and **Exit**.
 - **Download copied link** downloads the post or video you copied without opening the app, and shows a notification when it starts and when it is done. A link to a profile or playlist opens the Download screen with the link filled in, so you can choose first.
 
+### Installing
+- Installing an update or uninstalling now closes the app first, also when it is only running next to the clock.
+
 ## [v1.0.0] - 2026-12-23
 
 The first version of Media Grabber. It starts again from the tools that are used every day.
