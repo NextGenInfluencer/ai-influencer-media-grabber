@@ -22,6 +22,7 @@ ROLE_CAPABILITY = {'helper': 'tools', 'translator': None}
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_SECONDS = 600
 KEEP_ALIVE = '2m'
+UNLOAD_SECONDS = 20
 BUILTIN_CTX = 8192
 _THINK = re.compile(r'<think>.*?</think>\s*', re.S)
 _caps_cache = {}
@@ -177,6 +178,13 @@ def _evict_other_ollama_models(target_tag):
                 engines.ollama.unload(other)
             except requests.RequestException:
                 pass
+    # Ollama frees the memory a moment later. Loading the next model before that would need both to fit.
+    deadline = time.monotonic() + UNLOAD_SECONDS
+    while any(not _same_ollama_tag(other, target_tag) for other in engines.ollama.loaded_models()):
+        check_cancelled()
+        if time.monotonic() > deadline:
+            raise AIUnavailable('Another AI model is still using the graphics card. Try again in a moment.')
+        time.sleep(.2)
 
 
 def _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_token):

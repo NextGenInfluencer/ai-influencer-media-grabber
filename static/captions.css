@@ -153,7 +153,9 @@ body:not(.has-lines) .lyricsOffer{display:none}
 #editor .lineEditor textarea{background:none;border:0;border-radius:4px;padding:0;min-height:0;line-height:1.45;resize:none;overflow:hidden;font-weight:600}
 #editor .lineEditor textarea:focus-visible{outline:0;box-shadow:0 0 0 4px var(--ground);background:var(--ground)}
 #editor #sideTranslationText{color:var(--tr);font-weight:400;margin-top:2px}
-.lineEditor .checkBox{margin-top:8px}
+.lineEditor .checkBox,.lineEditor .helpBox{margin-top:8px}
+#versionText{margin:0;color:var(--tr);font-size:14px}
+.lineTools{flex-wrap:wrap}
 .lineTools{margin-top:9px;gap:6px}#editor .lineTools button{min-height:28px;padding:0 10px;background:#47494f}
 #getCaptions{padding:4px 14px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:0 1 auto;min-height:0}
 #getCaptions:not([hidden])~#cueList,.captionsPanel:has(#getCaptions:not([hidden])) .panelTop>:not(.paneHead){display:none}
