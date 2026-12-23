@@ -62,6 +62,7 @@ Make captioned reels, shorts and lyric videos. Your lines are on the left, the v
 - **Get the words** by letting the app listen, by pasting the lyrics so it matches them to the singing, or from an SRT or LRC file.
 - **Translate every line on your PC.** The translation sits under each line, and you can show the original, the translation or both on the video.
 - **Mixed languages are fine.** A song can switch between Korean, Greek and English, even in the middle of a line.
+- **Sing along.** One switch adds Korean and Greek lyrics in English letters, such as "saranghae" for 사랑해, under each line. It works on any PC.
 - **You stay in charge.** Translations you wrote yourself are never replaced, and lines the app is unsure about are marked for you to check.
 - **Not happy with a line?** With two translation models installed, **Another version** shows how the other one puts it.
 - **Choose a look,** light up each word as it is sung, and drag captions on the video or the timeline.
@@ -117,7 +118,7 @@ You need Windows 10 or 11 (64-bit). Everything else is included.
 
 These need extra files that aren't in the installer. The first time you use them, the app suggests what suits your PC and shows the size and license of each item. Nothing is downloaded until you agree. You can remove it again in **Settings**.
 
-They work on any PC, but are faster and more accurate with an NVIDIA graphics card.
+They work on any PC, but are faster and more accurate with an NVIDIA graphics card. Whisper writes down the words. Gemma 4 translates on PCs with a strong graphics card, and other PCs get a lighter model.
 
 ## Your privacy
 

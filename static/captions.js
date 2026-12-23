@@ -403,8 +403,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     const copy = value => JSON.parse(JSON.stringify(value));
     /** The chosen font, then the fonts the exported video falls back to for Greek and Korean. */
     const fontStack=font=>`"${font}",${font==='Impact'?'"Black Han Sans",':''}Roboto,"Noto Sans KR",sans-serif`;
-    const styleKeys = ['layout_enabled','line_spacing','letter_spacing','box_width','horizontal','alignment','box_padding','box_radius','track_mode','translation_language','translation_size','translation_color','translation_gap','hide_duplicate_translation','font','size','color','highlight','outline','outline_color','shadow','shadow_color','position','background','background_color','background_opacity','karaoke','cumulative','word_pop','word_box','animation','glow','visualizer','visualizer_style','visualizer_position','visualizer_height','visualizer_sensitivity','visualizer_color','video_filter','vignette','film_grain','sharpen','chromatic','noise_cancel','voice_isolation','audio_effect'];
-    const styleChecks = ['layout_enabled','hide_duplicate_translation','background','karaoke','cumulative','word_pop','word_box','visualizer','vignette','noise_cancel','voice_isolation'];
+    const styleKeys = ['romanize','layout_enabled','line_spacing','letter_spacing','box_width','horizontal','alignment','box_padding','box_radius','track_mode','translation_language','translation_size','translation_color','translation_gap','hide_duplicate_translation','font','size','color','highlight','outline','outline_color','shadow','shadow_color','position','background','background_color','background_opacity','karaoke','cumulative','word_pop','word_box','animation','glow','visualizer','visualizer_style','visualizer_position','visualizer_height','visualizer_sensitivity','visualizer_color','video_filter','vignette','film_grain','sharpen','chromatic','noise_cancel','voice_isolation','audio_effect'];
+    const styleChecks = ['layout_enabled','hide_duplicate_translation','romanize','background','karaoke','cumulative','word_pop','word_box','visualizer','vignette','noise_cancel','voice_isolation'];
     const styleNumbers = ['line_spacing','letter_spacing','box_width','horizontal','box_padding','box_radius','translation_size','translation_gap','size','outline','shadow','position','background_opacity','glow','visualizer_height','visualizer_sensitivity','film_grain','sharpen','chromatic'];
     const cssVideoFilters = {
         none:'',
@@ -746,11 +746,11 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             }
             const elapsed=video.currentTime-cue.start,remaining=cue.end-video.currentTime;
             const anim=s.animation==='pop_in'?'pop':s.animation, tw=ANIM.typewriter;
-            if(row.track==='original'&&anim==='fade')line.style.opacity=String(Math.max(0,Math.min(1,elapsed/ANIM.fade.duration,remaining/ANIM.fade.duration)));
-            if(row.track==='original'&&(anim==='pop'||anim==='zoom_in'||anim==='bounce')&&elapsed<ANIM[anim].duration)line.style.transform+=` scale(${CaptionTiming.entranceScale(anim,elapsed,ANIM)})`;
-            if(row.track==='original'&&anim==='blur_in'&&elapsed<ANIM.blur_in.duration)line.style.filter=`blur(${(h*ANIM.blur_in.max_blur*(1-Math.max(0,elapsed)/ANIM.blur_in.duration)).toFixed(1)}px)`;
-            if(row.track==='original'&&anim==='slide_up'&&elapsed<ANIM.slide_up.duration)line.style.marginTop=(rowPadding+h*ANIM.slide_up.offset*(1-Math.max(0,elapsed)/ANIM.slide_up.duration))+'px';
-            if(row.track==='original' && row.words.length){
+            if(row.track!=='translation'&&anim==='fade')line.style.opacity=String(Math.max(0,Math.min(1,elapsed/ANIM.fade.duration,remaining/ANIM.fade.duration)));
+            if(row.track!=='translation'&&(anim==='pop'||anim==='zoom_in'||anim==='bounce')&&elapsed<ANIM[anim].duration)line.style.transform+=` scale(${CaptionTiming.entranceScale(anim,elapsed,ANIM)})`;
+            if(row.track!=='translation'&&anim==='blur_in'&&elapsed<ANIM.blur_in.duration)line.style.filter=`blur(${(h*ANIM.blur_in.max_blur*(1-Math.max(0,elapsed)/ANIM.blur_in.duration)).toFixed(1)}px)`;
+            if(row.track!=='translation'&&anim==='slide_up'&&elapsed<ANIM.slide_up.duration)line.style.marginTop=(rowPadding+h*ANIM.slide_up.offset*(1-Math.max(0,elapsed)/ANIM.slide_up.duration))+'px';
+            if(row.track!=='translation' && row.words.length){
                 let wordOffset=0;
                 row.words.forEach((w,i)=>{if(anim==='typewriter'&&w.start>video.currentTime)return;if(i)line.append(' ');const word=document.createElement('span');word.textContent=w.text;
                     if(anim==='typewriter'&&video.currentTime<w.end){const chars=Array.from(w.text);word.textContent=chars.slice(0,Math.max(1,Math.ceil(chars.length*(video.currentTime-w.start)/(Math.max(tw.min_word,w.end-w.start)*tw.word_reveal)))).join('');}
@@ -764,7 +764,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
                     const start=row.text.indexOf(w.text,wordOffset);wordOffset=start+w.text.length;
                     const visibleText=word.textContent;word.textContent='';appendFontRuns(word,visibleText,start,row.runs);
                     line.append(word);});
-            }else {let text=row.text;if(row.track==='original'&&anim==='typewriter'){const chars=Array.from(row.text),d=Math.min(cue.end-cue.start,Math.max(tw.min_duration,chars.length*tw.char_duration));text=chars.slice(0,Math.max(1,Math.ceil(chars.length*elapsed/d))).join('');}appendFontRuns(line,text,0,row.runs);}
+            }else {let text=row.text;if(row.track!=='translation'&&anim==='typewriter'){const chars=Array.from(row.text),d=Math.min(cue.end-cue.start,Math.max(tw.min_duration,chars.length*tw.char_duration));text=chars.slice(0,Math.max(1,Math.ceil(chars.length*elapsed/d))).join('');}appendFontRuns(line,text,0,row.runs);}
             box.append(line);
         }
     }
@@ -990,7 +990,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         box.append(content);
         // Background plates and active-word boxes use the shared server layout so rounded boxes match the export.
-        if(cue&&(cue.style_override||s.layout_enabled||s.background||s.word_box||s.track_mode&&s.track_mode!=='original'))drawSharedLayout(box,cue,s,h);
+        if(cue&&(cue.style_override||s.layout_enabled||s.romanize||s.background||s.word_box||s.track_mode&&s.track_mode!=='original'))drawSharedLayout(box,cue,s,h);
         else Object.assign(box.style,{left:'6%',width:'88%',height:'auto'});
     }
     function drawTitleCard(compSet,show,s,h) {
@@ -1072,12 +1072,14 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const time=document.createElement('button');time.type='button';time.className='cueTime';
         const body=document.createElement('div');body.className='cueBody';
         const text=document.createElement('p');text.className='cueText';
+        const roman=document.createElement('p');roman.className='cueRoman';
         const trans=document.createElement('p');trans.className='cueTranslation';
-        body.append(text,trans);row.append(time,body);
-        const parts={row,time,body,text,trans,index:-1,key:''};
+        body.append(text,roman,trans);row.append(time,body);
+        const parts={row,time,body,text,roman,trans,index:-1,key:''};
         const open=(field)=>{if(parts.index===selected&&row.className.includes('active')&&!field)return;select(parts.index);if(field)focusEnd(field);};
         time.onclick=()=>select(parts.index);
         text.onclick=()=>open('text');
+        roman.onclick=()=>open('romanText');
         trans.onclick=()=>open('sideTranslationText');
         return parts;
     }
@@ -1086,7 +1088,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(field?.setSelectionRange) field.setSelectionRange(field.value.length,field.value.length);
     }
     function growEditor() {
-        for(const id of ['text','sideTranslationText']) {
+        for(const id of ['text','romanText','sideTranslationText']) {
             const field=$(id);if(!field?.style||!field.scrollHeight) continue;
             field.style.height='auto';field.style.height=field.scrollHeight+'px';
         }
@@ -1094,8 +1096,32 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     const shortTime=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
     let translationSetup=null, translationModelsLoaded=false, translationModelsPending=null;
     const languageName=code=>[...($('translation_language').options||[])].find(o=>o.value===code)?.textContent||code;
+    /* Romanized lines come from the server's rules, so the list, the preview and the video always agree. */
+    const romanLines=new Map();
+    const ROMAN_SCRIPT=/[\u3131-\u3163\uac00-\ud7a3\u0370-\u03ff\u1f00-\u1fff]/;
+    let romanLoading=false;
+    async function loadRomanLines() {
+        const lines=[...new Set((project?.cues||[]).map(c=>c.text.trim()).filter(t=>ROMAN_SCRIPT.test(t)&&!romanLines.has(t)))];
+        if(romanLoading||!lines.length)return;
+        romanLoading=true;
+        try {
+            const data=await api('/api/captions/romanize','POST',{lines});
+            lines.forEach((t,i)=>romanLines.set(t,data.lines[i]));
+        } catch(e) {say(e.message,true);return;} finally {romanLoading=false;}
+        drawList();drawRoman(current());
+    }
+    const romanLine=c=>c.romanized?.source===c.text.trim()&&c.romanized.text||romanLines.get(c.text.trim())||'';
+    function drawRoman(c) {
+        const shown=Boolean(c&&project.style.romanize&&ROMAN_SCRIPT.test(c.text));
+        $('romanText').hidden=!shown;
+        if(shown&&document.activeElement!==$('romanText'))$('romanText').value=romanLine(c);
+        growEditor();
+    }
     function drawList() {
         const list=$('cueList'),cues=project?.cues||[];
+        const romanizable=cues.some(c=>ROMAN_SCRIPT.test(c.text)),romanOn=Boolean(romanizable&&project.style.romanize);
+        $('romanizeRow').hidden=!romanizable;
+        if(romanOn)loadRomanLines();
         const q=String($('cueSearch')?.value||'').trim().toLowerCase(),lang=project?.style?.translation_language||'en';
         const shown=cues.map((c,i)=>[c,i]).filter(([c,i])=>!q||i===selected||c.text.toLowerCase().includes(q)
             ||Object.values(c.translations||{}).some(tr=>String(tr?.text||'').toLowerCase().includes(q)));
@@ -1112,6 +1138,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             parts.time.textContent=shortTime(c.start);
             parts.time.title=`${fmt(c.start)} to ${fmt(c.end)}`;
             parts.text.textContent=c.text;
+            parts.roman.textContent=romanOn&&ROMAN_SCRIPT.test(c.text)?romanLine(c):'';parts.roman.hidden=!parts.roman.textContent;
             parts.trans.textContent=state.hiddenDuplicate?`Already in ${languageName(lang)}`:state.hasText?state.entry.text:'Add a translation';
             parts.trans.classList?.toggle('empty',!state.hasText||state.hiddenDuplicate);
             if(active){editorPlaced=true;if(editor.parentElement!==parts.body){finishTyping();parts.body.append(editor);}}
@@ -1156,6 +1183,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         const tr=c?.translations?.[project?.style.translation_language||'en'];
         $('sideTranslationText').value=tr?.text??'';
+        drawRoman(c);
         for(const b of document.querySelectorAll('[data-track]')) {
             b.classList.toggle('active',b.dataset.track===(project?.style?.track_mode||'original'));
             b.setAttribute('aria-pressed',String(b.dataset.track===(project?.style?.track_mode||'original')));
@@ -2432,7 +2460,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
             if(key==='animation') triggerAnimationPreview(val);
             },false);
             // The list and timeline show the translation in the chosen language.
-            if(key==='translation_language'||key==='track_mode'){drawList();drawTimeline();fillSelection();}
+            if(key==='translation_language'||key==='track_mode'||key==='romanize'){drawList();drawTimeline();fillSelection();}
         };
         $(key).oninput=updateStyle; $(key).onchange=updateStyle;
     }
@@ -2631,7 +2659,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         drawTimeline();drawList();
     };
     // Enter moves to the same field of the next line, so a whole song can be typed without the mouse.
-    for(const id of ['text','sideTranslationText']) $(id).onkeydown=e=>{
+    for(const id of ['text','romanText','sideTranslationText']) $(id).onkeydown=e=>{
         if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
         e.preventDefault();
         if(selected<project.cues.length-1){select(selected+1);focusEnd(id);}
@@ -2663,6 +2691,15 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         };
         $('sideTranslationText').onchange=()=>{drawTimeline();drawList();drawCaption();};
     }
+    $('romanText').oninput=()=>{
+        const c=current();if(!c||busy)return;
+        typingCheckpoint(`roman:${c.id}`);growEditor();
+        const value=$('romanText').value.trim(),line=c.text.trim();
+        // Emptying the field, or typing what the rules say, goes back to the automatic spelling.
+        if(value&&value!==romanLines.get(line))c.romanized={text:value,source:line};else delete c.romanized;
+        changed(false);
+    };
+    $('romanText').onchange=()=>{const c=current();if(c&&!$('romanText').value.trim())$('romanText').value=romanLine(c);drawList();drawCaption();};
     if($('keepTranslation')) $('keepTranslation').onclick=act(async()=>{
         const c=current(),lang=project?.style?.translation_language||'en',entry=c?.translations?.[lang];
         if(!entry?.text)throw Error('This line has no translation to keep.');

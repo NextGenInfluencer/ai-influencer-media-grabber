@@ -16,7 +16,7 @@ from assets.lyric_translation import require_local_ollama_model
 from job_process import check_cancelled
 
 from . import catalog, engines, gpu, hardware, models, settings
-from .errors import AIUnavailable, ModelMissing
+from .errors import AIUnavailable, InvalidAnswer, ModelMissing
 
 ROLE_CAPABILITY = {'helper': 'tools', 'translator': None}
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -65,7 +65,7 @@ def _ollama_choice(tag, role, profile, item=None, entry=None):
     if vram is None and entry and entry.get('size'):
         vram = round(entry['size'] / 1024 ** 3 * 1.15, 1)  # weights plus a working context
     return {'backend': 'ollama', 'model': tag, 'item_id': item.get('id'), 'local': True, 'profile': profile,
-            'role': role, 'vram_gb': vram, 'prompt_format': item.get('prompt_format')
+            'role': role, 'vram_gb': vram, 'translates_mixed_lines': bool(item.get('translates_mixed_lines')), 'prompt_format': item.get('prompt_format')
             or ('translategemma' if tag.startswith('translategemma') else None),
             'capabilities': sorted(_ollama_capabilities(tag, entry))}
 
@@ -200,7 +200,7 @@ def _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_to
         payload['format'] = schema
     if tools:
         payload['tools'] = tools
-    if tag.startswith('qwen3'):
+    if tag.startswith(('qwen3', 'gemma4')):
         payload['think'] = False
     parts, tool_calls = [], []
     state = {'done': False, 'received': 0}
@@ -392,7 +392,7 @@ def chat(role, messages, *, tools=None, schema=None, max_tokens=1024, temperatur
         try:
             json.loads(content)
         except ValueError as exc:
-            raise AIUnavailable('The local model returned invalid structured data. Nothing was changed.') from exc
+            raise InvalidAnswer('The local model returned invalid structured data. Nothing was changed.') from exc
     return {'content': content, 'tool_calls': calls, 'model': choice['model'], 'backend': choice['backend']}
 
 

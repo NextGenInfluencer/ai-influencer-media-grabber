@@ -157,7 +157,7 @@ class CaptionsAIWorkflowTests(unittest.TestCase):
         self.assertEqual(data['models'][0]['roles'], ['helper', 'translator'])
         self.assertEqual(data['models'][1]['roles'], ['translator'])
         self.assertEqual(data['auto'], {'available': True, 'model': 'qwen3:14b', 'backend': 'ollama', 'local': True})
-        self.assertEqual(data['setup']['item_id'], 'translategemma:12b')
+        self.assertEqual(data['setup']['item_id'], 'gemma4:12b')
 
     def test_legacy_setup_route_is_gone_and_legacy_model_maps_to_catalog(self):
         pid, data = self.karaoke_project()

@@ -103,7 +103,7 @@ offered these, and copies may still be on your PC (verify the current terms on e
 | FLUX.1 Kontext [dev] | FLUX.1 [dev] Non-Commercial License |
 | CodeFormer (face restoration) | S-Lab License 1.0 (non-commercial) |
 
-Current models, such as Whisper (MIT), Qwen3 (Apache-2.0), TranslateGemma (Gemma Terms of Use),
+Current models, such as Whisper (MIT), Qwen3 (Apache-2.0), Gemma 4 (Apache-2.0), TranslateGemma (Gemma Terms of Use),
 show their license in the app in the same way.
 
 ## Online services

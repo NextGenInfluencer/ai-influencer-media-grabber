@@ -1,4 +1,4 @@
-from assets import lyric_tracks, lyric_layout, lyric_fonts, lyric_match
+from assets import lyric_tracks, lyric_layout, lyric_fonts, lyric_match, romanize
 """Local caption projects, validated subtitle data and non-destructive rendering."""
 import io
 import hashlib
@@ -41,7 +41,7 @@ DEFAULT_STYLE = dict(font='Arial', size=5, color='#ffffff', highlight='#ffdc55',
                      karaoke=False, cumulative=False, word_pop=False, word_box=False,
                      layout_enabled=False, line_spacing=1.2, letter_spacing=0, box_width=88, horizontal=50, alignment='center',
                      box_padding=1.2, box_radius=.3, track_mode='original', translation_language='en',
-                     translation_size=3.5, translation_color='#dddddd', translation_gap=1.5, hide_duplicate_translation=True,
+                     translation_size=3.5, translation_color='#dddddd', translation_gap=1.5, hide_duplicate_translation=True, romanize=False,
                      visualizer=False, visualizer_style='spectrum', visualizer_position='bottom',
                      visualizer_height=18, visualizer_sensitivity=1, visualizer_color='#bba6ff',
                      animation='none', glow=0,
@@ -194,6 +194,9 @@ def validate_edit(data, duration):
             item['style_override']={key:checked[key] for key in override}
         if cue.get('translations'):
             item['translations'] = lyric_tracks.clean_translations({**cue,'text':text})
+        own = cue.get('romanized')
+        if isinstance(own, dict) and own.get('source') == text and str(own.get('text') or '').strip():
+            item['romanized'] = dict(text=' '.join(str(own['text']).split())[:1000], source=text)
         if 'show_duplicate_translation' in cue:
             if type(cue['show_duplicate_translation']) is not bool:
                 raise ValueError('Invalid duplicate-translation display setting.')
@@ -236,6 +239,7 @@ def validate_edit(data, duration):
         style[key] = number(style[key],low,high)
     style['layout_enabled'] = bool(style['layout_enabled'])
     style['hide_duplicate_translation'] = bool(style['hide_duplicate_translation'])
+    style['romanize'] = bool(style['romanize'])
     style['glow'] = number(style['glow'], 0, 10)
     style['size'] = number(style['size'], 2, 12)
     style['outline'] = number(style['outline'], 0, 5)
@@ -566,7 +570,7 @@ def ass_text(project, skip_unapproved=False):
     translation-only exports omit lines that have no approved translation instead of failing."""
     style={**DEFAULT_STYLE,**project.get('style',{})}
     # Background plates and active-word boxes use the shared layout so boxes match the preview.
-    if not style['layout_enabled'] and not style['background'] and not style['word_box'] and style['track_mode']=='original' and not any(c.get('style_override') for c in project['cues']):
+    if not style['layout_enabled'] and not style['background'] and not style['word_box'] and not style['romanize'] and style['track_mode']=='original' and not any(c.get('style_override') for c in project['cues']):
         return _legacy_ass_text(project)
     base=_legacy_ass_text({**project,'cues':[],'style':style})
     definitions=[];events=[]
@@ -579,7 +583,7 @@ def ass_text(project, skip_unapproved=False):
             name='Row'+str(len(definitions))
             if cue_style['background']:
                 events.extend(_row_background_events(cue,row,cue_style,project['height']))
-            if cue_style['word_box'] and row['track']=='original':
+            if cue_style['word_box'] and row['track']!='translation':
                 events.extend(_word_box_events(cue,row,cue_style,project['height']))
             row_style={**cue_style,'background':False,'size':row['size'],'color':row['color'],'position':row['y']/project['height']*100,
                        'horizontal':row['x']/project['width']*100,'letter_spacing':row['letter_spacing'],'visualizer':False}
@@ -2691,6 +2695,14 @@ def register_captions(app, save_dir, job_started, job_finished, refresh_gallery,
         cue=cleaned['cues'][0]
         return jsonify(rows=layout_rows(cue,{**cleaned['style'],**cue.get('style_override',{})},data['width'],data['height'],
                                         editor_preview=incoming.get('editor_preview') is True))
+
+    @bp.post('/api/captions/romanize')
+    def romanize_lines():
+        """Romanized spelling per line; '' for lines without Korean or Greek."""
+        lines = (request.get_json() or {}).get('lines')
+        if not isinstance(lines, list) or len(lines) > 5000 or any(not isinstance(t, str) or len(t) > 1000 for t in lines):
+            raise ValueError('Send at most 5,000 caption lines.')
+        return jsonify(lines=[romanize.romanize(t) for t in lines])
 
     @bp.get('/api/captions/<pid>/translation-status')
     def translation_status(pid):

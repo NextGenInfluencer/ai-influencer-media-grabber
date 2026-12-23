@@ -9,7 +9,7 @@ import unicodedata
 from assets.lyric_tracks import same_words
 
 from . import llm
-from .errors import AIUnavailable
+from .errors import AIUnavailable, InvalidAnswer
 
 SCRIPT_RANGES = {
     'greek': ((0x0370, 0x03FF), (0x1F00, 0x1FFF)),
@@ -198,7 +198,7 @@ def _batch_schema(ids):
             'required': ['lines'], 'additionalProperties': False}
 
 
-def _batch(role, system, lines, target, context, glossary, notes, model):
+def _batch(role, system, lines, target, context, glossary, notes, model, temperature=0.2):
     """Structured JSON batch with exact-id validation; splits on omissions like lyric_translation.translate."""
     if not lines:
         return {}
@@ -207,8 +207,21 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
                'lines': [{'id': key, 'text': line['text']} for key, line in zip(id_map, lines)]}
     messages = [{'role': 'system', 'content': system},
                 {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}]
-    answer = llm.chat(role, messages, schema=_batch_schema(list(id_map)), model=model, temperature=0.2,
-                      max_tokens=min(4096, max(300, len(lines) * 160 + 150)))
+    def halves():
+        middle = len(lines) // 2
+        return {**_batch(role, system, lines[:middle], target, context, glossary, notes, model),
+                **_batch(role, system, lines[middle:], target, context, glossary, notes, model)}
+
+    try:
+        answer = llm.chat(role, messages, schema=_batch_schema(list(id_map)), model=model, temperature=temperature,
+                          max_tokens=min(4096, max(300, len(lines) * 160 + 150)))
+    except InvalidAnswer:
+        # A model can start repeating itself and never finish. Fewer lines, or more variety, gets it out of that.
+        if len(lines) > 1:
+            return halves()
+        if temperature >= 0.8:
+            raise
+        return _batch(role, system, lines, target, context, glossary, notes, model, temperature=0.8)
     try:
         items = json.loads(answer['content'])['lines']
     except (KeyError, TypeError, ValueError) as exc:
@@ -226,9 +239,7 @@ def _batch(role, system, lines, target, context, glossary, notes, model):
     if len(cleaned) != len(lines):
         if len(lines) == 1:
             raise AIUnavailable('The model omitted a lyric line. Retry this section.')
-        middle = len(lines) // 2
-        return {**_batch(role, system, lines[:middle], target, context, glossary, notes, model),
-                **_batch(role, system, lines[middle:], target, context, glossary, notes, model)}
+        return halves()
     return cleaned
 
 
@@ -241,10 +252,24 @@ def _normalized(text):
     return ' '.join(str(text).split()).casefold()
 
 
+def _translator_or_none():
+    try:
+        return llm.resolve('translator')
+    except AIUnavailable:
+        return None  # the helper alone can still translate mixed lines
+
+
 def translate_lines(lines, target, *, context='', glossary='', notes='', model=None):
-    """Translate caption lines; returns ``{id: {text, note, route}}`` (route: same|translator|helper)."""
+    """Translate caption lines; returns ``{id: {text, note, route}}`` (route: same|translator|helper).
+
+    ``model`` names the model for every line, such as ``qwen3:14b`` for another version of one line.
+    Without it the best installed one is used. Lines that mix languages go to the helper unless the
+    translator handles them itself.
+    """
     if not isinstance(lines, list):
         raise ValueError('lines must be a list of {id, text}')
+    # Without the words around them, Gemma 4 can get stuck on short lines.
+    context = context or '\n'.join(str(line.get('text', '')) for line in lines)
     results, single, mixed = {}, [], []
     unique = {}
     for index, line in enumerate(lines):
@@ -261,8 +286,11 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
         unique[key] = entry
         (mixed if kind == 'mixed' else single).append(entry)
     translated = {}
+    choice = llm.resolve('translator', model=model) if single or (mixed and model) else _translator_or_none()
+    if choice and choice.get('translates_mixed_lines'):
+        # With the instructions for mixed lines these models leave the foreign part as it is.
+        single, mixed = sorted(single + mixed, key=lambda entry: entry['index']), []
     if single:
-        choice = llm.resolve('translator', model=model)
         if choice.get('prompt_format') == 'translategemma':
             texts = [str(line.get('text', '')) for line in lines]
             for entry in single:
@@ -279,8 +307,10 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
             for chunk in _chunks(single):
                 for key, value in _batch('translator', SYSTEM_SINGLE, chunk, target, context, glossary, notes, model).items():
                     translated[key] = {**value, 'route': 'translator'}
+    # A model chosen by name also gets the mixed lines, except TranslateGemma, which needs one source language.
+    named = model if model and choice.get('prompt_format') != 'translategemma' else None
     for chunk in _chunks(mixed):
-        for key, value in _batch('helper', SYSTEM_MIXED, chunk, target, context, glossary, notes, None).items():
+        for key, value in _batch('translator' if named else 'helper', SYSTEM_MIXED, chunk, target, context, glossary, notes, named).items():
             translated[key] = {**value, 'route': 'helper'}
     for entry in unique.values():
         value = translated[entry['id']]
@@ -340,8 +370,9 @@ def another_version(text, target, current, *, model=None, **context):
     """
     if not second_model(model):
         raise AIUnavailable('Another version needs a second translation model on this PC.', setup_hint='ai_setup')
-    # The helper writes the lines that mix languages, the translator all others.
-    usual = 'helper' if classify_line(text, target)[0] == 'mixed' else 'translator'
+    # The helper writes the lines that mix languages, unless the translator handles those too.
+    mixed_by_helper = not llm.resolve('translator', model=model).get('translates_mixed_lines')
+    usual = 'helper' if mixed_by_helper and classify_line(text, target)[0] == 'mixed' else 'translator'
     other = 'translator' if usual == 'helper' else 'helper'
     for role in (other, usual):
         side = compare_line(text, target, model=model, roles=(role,), **context)[role]

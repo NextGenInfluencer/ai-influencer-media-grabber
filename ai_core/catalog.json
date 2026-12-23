@@ -41,6 +41,7 @@
     "qwen3:14b"
    ],
    "translator": [
+    "gemma4:12b",
     "translategemma:12b",
     "gemma3:12b",
     "qwen3:14b"
@@ -77,7 +78,7 @@
   "gpu_high": [
    "engine-ollama",
    "qwen3:14b",
-   "translategemma:12b",
+   "gemma4:12b",
    "whisper-large-v3-turbo",
    "uvr-kim-vocal-2"
   ],
@@ -418,6 +419,50 @@
     "engine-ollama"
    ],
    "prompt_format": "translategemma",
+   "local": true
+  },
+  {
+   "id": "gemma4:12b",
+   "kind": "llm",
+   "backend": "ollama",
+   "roles": [
+    "translator"
+   ],
+   "profiles": [
+    "gpu_high"
+   ],
+   "name": "Gemma 4 12B",
+   "purpose": "Lyric translation for 10–20 GB GPUs, also for lines that mix languages.",
+   "features": [
+    "Lyric translation",
+    "Mixed-language lines"
+   ],
+   "source": {
+    "publisher": "Ollama library",
+    "url": "https://ollama.com/library/gemma4:12b",
+    "ollama_tag": "gemma4:12b"
+   },
+   "files": [],
+   "size_bytes": 8021618699,
+   "sha256": null,
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "non_commercial": false
+   },
+   "vram_gb": 9.0,
+   "ram_gb": 8,
+   "capabilities": [
+    "completion",
+    "thinking",
+    "tools",
+    "vision"
+   ],
+   "companions": [
+    "engine-ollama"
+   ],
+   "prompt_format": null,
+   "translates_mixed_lines": true,
    "local": true
   },
   {

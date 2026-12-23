@@ -9,7 +9,7 @@ The first version of Media Grabber. It starts again from the tools that are used
 - **YouTube playlists as MP3:** saved in `Music/<name>`, numbered and tagged, and only new songs are fetched next time.
 - **Saved creators:** keep a profile as a card and download only what is new since last time.
 - **Media Tools:** trim, crop, resize, compress, convert and add effects or subtitles.
-- **Captions Studio:** captions, lyrics and translation on your own PC, with the translation under each line.
+- **Captions Studio:** captions, lyrics and translation on your own PC, with the translation under each line and Korean and Greek lyrics in English letters for singing along.
 - **Metadata Cleaner:** remove private details from files without re-encoding, or use the original deeper clean.
 - **Library:** everything you downloaded or made, on one screen, with the folder it is in.
 
