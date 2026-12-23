@@ -16,6 +16,8 @@ KOREAN = {
     '꽃잎': 'kkonnip', '빛나는': 'binnaneun', '끝나지': 'kkeunnaji', '밖에': 'bakke', '부엌': 'bueok', '희망': 'himang',
     '가져가': 'gajeoga', '물론': 'mullon', '사람': 'saram', '별': 'byeol', '강아지': 'gangaji', '심장이': 'simjangi',
     '좋네': 'jonne', '몇 년': 'myeot nyeon', '옷을': 'oseul', '앞으로': 'apeuro', '왜': 'wae', '뭐야': 'mwoya', 'ㅋㅋ': 'kk',
+    '밤의': 'bamui', '밤이': 'bami', '판의': 'panui', '너의': 'neoui', '의미': 'uimi', '무늬': 'muni',
+    '못 와': 'mod wa', '못 오는': 'mod oneun', '못 가': 'mot ga', '연못 와': 'yeonmot wa',
 }
 GREEK = {
     'αγάπη': 'agapi', 'Σε αγαπώ': 'Se agapo', 'για σένα': 'ya sena', 'Γεια σου': 'Ya sou', 'γιατί': 'yati', 'και': 'ke',
@@ -74,6 +76,13 @@ class RomanizedCaptionTests(unittest.TestCase):
         self.assertEqual([r['track'] for r in self.rows(track_mode='translation')], ['translation'])
         self.assertEqual([r['track'] for r in self.rows(romanize=False)], ['original'])
         self.assertEqual([r['track'] for r in self.rows(dict(start=0, end=1, text='Baby tonight', words=[]))], ['original'])
+
+    def test_captions_at_the_top_stay_inside_the_picture(self):
+        for style in (dict(track_mode='both'), dict(track_mode='both', romanize=False), dict(track_mode='both', size=12)):
+            rows = self.rows(position=10, **style)
+            self.assertGreaterEqual(rows[0]['y'] - rows[0]['height'], 0)
+            self.assertLess(rows[-1]['y'], 1920)
+        self.assertEqual(self.rows(position=85)[-1]['y'], 1920 * .85)
 
     def test_words_light_up_with_the_original(self):
         romanized = self.rows()[1]

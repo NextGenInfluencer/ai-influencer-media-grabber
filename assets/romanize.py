@@ -30,6 +30,9 @@ _ASPIRATED = {'ㄱ': 'ㅋ', 'ㄷ': 'ㅌ', 'ㅂ': 'ㅍ', 'ㅈ': 'ㅊ'}
 _RESPELLED = {'꽃잎': '꼰닢', '나뭇잎': '나문닢', '깻잎': '깬닢', '밤일': '밤닐', '서울역': '서울력', '한여름': '한녀름',
               '무슨일': '무슨닐', '못잊': '몬닏', '첫여름': '천녀름', '별일': '별릴', '할일': '할릴', '첫인상': '처딘상'}
 
+# 못 is sung together with a next word that starts with one of these vowels.
+_MOT_JOINS = re.compile(' +[아-앟어-엏오-옿와-왛우-웋워-웧위-윟]')
+
 
 def _syllables(text):
     result = []
@@ -90,6 +93,7 @@ def _korean_word(text):
     for spelled, sounded in _RESPELLED.items():
         text = text.replace(spelled, sounded)
     syllables = _syllables(text)
+    written = [onset for onset, *_ in syllables]
     # 밟 is the one ㄼ that keeps its ㅂ before a consonant.
     for index, (left, right) in enumerate(zip(text, syllables[1:])):
         if left == '밟' and right[0] != 'ㅇ':
@@ -102,13 +106,15 @@ def _korean_word(text):
         voiced = _VOWEL_SOUND[vowel]
         if onset in 'ㅈㅉㅊ' and voiced[0] == 'y':  # 가져 sounds like 가저
             voiced = voiced[1:]
-        elif vowel == 'ㅢ' and onset != 'ㅇ':  # 희망
+        elif vowel == 'ㅢ' and written[index] != 'ㅇ':  # 희망, but 밤의 keeps its ui
             voiced = 'i'
         sound += ('l' if after_l else _ONSET_SOUND[onset]) + voiced + _CODA_SOUND[_CLOSED.get(coda, ' ')]
     return sound
 
 
 def _korean(match):
+    if match.group(0) == '못' and _MOT_JOINS.match(match.string, match.end()):  # 못 와 sounds like 모돠
+        return 'mod'
     result = ''
     for part in re.findall('[\uac00-\ud7a3]+|[\u3131-\u3163]+', match.group(0)):
         if part[0] >= '\uac00':

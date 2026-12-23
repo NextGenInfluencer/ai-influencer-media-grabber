@@ -98,6 +98,11 @@ def rows(cue, style, width, height, font_path, resolve_runs=None, locate_font=No
         row['y']=y;y-=row['advance']+row['gap']
         row['x']=width*style['horizontal']/100
         row['alignment']=style['alignment']
+    # A block placed near the top moves down until its first line is inside the picture, but not out at the bottom.
+    top=result[0]['y']-height*(result[0]['size']+style['box_padding'])/100
+    shift=min(height*.01-top,height-result[-1]['y'])
+    if shift>0:
+        for row in result: row['y']+=shift
     for row in result:
         row['runs']=resolve_runs(row['text']) if resolve_runs else [dict(text=row['text'],font=style['font'])]
         size=height*row['size']/100
