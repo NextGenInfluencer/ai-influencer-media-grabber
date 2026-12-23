@@ -1,5 +1,21 @@
 # Changelog
 
+## [v1.0.1] - 2026-12-23
+
+### Closing the app
+- Closing the window now asks **Exit Media Grabber?** with **Exit** and **Keep running**, and can remember your choice. Change it later in **Settings > When I close the window**.
+- **Exit** ends everything: the window, the app in the background, its icon and its helper programs. Ollama stays open, but the models this app loaded are released.
+- If a download, export, installation or update is still running, the question says so first. **Quit Media Grabber** in Settings can now stop the work and quit too.
+- A download, or a run of the Metadata Cleaner, now goes on when you close the window and keep the app running. Before, closing the window stopped it.
+
+### Icon next to the clock
+- While the app runs, its icon is next to the clock, under the ^ arrow. Hover to see if something is running. Click it to open the app.
+- Right-click it for **Open Media Grabber**, **Download copied link**, **Open downloads folder** and **Exit**.
+- **Download copied link** downloads the post or video you copied without opening the app, and shows a notification when it starts and when it is done. A link to a profile or playlist opens the Download screen with the link filled in, so you can choose first.
+
+### Installing
+- Installing an update or uninstalling now closes the app first, also when it is only running next to the clock.
+
 ## [v1.0.0] - 2026-12-23
 
 The first version of Media Grabber. It starts again from the tools that are used every day.

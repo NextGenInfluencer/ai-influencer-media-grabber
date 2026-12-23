@@ -61,6 +61,7 @@ class OllamaEngine:
     def __init__(self):
         self._process = None
         self._lock = threading.Lock()
+        self.used = set()  # models this app asked for; others belong to other programs
 
     def executable(self):
         candidates = [shutil.which('ollama')]
@@ -161,9 +162,9 @@ class OllamaEngine:
             return {}
         return data if isinstance(data, dict) else {}
 
-    def loaded_models(self):
+    def loaded_models(self, timeout=3):
         try:
-            response = requests.get(self.base_url + '/api/ps', timeout=3, allow_redirects=False)
+            response = requests.get(self.base_url + '/api/ps', timeout=timeout, allow_redirects=False)
             response.raise_for_status()
             entries = response.json().get('models', [])
         except (requests.RequestException, ValueError, AttributeError):
@@ -171,9 +172,19 @@ class OllamaEngine:
         return [entry.get('name') or entry.get('model') for entry in entries if isinstance(entry, dict)
                 and (entry.get('name') or entry.get('model'))]
 
-    def unload(self, model):
+    def unload(self, model, timeout=(3, 30)):
         requests.post(self.base_url + '/api/generate', json={'model': model, 'keep_alive': 0},
-                      timeout=(3, 30), allow_redirects=False)
+                      timeout=timeout, allow_redirects=False)
+
+    def unload_used(self, timeout=2):
+        """On exit: free the models this app loaded. Ollama and other programs' models are left alone."""
+        used = {tag if ':' in tag else f'{tag}:latest' for tag in self.used}
+        for model in self.loaded_models(timeout) if used else []:
+            if model in used:
+                try:
+                    self.unload(model, timeout)
+                except requests.RequestException as exc:
+                    log.warning('Could not unload Ollama model %s: %s', model, exc)
 
     def unload_all(self):
         for model in self.loaded_models():

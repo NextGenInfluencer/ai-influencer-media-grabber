@@ -1,4 +1,4 @@
-/* Shared app shell: #tab links and header popover menus. */
+/* Shared app shell: #tab links, header popover menus, and telling the app which windows are open. */
 (() => {
   'use strict';
 
@@ -40,6 +40,60 @@
     });
   }
 
+  // --- Tell the app this window is open, and when it closes ---
+  // The app asks "exit or keep running?" once the last window is gone.
+  const pageId = (crypto.randomUUID?.() || String(Math.random()).slice(2));
+  const page = window.location.pathname === '/' ? 'home' : 'other';
+  const nativeFetch = window.__nativeFetch || window.fetch.bind(window);
+  let messageNumber = 0, refreshing = false;
+
+  const tokenTag = () => document.querySelector('meta[name="media-token"]');
+
+  function tellApp(leaving) {
+    messageNumber += 1;
+    return nativeFetch('/api/heartbeat', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-Media-Token': tokenTag()?.content || '' },
+      body: JSON.stringify({ id: pageId, n: messageNumber, page, waiting: window.waitingDownloads?.() || 0, leaving }),
+    });
+  }
+
+  /** After a restart the app no longer knows the old token. */
+  async function refreshToken() {
+    if (refreshing) return false;
+    refreshing = true;
+    try {
+      const response = await nativeFetch('/', { cache: 'no-store' });
+      const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('meta[name="media-token"]');
+      if (!fresh || !tokenTag()) return false;
+      tokenTag().content = fresh.content;
+      return true;
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  async function heartbeat() {
+    try {
+      let response = await tellApp(false);
+      if (response.status === 403 && await refreshToken()) response = await tellApp(false);
+      if (!response.ok) return;
+      const { link } = await response.json();
+      if (link) window.showDownloadLink?.(link);
+    } catch { /* the app is restarting or closed */ }
+  }
+
+  function initHeartbeat() {
+    heartbeat();
+    setInterval(heartbeat, 4000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') heartbeat(); });
+    window.addEventListener('focus', heartbeat);
+    window.addEventListener('pagehide', () => { tellApp(true).catch(() => {}); });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) heartbeat(); });
+  }
+
+  initHeartbeat();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initShell);
   } else {

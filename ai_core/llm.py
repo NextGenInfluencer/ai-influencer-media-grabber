@@ -235,6 +235,7 @@ def _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_to
     gpu.register_evictor(lease_name, lambda t=tag: engines.ollama.unload(t) if engines.ollama.running() else None)
     with gpu.lease(lease_name, vram_gb):
         _evict_other_ollama_models(tag)
+        engines.ollama.used.add(tag)
         try:
             with requests.post(engines.ollama.base_url + '/api/chat', json=payload, stream=True,
                                timeout=(10, 180), allow_redirects=False) as response:

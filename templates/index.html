@@ -6,7 +6,7 @@
     <meta name="media-token" content="{{ api_token }}">
     <meta name="description" content="Download, trim, caption and clean photos and videos on your own computer">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
-    <title>Media Grabber</title>
+    <title>{{ app_title }}</title>
     <script>
         (function () {
             const nativeFetch = window.fetch.bind(window);
@@ -25,11 +25,11 @@
     </script>
     <link href="/static/vendor/css/fontawesome-6.7.2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/app_shell.css?v=6.0">
-    <link rel="stylesheet" href="/static/app.css?v=6.0">
+    <link rel="stylesheet" href="/static/app.css?v=6.1">
     <link rel="stylesheet" href="/static/library.css?v=2">
     <link rel="stylesheet" href="/static/creators.css?v=1">
     <link rel="stylesheet" href="/static/ai_setup.css?v=6.0">
-    <script src="/static/app_shell.js?v=6.0" defer></script>
+    <script src="/static/app_shell.js?v=6.1" defer></script>
     <script src="/static/ai_setup.js?v=5.0" defer></script>
 </head>
 <body class="mg">
@@ -452,6 +452,14 @@
                     <div class="setting">
                         <div><h2>Keyboard shortcuts</h2><p>Ctrl+Enter starts the screen you're on. Esc closes a window.</p></div>
                     </div>
+                    <div class="setting" id="closeChoiceRow" hidden>
+                        <div><h2 id="closeChoiceLabel">When I close the window</h2><p>If it keeps running, you find it next to the clock, under the ^ arrow.</p></div>
+                        <select id="closeChoice" class="mg-select" aria-labelledby="closeChoiceLabel" onchange="saveCloseChoice()">
+                            <option value="ask">Ask me</option>
+                            <option value="keep">Keep running</option>
+                            <option value="exit">Exit</option>
+                        </select>
+                    </div>
                     <div class="setting">
                         <div><h2>Quit</h2><p>Closes the app and everything it runs in the background.</p></div>
                         <button type="button" onclick="exitApp()" class="mg-btn">Quit Media Grabber</button>
@@ -697,6 +705,7 @@
             }
 
             if (targetTab === 'gallery') window.loadGallery?.();
+            if (targetTab === 'settings') loadCloseChoice();
         }
         window.switchTab = switchTab;
         
@@ -2309,13 +2318,58 @@
         }
 
         async function exitApp() {
-            if (!confirm('Quit Media Grabber?')) return;
             try {
-                const response = await fetch('/api/shutdown', { method: 'POST' });
+                const { work } = await (await fetch('/api/close_choice')).json();
+                const waiting = window.waitingDownloads();
+                const warning = [
+                    work.length ? `Still running: ${work.join(', ')}. Quitting stops ${work.length === 1 ? 'it' : 'them'}.` : '',
+                    waiting ? `${waiting} link${waiting === 1 ? '' : 's'} still waiting in the list will not start.` : ''
+                ].filter(Boolean).join('\n');
+                if (!confirm(warning ? `Quit Media Grabber?\n\n${warning}` : 'Quit Media Grabber?')) return;
+                const response = await fetch('/api/shutdown', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stop_work: work.length > 0 })
+                });
                 if (!response.ok) { const data = await response.json(); showToast("Can't quit yet", data.error); return; }
             } catch (e) { showToast('Could not quit', e.message); return; }
-            window.close();
+            // The app closes its own window. A normal browser tab stays, so say that it can go.
+            const check = setInterval(() => fetch('/api/health_check', { cache: 'no-store' }).catch(() => {
+                clearInterval(check);
+                showToast('Media Grabber has closed', 'You can close this tab.');
+            }), 1000);
         }
+
+        async function loadCloseChoice() {
+            try {
+                const { available, choice } = await (await fetch('/api/close_choice')).json();
+                document.getElementById('closeChoiceRow').hidden = !available;
+                document.getElementById('closeChoice').value = choice;
+            } catch (e) { console.warn('Could not read the close setting', e); }
+        }
+
+        async function saveCloseChoice() {
+            try {
+                const response = await fetch('/api/close_choice', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ choice: document.getElementById('closeChoice').value })
+                });
+                if (!response.ok) throw new Error('The app could not save it.');
+            } catch (e) { showToast('Not saved', e.message); loadCloseChoice(); }
+        }
+
+        // Used by app_shell.js: links that wait in this page are lost when it closes.
+        window.waitingDownloads = () => downloadQueue.filter(task => !task.cancelled).length;
+        /** "Download copied link" found a profile or playlist: show it in the box, not started. */
+        window.showDownloadLink = link => {
+            switchTab('downloader');
+            const box = document.getElementById('url');
+            const links = box.value.split('\n').map(line => line.trim()).filter(Boolean);
+            if (!links.includes(link)) box.value = [...links, link].join('\n');
+            box.dispatchEvent(new Event('input', { bubbles: true }));
+            box.focus();
+        };
 
         function appendConsoleLog(entry) {
             const logsContainer = document.getElementById('liveConsoleLogs');
@@ -2751,48 +2805,6 @@
                 if (label) label.textContent = 'Update tools';
             }
         }
-
-        // --- Client Heartbeat Keepalive ---
-        let _heartbeatRefreshing = false;
-        async function refreshMediaTokenFromIndex() {
-            if (_heartbeatRefreshing) return false;
-            _heartbeatRefreshing = true;
-            try {
-                const rawFetch = window.__nativeFetch || fetch;
-                const resp = await rawFetch('/', { cache: 'no-store' });
-                if (!resp.ok) return false;
-                const html = await resp.text();
-                const match = html.match(/<meta\s+name=["']media-token["']\s+content=["']([^"']+)["']/i);
-                if (match && match[1]) {
-                    const meta = document.querySelector('meta[name="media-token"]');
-                    if (meta) meta.setAttribute('content', match[1]);
-                    return true;
-                }
-            } catch {
-                /* ignore offline restart window */
-            } finally {
-                _heartbeatRefreshing = false;
-            }
-            return false;
-        }
-
-        function sendClientHeartbeat() {
-            fetch('/api/heartbeat', { method: 'POST', keepalive: true })
-                .then(async (res) => {
-                    if (res && res.status === 403 && await refreshMediaTokenFromIndex()) {
-                        return fetch('/api/heartbeat', { method: 'POST', keepalive: true });
-                    }
-                })
-                .catch(() => {});
-        }
-        setInterval(sendClientHeartbeat, 4000);
-        sendClientHeartbeat();
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                sendClientHeartbeat();
-            }
-        });
-        window.addEventListener('focus', () => sendClientHeartbeat());
     </script>
 
     <!-- App and download tool updates -->

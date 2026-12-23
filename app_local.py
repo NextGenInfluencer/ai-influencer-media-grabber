@@ -51,7 +51,9 @@ from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
 import creator_composition
 import creators
+import quick_download
 import saved_work
+from app_exit import CHOICES, ExitControl, load_choice, save_choice
 from assets import hwaccel
 from typing import Any, Optional, cast
 
@@ -118,6 +120,8 @@ sys.stderr = log_capture
 
 # Global dict to store cancel flags for download tasks
 cancel_flags = {}
+# Links of the downloads that are running now, by task
+running_links: dict[str, list[str]] = {}
 
 # Ensure the Documents/Media Grabber folder exists immediately on startup
 DEFAULT_SAVE_DIR = os.environ.get("MEDIA_GRABBER_DATA_DIR") or os.path.join(os.path.expanduser("~"), "Documents", "Media Grabber")
@@ -724,7 +728,12 @@ def shazam_file(audio_path):
         print("Shazam error:", str(e) or type(e).__name__)
         return None
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
+PORT = int(os.environ.get("MEDIA_GRABBER_PORT") or 5000)
+# The window titles are how the app finds its own windows, so a copy on another port must not share them.
+APP_TITLE = "Media Grabber" if PORT == 5000 else f"Media Grabber {PORT}"
+CAPTIONS_TITLE = f"Captions Studio \u2014 {APP_TITLE}"
+APP_SETTINGS_FILE = os.path.join(DEFAULT_SAVE_DIR, 'app_settings.json')
 SERVER_START_TIME = time.time()
 
 # --- Active Job & Auto-Shutdown Watchdog State ---
@@ -758,6 +767,52 @@ def is_busy():
         if "app_updater_state" in globals():
             updater_busy = globals()["app_updater_state"].get("is_updating", False)
         return _active_jobs_count > 0 or installer_busy or updater_busy
+
+def running_work():
+    """Everything that exiting would stop, in words. Wider than is_busy(): includes model and tool downloads."""
+    from ai_core import models
+    work = []
+    with _active_jobs_lock:
+        other_jobs = _active_jobs_count - len(running_links)
+    if running_links:
+        work.append('a download')
+    if other_jobs > 0:
+        work.append('an export or another job')
+    if models._downloads_running():
+        work.append('an AI model download')
+    if ai_installer_state["is_installing"]:
+        work.append('the AI installation')
+    elif app_updater_state["is_updating"]:
+        work.append('an app update')
+    elif _maintenance_lock.locked():
+        work.append('an update of the download tools')
+    return work
+
+def stop_all_work():
+    from ai_core import models
+    subprocess.cancel_all()
+    for task_id in list(cancel_flags):
+        cancel_flags[task_id] = True
+    for job in models.jobs():
+        models.cancel(job['id'])
+
+def release_ai_models():
+    from ai_core import engines
+    engines.ollama.unload_used()
+
+def tray_tip():
+    work = running_work()
+    if not work:
+        return APP_TITLE
+    return f"{APP_TITLE}: {'downloading' if any('download' in item and 'tools' not in item for item in work) else 'working'}"
+
+exit_control = ExitControl(APP_SETTINGS_FILE, running_work, stop_all_work, release_ai_models, APP_TITLE,
+                           (APP_TITLE, CAPTIONS_TITLE), lambda: open_desktop_window())
+
+@app.context_processor
+def window_titles():
+    exit_control.pages.loading()  # every app page is rendered through here
+    return {'app_title': APP_TITLE, 'captions_title': CAPTIONS_TITLE}
 
 @app.route('/')
 def index():
@@ -1301,7 +1356,10 @@ def preview_url():
 
 @app.route('/api/download', methods=['POST'])
 def download_video():
-    data = request.get_json(silent=True) or {}
+    return start_download(request.get_json(silent=True) or {})
+
+def start_download(data):
+    """Response that streams the progress. Also used by the icon by the clock, outside a request."""
     urls_raw = str(data.get('url') or '')
     output_root = str(data.get('path') or '').strip() or DEFAULT_SAVE_DIR
     custom_name = data.get('filename')
@@ -1561,6 +1619,7 @@ def download_video():
 
         def run_dl():
             increment_active_job()
+            running_links[task_id] = urls
             try:
                 with cancellation_scope(lambda: cancel_flags.get(task_id, False)):
                     _run_dl_worker()
@@ -1568,33 +1627,94 @@ def download_video():
                 q.put({'error': str(exc), 'done': True})
             finally:
                 cancel_flags.pop(task_id, None)
+                running_links.pop(task_id, None)
                 decrement_active_job()
 
         t = threading.Thread(target=run_dl, daemon=True)
         t.start()
 
-        finished = False
-        try:
-            while True:
-                try:
-                    msg = q.get(timeout=10)
-                except queue.Empty:
-                    yield ': working\n\n'
-                    continue
-                yield f"data: {json.dumps(msg)}\n\n"
-                if msg.get("done") or msg.get("error"):
-                    finished = True
-                    break
-        except GeneratorExit:
-            # The client disconnected (tab closed / fetch aborted): stop the worker instead of orphaning it.
-            if t.is_alive():
-                cancel_flags[task_id] = True
-            raise
-        finally:
-            if finished and not t.is_alive():
-                cancel_flags.pop(task_id, None)
+        # The worker goes on when the window closes; the exit question or a Stop button ends it.
+        while True:
+            try:
+                msg = q.get(timeout=10)
+            except queue.Empty:
+                yield ': working\n\n'
+                continue
+            yield f"data: {json.dumps(msg)}\n\n"
+            if msg.get("done") or msg.get("error"):
+                break
 
     return Response(generate(), mimetype='text/event-stream')
+
+
+# --- Download the copied link from the icon by the clock ---
+
+_quick_links: set[str] = set()
+_quick_lock = threading.Lock()
+_link_for_page: dict[str, Any] = {'link': None, 'until': 0.0}
+
+
+def fill_in_link(link):
+    """Show the Download screen with the link in the box, not started. The page picks it up with its heartbeat."""
+    _link_for_page.update(link=link, until=time.time() + 60)
+    exit_control.show_window(APP_TITLE)
+
+
+def take_link_for_page():
+    link, _link_for_page['link'] = _link_for_page['link'], None
+    return link if time.time() < _link_for_page['until'] else None
+
+
+def leads_to_many(link):
+    """Short links and other sites can hide a whole profile or album."""
+    if quick_download.is_one_post(link):
+        return False
+    try:
+        options = {'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist', 'skip_download': True,
+                   'playlistend': quick_download.MANY + 1, 'socket_timeout': 30}
+        with yt_dlp.YoutubeDL(cast(Any, options)) as ydl:
+            info = ydl.extract_info(link, download=False) or {}
+        return is_collection_url(str(info.get('webpage_url') or '')) or quick_download.has_many(info)
+    except Exception:
+        return False  # the download itself reports what is wrong
+
+
+def download_copied_link(text):
+    kind, link = quick_download.sort_link(text)
+    if kind is None:
+        exit_control.notify('No link copied', 'Copy one link to a post or video, then try again.')
+        return
+    if kind == 'collection':
+        fill_in_link(link)
+        return
+    if ai_installer_state["is_installing"] or app_updater_state["is_updating"]:
+        exit_control.notify("Can't download yet", 'Wait for the installation or update to finish.')
+        return
+    with _quick_lock:
+        if link in _quick_links or any(link in links for links in list(running_links.values())):
+            return
+        _quick_links.add(link)
+    try:
+        exit_control.notify('Download started', urllib.parse.urlsplit(link).hostname)
+        if leads_to_many(link):
+            fill_in_link(link)
+            return
+        browser = 'cookies.txt' if cookie_status().get('valid') else 'none'
+        with app.app_context():
+            answer = start_download({'url': link, 'browser': browser, 'processing_options': quick_download.DEFAULT_OPTIONS})
+            if isinstance(answer, tuple):
+                result = answer[0].get_json()
+            else:
+                result = {}
+                for part in answer.response:
+                    if part.startswith('data: '):
+                        result = json.loads(part[6:])
+        exit_control.notify(*quick_download.result_message(result))
+    except Exception as exc:
+        exit_control.notify(*quick_download.result_message({'error': friendly_download_error(strip_ansi(exc), link)}))
+    finally:
+        with _quick_lock:
+            _quick_links.discard(link)
 
 
 # --- Saved creators ---
@@ -2145,6 +2265,24 @@ def preview_file():
     return send_file(path)
 
 
+def keep_going(work, finish=lambda: None):
+    """Stream ``work`` but run it on its own thread, so it also finishes when the window closes."""
+    messages = queue.Queue()
+
+    def run():
+        try:
+            for message in work:
+                messages.put(message)
+        except Exception as exc:
+            print(f'Work stopped: {exc}', flush=True)
+        finally:
+            finish()
+            messages.put(None)
+
+    threading.Thread(target=run, daemon=True).start()
+    return iter(messages.get, None)
+
+
 def tracked_cleaner(targets, output_dir, **options):
     from cleaner import run_batch_cleaner
     increment_active_job()
@@ -2167,7 +2305,7 @@ def batch_clean():
 
     try:
         from cleaner import run_batch_cleaner
-        return Response(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
+        return Response(keep_going(tracked_cleaner(target_dirs, output_dir, is_upload=False, inject_exif=inject_exif, privacy_only=privacy_only)), mimetype='text/event-stream')
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -2200,9 +2338,8 @@ def batch_clean_upload():
                 file_path = os.path.join(file_folder, safe_media_name(file.filename))
                 file.save(file_path)
                 uploaded_paths.append(file_path)
-        response = Response(tracked_cleaner(uploaded_paths, output_dir, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only), mimetype='text/event-stream')
-        response.call_on_close(discard_uploads)
-        return response
+        return Response(keep_going(tracked_cleaner(uploaded_paths, output_dir, is_upload=True, inject_exif=inject_exif, privacy_only=privacy_only),
+                                   discard_uploads), mimetype='text/event-stream')
     except Exception as e:
         discard_uploads()
         return jsonify({"error": str(e)}), 500
@@ -2479,7 +2616,25 @@ def heartbeat():
     global _last_heartbeat, _has_received_heartbeat
     _last_heartbeat = time.time()
     _has_received_heartbeat = True
-    return jsonify({"status": "alive", "busy": is_busy()})
+    answer = {"status": "alive", "busy": is_busy()}
+    page = request.get_json(silent=True)
+    if isinstance(page, dict) and page.get('id'):
+        numbers = [value if isinstance(value, int) else 0 for value in (page.get('n'), page.get('waiting'))]
+        register = exit_control.pages.leave if page.get('leaving') else exit_control.pages.beat
+        register(str(page['id'])[:64], *numbers)
+        if page.get('page') == 'home' and not page.get('leaving'):
+            answer['link'] = take_link_for_page()
+    return jsonify(answer)
+
+@app.route('/api/close_choice', methods=['GET', 'POST'])
+def close_choice():
+    """What closing the window does, and what is running now."""
+    if request.method == 'POST':
+        choice = (request.get_json(silent=True) or {}).get('choice')
+        if choice not in CHOICES:
+            return jsonify(error='Choose ask, keep or exit.'), 400
+        save_choice(APP_SETTINGS_FILE, choice)
+    return jsonify(choice=load_choice(APP_SETTINGS_FILE), available=exit_control.tray is not None, work=running_work())
 
 def _watchdog_loop():
     if not ENABLE_WATCHDOG:
@@ -2492,6 +2647,7 @@ def _watchdog_loop():
             if elapsed > HEARTBEAT_TIMEOUT:
                 if not is_busy():
                     print(f"[Watchdog] No client heartbeat for {int(elapsed)}s (timeout={int(HEARTBEAT_TIMEOUT)}s). Shutting down cleanly...", flush=True)
+                    exit_control.remove_icon()
                     os._exit(0)
 
 if ENABLE_WATCHDOG:
@@ -2499,12 +2655,12 @@ if ENABLE_WATCHDOG:
 
 @app.route('/api/shutdown', methods=['POST'])
 def shutdown_app():
-    if is_busy():
-        return jsonify(error='Work is still running. Wait for it to finish before exiting.'), 409
+    work = running_work()
+    if work and (request.get_json(silent=True) or {}).get('stop_work') is not True:
+        return jsonify(error=f'Still running: {", ".join(work)}.', work=work), 409
     def do_shutdown():
         time.sleep(0.5)
-        print("Shutting down Media Grabber server...", flush=True)
-        os._exit(0)
+        exit_control.exit()
     threading.Thread(target=do_shutdown, daemon=True).start()
     return jsonify({"status": "App shutting down..."})
 
@@ -2560,6 +2716,7 @@ def restart_server():
             print(f"Failed to schedule server restart: {e}", flush=True)
         finally:
             time.sleep(0.2)
+            exit_control.remove_icon()
             os._exit(0)
     threading.Thread(target=restart_task, daemon=True).start()
     return jsonify({"status": "Server restarting..."})
@@ -2765,7 +2922,7 @@ def api_download_engines_update():
         _maintenance_lock.release()
     return jsonify(result), (200 if result.get("ok") else 500)
 
-def open_desktop_window(url="http://127.0.0.1:5000"):
+def open_desktop_window(url=f"http://127.0.0.1:{PORT}"):
     candidates = [
         os.path.expandvars(r'%ProgramFiles%\Google\Chrome\Application\chrome.exe'),
         os.path.expandvars(r'%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe'),
@@ -2799,11 +2956,22 @@ register_captions(app, DEFAULT_SAVE_DIR, increment_active_job, decrement_active_
 
 
 if __name__ == '__main__':
-    from waitress import serve
+    import atexit
+    from waitress import create_server
     print("\n" + "="*50, flush=True)
-    print(" SERVER ONLINE AND READY! http://127.0.0.1:5000 ", flush=True)
+    print(f" SERVER ONLINE AND READY! http://127.0.0.1:{PORT} ", flush=True)
     print("="*50 + "\n", flush=True)
     if "--no-browser" not in sys.argv:
         threading.Timer(1.25, open_desktop_window).start()
     # Long-lived SSE streams and polling each hold a worker thread.
-    serve(app, host='127.0.0.1', port=5000, threads=24)
+    server = create_server(app, host='127.0.0.1', port=PORT, threads=24)
+
+    def copied_link():
+        # The clipboard is read here only, after a click on the menu.
+        download_copied_link(exit_control.windows.clipboard_text())
+
+    exit_control.start(os.path.join(app.root_path, 'assets', 'app_icon.ico'),
+                       [('Open Media Grabber', exit_control.show_window), ('Download copied link', copied_link),
+                        ('Open downloads folder', lambda: os.startfile(DEFAULT_SAVE_DIR))], tray_tip)
+    atexit.register(exit_control.remove_icon)
+    server.run()

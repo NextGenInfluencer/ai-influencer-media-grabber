@@ -17,6 +17,11 @@ jobs:
   build-and-upgrade:
     runs-on: windows-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The latest release, and the oldest 5.x installer that was published (5.0.6 used the same setup script).
+        previous: [latest, v5.0.8]
     env:
       PYTHONIOENCODING: utf-8
       GH_TOKEN: ${{ github.token }}
@@ -30,13 +35,15 @@ jobs:
           if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup -y --no-progress }
       - name: Build the installer
         run: python build_staging.py
-      - name: Download the latest published release
+      - name: Download the earlier release
         run: |
-          $assets = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq '.tag_name' 2>$null
-          if ($LASTEXITCODE -eq 0 -and $assets) {
-            gh release download $assets --repo $env:GITHUB_REPOSITORY --pattern '*-Setup.exe' --dir previous
-          } else { Write-Host 'No earlier release: testing a fresh install only.' }
-          exit 0
+          $tag = '${{ matrix.previous }}'
+          if ($tag -eq 'latest') {
+            $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq '.tag_name' 2>$null
+            if ($LASTEXITCODE -ne 0 -or -not $tag) { Write-Host 'No earlier release: testing a fresh install only.'; exit 0 }
+          }
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern '*-Setup.exe' --dir previous
+          exit $LASTEXITCODE
       - name: Install over it and start the app
         run: |
           $new = (Get-Item dist\Media-Grabber-v*-Setup.exe).FullName
@@ -44,6 +51,7 @@ jobs:
           if ($old) { ./tests/installer_upgrade.ps1 -NewSetup $new -OldSetup $old.FullName }
           else { ./tests/installer_upgrade.ps1 -NewSetup $new }
       - uses: actions/upload-artifact@v4
+        if: matrix.previous == 'latest'
         with:
           name: installer
           path: |
