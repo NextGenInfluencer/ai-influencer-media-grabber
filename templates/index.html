@@ -2697,6 +2697,8 @@ https://www.youtube.com/watch?v=..."></textarea>
                             window.currentProfileData[previewId] = data;
                             window.profileDownloadModes = window.profileDownloadModes || {};
                             const initialMode = data.default_mode || 'all';
+                            const profileLabel = { tiktok: 'TikTok Profile', youtube: 'YouTube' }[data.platform] || 'Instagram Profile';
+                            const hiddenModes = { tiktok: ['reels'], youtube: ['photos', 'videos', 'reels'] }[data.platform] || [];
                             window.profileDownloadModes[url] = initialMode;
                             const activeModeCls = 'px-3 py-1.5 rounded-xl bg-pink-500 text-white font-semibold text-xs shadow-md transition flex items-center space-x-1.5 cursor-pointer';
                             const idleModeCls = 'px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs border border-white/10 transition flex items-center space-x-1.5 cursor-pointer';
@@ -2714,7 +2716,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                                         <div class="min-w-0">
                                             <div class="flex items-center space-x-2">
                                                 <span class="text-xs font-bold text-white truncate">@${escapeHtml(data.username || data.uploader)}</span>
-                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-pink-500/20 text-pink-300 border border-pink-500/30">Instagram Profile</span>
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-pink-500/20 text-pink-300 border border-pink-500/30">${profileLabel}</span>
                                             </div>
                                             <div class="text-[10px] text-zinc-400 mt-0.5">${subtitleText}</div>
                                         </div>
@@ -2748,6 +2750,7 @@ https://www.youtube.com/watch?v=..."></textarea>
                                     ` : ''}
                                 </div>
                             `;
+                            hiddenModes.forEach(m => document.getElementById(`btn-mode-${m}-${previewId}`)?.remove());
                             return;
                         }
 

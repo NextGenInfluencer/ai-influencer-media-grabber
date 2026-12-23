@@ -1,5 +1,14 @@
 # Changelog
 
+## [v5.3.2] - Unreleased
+- **Whole TikTok profiles, YouTube channels and playlists (`profile_download.py`, `ig_gallery_dl.py`, `app_local.py`, `templates/index.html`, `tests/test_profile_download.py`):**
+  - TikTok profile links (`tiktok.com/@name`) failed because yt-dlp can no longer list profiles. They are now listed through gallery-dl, and each video still downloads through yt-dlp at the chosen quality.
+  - YouTube channels and playlists read every video before saving the first one, and ignored Stop meanwhile. Posts now download one at a time with `[3/195]` progress, Stop works between posts, and one private or broken post no longer ends the whole download.
+  - Posts already in the library are skipped, and ten failures in a row stop the run instead of retrying a blocked profile hundreds of times.
+  - TikTok profiles and YouTube channels show the profile card with **Inspect & Select**. TikTok photo posts save into the creator's folder instead of a `Gallery-…` folder.
+- Short links such as `vm.tiktok.com` show their title and thumbnail in the preview.
+- Song identification gives up after 12 seconds instead of holding a download for almost a minute.
+
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**
   - Added `ig_gallery_dl.py` (`patch_gallery_dl_instagram`) to normalize missing `mp4` extensions on modern extensionless Instagram `o1/v/t2/f2/...` Reel CDN URLs, use GraphQL `user_reels()` payloads (`video_versions` / `video_dash_manifest`) directly without slow/failing per-Reel REST `/v1/media/{id}/info/` fan-out, and isolate non-login per-Reel lookup errors while still failing fast on login walls.

@@ -45,6 +45,7 @@ from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredE
                               read_json_with_recovery, wants_playlist, write_json_with_backup,
                               check_download_engines, download_engines_status,
                               update_download_engines, validate_engine_packages)
+from profile_download import MAX_CONSECUTIVE_FAILURES, expand_collection, is_collection_url, preview_collection, tiktok_username
 from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
 from ai_core.errors import AIUnavailable
@@ -707,17 +708,20 @@ def is_safe_path(path):
     except Exception:
         return False
 
+SHAZAM_TIMEOUT = 12  # seconds
+
 def shazam_file(audio_path):
     async def recognize():
         shazam = Shazam()
-        return await shazam.recognize(audio_path)
+        # The library retries for almost a minute when the service refuses a request.
+        return await asyncio.wait_for(shazam.recognize(audio_path), SHAZAM_TIMEOUT)
     try:
         return asyncio.run(recognize())
     except Exception as e:
-        print("Shazam error:", e)
+        print("Shazam error:", str(e) or type(e).__name__)
         return None
 
-APP_VERSION = "5.3.1"
+APP_VERSION = "5.3.2"
 SERVER_START_TIME = time.time()
 
 # --- Active Job & Auto-Shutdown Watchdog State ---
@@ -1274,10 +1278,12 @@ def preview_url():
             if not ig_info:
                 return jsonify({"error": "Instagram returned no data for this post"}), 502
             return jsonify(ig_info)
+        if is_collection_url(url):
+            return jsonify(preview_collection(url, browser=browser))
         ydl_opts: dict[str, Any] = {
             'quiet': True,
             'no_warnings': True,
-            'extract_flat': True,
+            'extract_flat': 'in_playlist',  # follow short links such as vm.tiktok.com
             'skip_download': True,
             'noplaylist': not wants_playlist(url),
             **ydl_patch,
@@ -1374,11 +1380,17 @@ def download_video():
         if postprocessors:
             common_opts['postprocessors'] = postprocessors
 
-        def ydl_options(target_dir, url):
+        def ydl_options(target_dir, url, job):
+            if job.get('folder'):
+                out_dir = os.path.join(target_dir, job['folder'].replace('%', '%%'))
+                out_name = f"{job['index']} - {name_template}"
+            else:
+                out_dir = os.path.join(target_dir, '%(playlist_title,uploader)s')
+                out_name = '%(playlist_index|)s%(playlist_index& - |)s' + name_template
             opts: dict[str, Any] = {
                 **common_opts,
                 **cookie_patch,
-                'outtmpl': os.path.join(target_dir, '%(playlist_title,uploader)s', '%(playlist_index|)s%(playlist_index& - |)s' + name_template),
+                'outtmpl': os.path.join(out_dir, out_name),
                 'noplaylist': not wants_playlist(url),
                 'js_runtimes': {'node': {'path': node_exe}} if os.path.isfile(node_exe) else {'node': {}},
             }
@@ -1388,9 +1400,9 @@ def download_video():
                 opts['max_sleep_interval'] = 15
             return opts
 
-        def download_with_ytdlp(url, target_dir, prefix):
+        def download_with_ytdlp(url, target_dir, prefix, job):
             """One extraction per URL; a name collision gets a ' (n)' suffix without re-extracting."""
-            opts = ydl_options(target_dir, url)
+            opts = ydl_options(target_dir, url, job)
             try:
                 with yt_dlp.YoutubeDL(cast(Any, opts)) as ydl:
                     info = ydl.extract_info(url, download=False)
@@ -1414,18 +1426,48 @@ def download_video():
                 unsupported = any(message in err_msg for message in UNSUPPORTED_BY_YTDLP)
                 if unsupported or host_matches(url, 'pinterest.com', 'pin.it'):
                     q.put({"status": f"{prefix}Unsupported by yt-dlp. Downloading via gallery-dl..."})
-                    return gallery_download(url, target_dir, browser, q.put, custom_name=custom_name), None
+                    username = tiktok_username(url)
+                    return gallery_download(url, target_dir, browser, q.put, custom_name=custom_name,
+                                            folder_name=username), None
                 raise RuntimeError(friendly_download_error(err_msg, url)) from e
 
         def _run_dl_worker():
-            total = len(urls)
             failed_count = 0
             failure_messages = []
             login_required = False
+            already_saved = 0
+            consecutive_failures = 0
+            jobs = []
+            for url in urls:
+                if not is_collection_url(url):
+                    jobs.append({'url': url})
+                    continue
+                check_cancelled()
+                q.put({"status": "Listing every post. Large profiles can take a minute..."})
+                try:
+                    found, saved = expand_collection(
+                        url, os.path.join(output_root, platform_folder(url)), browser, q.put, mode=profile_mode,
+                        selected_urls=selected_urls, audio_only=quality == 'audio_only')
+                    jobs.extend(found)
+                    already_saved += saved
+                except Exception as e:
+                    check_cancelled()
+                    failed_count += 1
+                    error_msg = friendly_download_error(strip_ansi(e), url)
+                    failure_messages.append(error_msg[:300])
+                    q.put({"status": f"Error: {error_msg}"})
+            total = len(jobs)
             last_final_path = None
             last_target_dir = None
-            for idx, url in enumerate(urls, 1):
+            for idx, job in enumerate(jobs, 1):
+                url = job['url']
                 check_cancelled()
+                if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
+                    failed_count += total - idx + 1
+                    failure_messages.insert(0, f"Stopped after {consecutive_failures} failures in a row; "
+                                               f"{total - idx + 1} post(s) were not tried. Try again later")
+                    break
+                consecutive_failures += 1  # reset once this post succeeds
                 prefix = f"[{idx}/{total}] " if total > 1 else ""
                 q.put({"status": f"{prefix}Starting download..."})
                 target_dir = os.path.join(output_root, platform_folder(url))
@@ -1441,7 +1483,7 @@ def download_video():
                                                 profile_mode=profile_mode, selected_urls=selected_urls,
                                                 download_opts=common_opts)
                     else:
-                        info, namer = download_with_ytdlp(url, target_dir, prefix)
+                        info, namer = download_with_ytdlp(url, target_dir, prefix, job)
 
                     entries = list(media_entries(info))
                     if not entries:
@@ -1455,6 +1497,7 @@ def download_video():
                         last_final_path = final_path
                         failed_count += len(problems)
                         failure_messages.extend(problems)
+                    consecutive_failures = 0
                 except LoginRequiredError as e:
                     login_required = True
                     failed_count += 1
@@ -1468,7 +1511,8 @@ def download_video():
 
             invalidate_gallery_cache()
             if failed_count == 0:
-                q.put({"status": "All Downloads Complete!", "done": True, "file_path": last_final_path, "output_path": last_target_dir})
+                skipped_note = f" ({already_saved} already in your library)" if already_saved else ''
+                q.put({"status": f"All Downloads Complete!{skipped_note}", "done": True, "file_path": last_final_path, "output_path": last_target_dir})
             else:
                 summary = '; '.join(failure_messages[:5]) or 'Check the activity log.'
                 q.put({"error": f"Finished with {failed_count} failed item(s): {summary}", "done": True,
