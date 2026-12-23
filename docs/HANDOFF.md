@@ -5,6 +5,8 @@ Read this file first, then `AGENTS.md` (workspace rules), `docs/v5-architecture.
 ## What this app is
 A **public, free Windows app** for AI-influencer creators. The core rule is that the creator never has to open another app. It installs small and works fully without AI: downloader, Media Tools, AI Cleaner, Captions Studio, gallery. AI is **opt-in**: the app detects the PC, recommends a profile, and downloads nothing without showing the size, source and license first. It must run on laptops without a GPU (smaller models) as well as on the owner's RTX 3080 12 GB PC (best free models). **Nothing may be faked:** if a capability is missing, say so (`AIUnavailable` → HTTP 424 + `setup_hint` → "Not available on this PC" + Set up AI).
 
+> **Since then:** the AI creation tools (AI Studio, Face Swap, Characters, Copilot, Narrator), Kling Prep and Carousel Studio were removed because the owner wants a small app focused on downloading, Media Tools, and lyrics and translation. Do not add AI image or video generation. Catalog items marked `retired` exist only so old downloads can be listed and deleted. The validation notes below describe the app before that.
+
 ## Current state (main @ v5.0.14, v5.0.14 published and validated)
 - Automated: 486 Python tests pass (`$env:PYTHONIOENCODING='utf-8'; .venv\Scripts\python.exe -m unittest discover -s tests`). JS unit tests, `node --check`, and ESLint `no-undef` on inline template scripts pass.
 - **Validated on real hardware (`docs/v5-validation.md` sections 0–2 passed):**
@@ -19,13 +21,11 @@ A **public, free Windows app** for AI-influencer creators. The core rule is that
   - `catalog.json`: pinned models with sha256, size, license and NC flags, plus bundles and recommendations per profile.
   - `models.py`: consent-gated installs, `ensure()` never downloads.
   - `gpu.py`: VRAM broker.
-  - `engines.py`: Ollama, Built-in llama.cpp and ComfyUI processes.
-  - `llm.py`: role router (`helper`, `translator`, `vision`, `speech`).
+  - `engines.py`: Ollama and Built-in llama.cpp processes. The old ComfyUI install is only located so it can be removed.
+  - `llm.py`: role router (`helper`, `translator`, `speech`).
   - `translate.py`: per-line routing: same-language lines kept, single-language lines → translator, mixed lines → helper.
-  - `asr.py`, `vision.py`, `face.py`, `comfy.py` (+ `workflows/*.json`), `cloud.py` (opt-in only; keys in keyring).
-- `routes_ai.py`: `/api/ai/*` (profile, catalog, notice, install, jobs, storage, engines, settings, cloud keys).
-- `routes_studio.py`: AI Studio, motion and characters routes, async `/api/jobs/<id>`.
-- `copilot.py` + `static/copilot.js`: agent loop with tools, proposals before applying, SSE `/api/copilot/chat/stream`.
+  - `asr.py`: Whisper and vocal isolation. `onnx_runtime.py`: picks CUDA, DirectML or CPU for it.
+- `routes_ai.py`: `/api/ai/*` (profile, catalog, notice, install, jobs, storage, engines, settings).
 - `captions.py` + `static/captions.js`: Captions Studio. The translation record contract: `source = sha256(normalize_ws(text))`. The only writers are `setCueTranslation()` (JS) and `lyric_tracks.make_translation()` (Python).
 - `download_support.py` + `app_local.py`: downloads, cookies (`/api/cookies/*`), history, gallery, updater.
 - `static/ai_setup.js`: Setup wizard (`window.openAISetup`), AI Engines, Downloads & Storage, first-use notices (`window.ensureNoticeAccepted`).

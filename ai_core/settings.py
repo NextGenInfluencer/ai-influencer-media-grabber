@@ -1,4 +1,4 @@
-"""Persistent AI settings: profile override, role overrides, licenses, cloud opt-ins, notices."""
+"""Persistent AI settings: profile override, role overrides, licenses, notices."""
 import copy
 import json
 import os
@@ -9,18 +9,14 @@ from storage_utils import atomic_write_json
 
 from . import paths
 
-ROLES = ('helper', 'translator', 'vision', 'speech')
-CLOUD_PROVIDERS = ('fal', 'gemini')
-NOTICES = ('responsible_use', 'download_copyright')
+ROLES = ('helper', 'translator', 'speech')
+NOTICES = ('download_copyright',)
 DEFAULTS = {
     'profile_override': None,
     'roles': {role: None for role in ROLES},
     'accepted_licenses': [],
-    'cloud': {provider: {'enabled': False} for provider in CLOUD_PROVIDERS},
     'idle_release_seconds': 300,
-    'hide_ai_ui': False,
     'notices': {notice: False for notice in NOTICES},
-    'setup_seen': False,
 }
 _lock = threading.RLock()
 
@@ -88,17 +84,8 @@ def accept_license(item_id):
     update(add)
 
 
-def cloud_enabled(provider):
-    entry = load().get('cloud', {}).get(provider)
-    return isinstance(entry, dict) and entry.get('enabled') is True
-
-
 def idle_release_seconds():
     try:
         return max(10.0, float(load().get('idle_release_seconds', 300)))
     except (TypeError, ValueError):
         return 300.0
-
-
-def hide_ai_ui():
-    return load().get('hide_ai_ui') is True

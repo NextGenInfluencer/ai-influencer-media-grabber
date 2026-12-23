@@ -7,9 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import ai_prompter
 import ai_runtime
-from ai_core import llm, settings
+from ai_core import settings
 from ai_core import translate as ai_translate
 from ai_core.errors import AIUnavailable, ModelMissing
 from flask import Flask
@@ -19,10 +18,6 @@ from tests._ai_support import IsolatedAIMixin
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_SOURCES = [p for p in [*ROOT.glob('*.py'), *(ROOT / 'assets').glob('*.py'), *(ROOT / 'ai_core').glob('*.py')]]
-SCENE = {'summary': 'A woman dancing in a kitchen', 'subject': 'young woman, long dark hair', 'setting': 'home kitchen',
-         'lighting': 'warm window light from the left', 'camera': 'medium shot, eye level', 'mood': 'playful',
-         'colors': ['beige', 'white'], 'wardrobe': 'white t-shirt and jeans', 'action': 'mid-spin, arms raised',
-         'source': 'qwen2.5vl:7b'}
 
 
 def read(relative):
@@ -65,30 +60,6 @@ class NoSilentDownloadTests(unittest.TestCase):
         absent(self, 'translation-setup', captions, 'captions')
 
 
-class PromptBuilderTests(unittest.TestCase):
-    def test_structured_description_fills_prompt_and_keeps_preservation_rules(self):
-        prompt = ai_prompter.build_prompt(SCENE)
-        self.assertTrue(prompt.startswith(ai_prompter.PRESERVATION_PROMPT))
-        for expected in ('white t-shirt and jeans', 'mid-spin, arms raised', 'medium shot, eye level',
-                         'warm window light from the left', 'Kling motion control', 'may be inaccurate'):
-            self.assertIn(expected, prompt)
-
-    def test_blip_summary_only_and_empty_description(self):
-        prompt = ai_prompter.build_prompt({'summary': 'a person standing', 'subject': None, 'colors': [], 'source': 'blip-base'})
-        self.assertIn('- Summary: a person standing', prompt)
-        self.assertNotIn('Outfit to keep', prompt)
-        self.assertEqual(ai_prompter.build_prompt({}), ai_prompter.PRESERVATION_PROMPT)
-
-    def test_extract_prompt_uses_local_vision_and_surfaces_missing_model(self):
-        with patch.object(ai_prompter.vision, 'describe_scene', return_value=SCENE) as describe:
-            self.assertIn('home kitchen', ai_prompter.extract_prompt_from_image('frame.png'))
-        describe.assert_called_once_with('frame.png')
-        with patch.object(ai_prompter.vision, 'describe_scene', side_effect=ModelMissing('No vision model', setup_hint='blip-base')):
-            with self.assertRaises(AIUnavailable) as raised:
-                ai_prompter.extract_prompt_from_image('frame.png')
-        self.assertEqual(raised.exception.setup_hint, 'blip-base')
-
-
 class HelperAndSubtitleTests(unittest.TestCase):
     def helper_generate(self):
         tree = ast.parse(read('app_local.py'))
@@ -96,12 +67,6 @@ class HelperAndSubtitleTests(unittest.TestCase):
         namespace = {}
         exec(compile(ast.Module(body=[node], type_ignores=[]), 'app_local.py', 'exec'), namespace)
         return namespace['helper_generate']
-
-    def test_smart_seo_uses_helper_role(self):
-        with patch.object(llm, 'chat', return_value={'content': ' Summary \n', 'model': 'qwen3:14b'}) as chat:
-            self.assertEqual(self.helper_generate()('transcript', 'You are an expert.'), 'Summary')
-        self.assertEqual(chat.call_args.args[0], 'helper')
-        self.assertEqual(chat.call_args.args[1][0], {'role': 'system', 'content': 'You are an expert.'})
 
     def test_translate_srt_keeps_cue_numbers_and_times_out_of_the_model(self):
         srt = '1\n00:00:00,000 --> 00:00:01,000\nΓεια σου\n\n2\n00:00:01,000 --> 00:00:02,000\nHello\n\n'
@@ -167,7 +132,7 @@ class CaptionsAIWorkflowTests(unittest.TestCase):
                 patch('captions.ai_hardware.detect', return_value={}):
             data = self.client.get('/api/captions/translation-models').json
         self.assertEqual(data['models'][0]['roles'], ['helper', 'translator'])
-        self.assertEqual(data['models'][1]['roles'], ['translator', 'vision'])
+        self.assertEqual(data['models'][1]['roles'], ['translator'])
         self.assertEqual(data['auto'], {'available': True, 'model': 'qwen3:14b', 'backend': 'ollama', 'local': True})
         self.assertEqual(data['setup']['item_id'], 'translategemma:12b')
 
@@ -210,22 +175,20 @@ class CaptionsAIWorkflowTests(unittest.TestCase):
 
 
 class SettingsNoticeTests(IsolatedAIMixin, unittest.TestCase):
-    def test_notices_and_setup_flag_persist_atomically(self):
+    def test_notices_persist(self):
         app = Flask('ai')
         register_ai_routes(app)
         client = app.test_client()
-        response = client.post('/api/ai/settings', json={'notices': {'responsible_use': True}, 'setup_seen': True})
+        response = client.post('/api/ai/settings', json={'notices': {'download_copyright': True}})
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json['notices']['responsible_use'])
-        self.assertFalse(response.json['notices']['download_copyright'])
-        self.assertTrue(settings.load()['setup_seen'])
+        self.assertTrue(response.json['notices']['download_copyright'])
+        self.assertTrue(settings.load()['notices']['download_copyright'])
         self.assertEqual(client.post('/api/ai/settings', json={'notices': {'other': True}}).status_code, 400)
-        self.assertEqual(client.post('/api/ai/settings', json={'setup_seen': 'yes'}).status_code, 400)
 
 
 class SetupUIStaticTests(unittest.TestCase):
     def test_setup_assets_are_included_on_every_page(self):
-        for page in ('templates/index.html', 'templates/captions.html', 'templates/video_studio.html'):
+        for page in ('templates/index.html', 'templates/captions.html'):
             html = read(page)
             with self.subTest(page=page):
                 present(self, '/static/ai_setup.js', html, 'html')
@@ -234,7 +197,7 @@ class SetupUIStaticTests(unittest.TestCase):
     def test_engine_pack_install_reviews_notice_and_accepts(self):
         script = read('static/ai_setup.js')
         for expected in ('/api/install_ai/notice', 'accept: true', '/api/ai/install', 'accept_license',
-                         '/api/ai/notice/', '/api/ai/storage', '/api/ai/remove', '/api/ai/engines', '/api/ai/cloud/key',
+                         '/api/ai/notice/', '/api/ai/storage', '/api/ai/remove', '/api/ai/engines',
                          'window.openAISetup', 'window.openAIStorage', 'window.openAIEngines', 'window.ensureNoticeAccepted',
                          'Personal / non-commercial use only'):
             present(self, expected, script, 'script')
@@ -243,29 +206,19 @@ class SetupUIStaticTests(unittest.TestCase):
         present(self, 'openAISetup', trigger[:400], 'trigger[:400]')
         absent(self, "fetch('/api/install_ai', { method: 'POST' })", index, 'index')
 
-    def test_sync_tracking_ui_is_hoisted_and_ctrl_k_listed(self):
+    def test_sync_tracking_ui_is_hoisted(self):
         index = read('templates/index.html')
         absent(self, "typeof syncTrackingUI === 'function'", index, 'index')
-        present(self, 'Ctrl+K', index, 'index')
         absent(self, 'Characters (@Airi)', index, 'index')
 
-    def test_face_tools_ask_for_responsible_use_notice(self):
-        for page in ('static/video_studio.js', 'static/motion_studio.js'):
-            with self.subTest(page=page):
-                present(self, "ensureNoticeAccepted('responsible_use')", read(page), page)
-
-    def test_shell_assets_laptop_mode_and_retired_copilot_pill(self):
-        for page in ('templates/index.html', 'templates/captions.html', 'templates/video_studio.html'):
+    def test_shell_assets_and_settings_section(self):
+        for page in ('templates/index.html', 'templates/captions.html'):
             html = read(page)
             with self.subTest(page=page):
                 present(self, '/static/app_shell.css', html, 'html')
                 present(self, '/static/app_shell.js', html, 'html')
         index = read('templates/index.html')
         present(self, 'id="section-settings"', index, 'index')
-        present(self, 'data-zero-ai-switch', index, 'index')
-        copilot_js = read('static/copilot.js')
-        absent(self, "button.id = 'copilotTrigger'", copilot_js, 'copilot.js')
-        absent(self, 'document.body.append(button, drawer)', copilot_js, 'copilot.js')
 
 
 if __name__ == '__main__':

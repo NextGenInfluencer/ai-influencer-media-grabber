@@ -70,86 +70,28 @@ class UrlClassificationTests(unittest.TestCase):
         self.assertEqual(ds.friendly_download_error('ERROR: Could not copy Chrome cookie database'), ds.CHROMIUM_WINDOWS_NOTE)
 
 
-class GalleryDlListingTests(TempDirTestCase):
-    SAMPLE = json.dumps([
-        [2, {'post_shortcode': 'AAA', 'post_url': 'https://www.instagram.com/p/AAA/', 'type': 'post', 'count': 2,
-             'description': 'Sunset\nsecond line', 'user': {'profile_pic_url': 'https://cdn/avatar.jpg'}}],
-        [3, 'https://cdn/a1.jpg', {'post_shortcode': 'AAA', 'display_url': 'https://cdn/a1.jpg', 'video_url': None, 'extension': 'jpg'}],
-        [3, 'https://cdn/a2.mp4', {'post_shortcode': 'AAA', 'display_url': 'https://cdn/a2.jpg', 'video_url': 'https://cdn/a2.mp4', 'extension': 'mp4'}],
-        [2, {'post_shortcode': 'BBB', 'post_url': 'https://www.instagram.com/reel/BBB/', 'type': 'reel', 'count': 1}],
-        [3, 'https://cdn/b.mp4', {'post_shortcode': 'BBB', 'display_url': 'https://cdn/b.jpg', 'video_url': 'https://cdn/b.mp4', 'extension': 'mp4'}],
-        [2, {'post_shortcode': 'CCC', 'type': 'post', 'count': 1}],
-        [3, 'https://cdn/c.jpg', {'post_shortcode': 'CCC', 'display_url': 'https://cdn/c.jpg', 'extension': 'jpg'}],
-    ])
+class MissingLoginTests(unittest.TestCase):
+    def check(self, *cookies):
+        from types import SimpleNamespace
 
-    def test_listing_is_parsed_into_posts(self):
-        posts, avatar, errors = ds.parse_gallery_dl_listing(self.SAMPLE, 'creator')
-        self.assertEqual(errors, [])
-        self.assertEqual(avatar, 'https://cdn/avatar.jpg')
-        self.assertEqual([p['id'] for p in posts], ['AAA', 'BBB', 'CCC'])
-        self.assertEqual(posts[0]['title'], 'Sunset')
-        self.assertEqual(posts[0]['type'], 'video')  # carousel containing a video
-        self.assertEqual(posts[0]['thumbnail'], 'https://cdn/a1.jpg')
-        self.assertEqual(posts[1]['url'], 'https://www.instagram.com/reel/BBB/')
-        self.assertEqual(posts[2]['type'], 'photo')
-        self.assertEqual(posts[2]['title'], 'Post by @creator')
+        class FakeYDL:
+            def __init__(self, params):
+                self.cookiejar = [SimpleNamespace(name=name, domain='.instagram.com', is_expired=lambda: False) for name in cookies]
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
 
-    def test_profile_listing_command_and_cookies(self):
-        stored = ds.stored_cookie_path()
-        stored.parent.mkdir(parents=True)
-        stored.write_text(VALID_COOKIES, encoding='utf-8')
-        completed = SimpleNamespace(returncode=0, stdout=self.SAMPLE, stderr='')
-        with patch('download_support.subprocess.run', return_value=completed) as run:
-            profile = ds.extract_instagram_profile('https://www.instagram.com/creator/', browser='cookies.txt')
-        command = run.call_args.args[0]
-        self.assertIn('--dump-json', command)
-        self.assertEqual(command[command.index('--post-range') + 1], ds.PROFILE_LISTING_RANGE)
-        self.assertEqual(command[command.index('--cookies') + 1], str(stored))
-        self.assertTrue(os.path.isabs(command[command.index('--cookies') + 1]))
-        self.assertEqual(command[-1], 'https://www.instagram.com/creator/posts/')
-        self.assertEqual(profile['post_count'], 3)
+        with patch('download_support.sys.platform', 'win32'), patch.object(ds.yt_dlp, 'YoutubeDL', FakeYDL):
+            return ds._missing_instagram_login('firefox')
 
-    def test_login_wall_is_an_honest_error(self):
-        output = json.dumps([[-1, {'error': 'AbortExtraction', 'message': 'HTTP redirect to login page (https://www.instagram.com/accounts/login/)'}]])
-        completed = SimpleNamespace(returncode=0, stdout=output, stderr='')
-        with patch('download_support.subprocess.run', return_value=completed):
-            with self.assertRaises(ds.LoginRequiredError) as caught:
-                ds.extract_instagram_profile('https://www.instagram.com/creator/', browser='none')
-        self.assertIn('requires login', str(caught.exception))
+    def test_browser_without_instagram_sign_in_is_explained(self):
+        self.assertIn('Firefox is not signed in to Instagram', str(self.check('csrftoken')))
+        self.assertIsNone(self.check('sessionid'))
+        self.assertIsNone(ds._missing_instagram_login('none'))
 
 
-class ProfileDownloadTests(TempDirTestCase):
-    def test_empty_profile_download_is_an_error_not_success(self):
-        with patch('download_support._run_gallery_dl', return_value=(0, ['nothing'], 0)):
-            with self.assertRaises(RuntimeError) as caught:
-                ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'firefox', lambda r: None)
-        self.assertIn('No media were saved', str(caught.exception))
-
-    def test_anonymous_failure_is_login_error(self):
-        with patch('download_support._run_gallery_dl', return_value=(4, ['[instagram][error] HttpError'], 0)):
-            with self.assertRaises(ds.LoginRequiredError):
-                ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'none', lambda r: None)
-
-    def test_already_downloaded_profile_is_explained(self):
-        with patch('download_support._run_gallery_dl', return_value=(0, ['# old.jpg', '# old2.jpg'], 2)):
-            with self.assertRaises(RuntimeError) as caught:
-                ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'firefox', lambda r: None)
-        self.assertIn('already in your library', str(caught.exception))
-
-    def test_only_new_files_are_counted(self):
-        target = self.tmp / 'creator'
-        target.mkdir()
-        (target / 'old.jpg').write_bytes(b'old')
-
-        def run(command, report):
-            (target / 'new.mp4').write_bytes(b'new')
-            return 0, ['saved'], 1
-
-        with patch('download_support._run_gallery_dl', side_effect=run):
-            result = ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'firefox', lambda r: None)
-        self.assertEqual([Path(e['filepath']).name for e in result['entries']], ['new.mp4'])
-        self.assertEqual(result['entries'][0]['uploader'], 'creator')
-
+class GalleryDownloadTests(TempDirTestCase):
     def test_gallery_dl_uses_absolute_stored_cookie_path(self):
         stored = ds.stored_cookie_path()
         stored.parent.mkdir(parents=True)
@@ -163,13 +105,6 @@ class ProfileDownloadTests(TempDirTestCase):
                 ds.gallery_download('https://example.org/gallery/1', str(self.tmp), 'cookies.txt', lambda r: None)
         command = popen.call_args.args[0]
         self.assertEqual(command[command.index('--cookies') + 1], str(stored))
-
-    def test_selected_posts_fail_fast_on_login_wall(self):
-        with patch('download_support.instagram_download', side_effect=ds.LoginRequiredError()) as download:
-            with self.assertRaises(ds.LoginRequiredError):
-                ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'none', lambda r: None,
-                                              selected_urls=['https://www.instagram.com/p/A/', 'https://www.instagram.com/p/B/'])
-        self.assertEqual(download.call_count, 1)
 
     def test_post_login_wall_does_not_cascade_to_gallery_dl(self):
         with patch('download_support.instagram_download', side_effect=ds.LoginRequiredError()), \
@@ -357,7 +292,7 @@ class AppRouteTests(TempDirTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(captured['cookiesfrombrowser'][0], 'firefox')
         self.assertTrue(captured['noplaylist'])
-        with patch.object(self.app_module, 'extract_instagram_preview', return_value={'is_profile': True, 'posts': []}) as ig:
+        with patch.object(self.app_module, 'preview_collection', return_value={'is_profile': True, 'posts': []}) as ig:
             self.client.post('/api/preview', headers=self.headers, json={'url': 'https://www.instagram.com/creator/', 'browser': 'firefox'})
         self.assertEqual(ig.call_args.kwargs['browser'], 'firefox')
         with patch('download_support.sys.platform', 'win32'):
@@ -418,7 +353,7 @@ class AppRouteTests(TempDirTestCase):
         self.assertNotIn('unknown', self.app_module.cancel_flags)
 
     def test_profile_download_with_no_files_reports_failure(self):
-        with patch.object(self.app_module, 'gallery_download', side_effect=RuntimeError('No media were saved from @creator')):
+        with patch.object(self.app_module, 'expand_collection', side_effect=RuntimeError('No media were saved from @creator')):
             response = self.client.post('/api/download', headers=self.headers, json={
                 'url': 'https://www.instagram.com/creator/', 'path': str(self.tmp / 'lib'), 'task_id': 'ig-empty'}, buffered=True)
         final = self.events(response)[-1]
@@ -438,7 +373,9 @@ class AppRouteTests(TempDirTestCase):
         photo.parent.mkdir(parents=True)
         photo.write_bytes(b'jpg')
         result = {'_type': 'playlist', 'entries': [{'filepath': str(photo), 'title': 'p1', 'extractor_key': 'Instagram'}]}
-        with patch.object(self.app_module, 'gallery_download', return_value=result), \
+        jobs = [{'url': 'https://www.instagram.com/p/p1/'}]
+        with patch.object(self.app_module, 'expand_collection', return_value=(jobs, 0)), \
+                patch.object(self.app_module, 'gallery_download', return_value=result), \
                 patch.object(self.app_module, 'add_history_entry') as history:
             response = self.client.post('/api/download', headers=self.headers, json={
                 'url': 'https://www.instagram.com/creator/', 'path': str(self.tmp / 'lib'), 'task_id': 'ig-ok'}, buffered=True)
@@ -447,7 +384,7 @@ class AppRouteTests(TempDirTestCase):
         self.assertNotIn('error', final)
         self.assertEqual(final['file_path'], str(photo))
         history.assert_called_once()
-        self.assertTrue(photo.with_suffix('.url').exists())
+        self.assertTrue((photo.parent / 'Details' / 'p1.url').exists())
 
     def test_only_platform_folder_is_approved(self):
         module = self.app_module
@@ -623,102 +560,13 @@ class InstagramReelsProfileTests(TempDirTestCase):
         with self.assertRaises(RuntimeError):
             list(extr.posts())
 
-    def test_instagram_profile_tab_and_urls(self):
+    def test_instagram_profile_tab(self):
         self.assertIsNone(ds.extract_instagram_profile_tab('https://www.instagram.com/creator/'))
         self.assertIsNone(ds.extract_instagram_profile_tab('@creator'))
         self.assertIsNone(ds.extract_instagram_profile_tab('https://www.instagram.com/reel/ABC/'))
         self.assertEqual(ds.extract_instagram_profile_tab('https://www.instagram.com/creator/reels/?hl=en'), 'reels')
         self.assertEqual(ds.extract_instagram_profile_tab('https://www.instagram.com/creator/photos/'), 'photos')
         self.assertEqual(ds.extract_instagram_profile_tab('https://www.instagram.com/creator/posts/'), 'posts')
-
-        self.assertEqual(
-            ds.instagram_profile_urls('https://www.instagram.com/creator/', 'all'),
-            ['https://www.instagram.com/creator/posts/', 'https://www.instagram.com/creator/reels/'],
-        )
-        self.assertEqual(
-            ds.instagram_profile_urls('https://www.instagram.com/creator/', 'videos'),
-            ['https://www.instagram.com/creator/posts/', 'https://www.instagram.com/creator/reels/'],
-        )
-        self.assertEqual(
-            ds.instagram_profile_urls('https://www.instagram.com/creator/', 'reels'),
-            ['https://www.instagram.com/creator/reels/'],
-        )
-        self.assertEqual(
-            ds.instagram_profile_urls('https://www.instagram.com/creator/reels/', 'all'),
-            ['https://www.instagram.com/creator/reels/'],
-        )
-        self.assertEqual(
-            ds.instagram_profile_urls('https://www.instagram.com/creator/', 'photos'),
-            ['https://www.instagram.com/creator/posts/'],
-        )
-        self.assertEqual(
-            ds.instagram_profile_urls('@creator', 'all'),
-            ['https://www.instagram.com/creator/posts/', 'https://www.instagram.com/creator/reels/'],
-        )
-
-    def test_extract_instagram_profile_merges_reels_and_posts(self):
-        reels_out = json.dumps([
-            [2, {'post_shortcode': 'REEL1', 'post_url': 'https://www.instagram.com/reel/REEL1/', 'type': 'reel', 'count': 1}],
-            [3, 'https://cdn/r1', {'post_shortcode': 'REEL1', 'display_url': 'https://cdn/r1.jpg', 'video_url': 'https://cdn/r1_t2', 'extension': ''}],
-            [2, {'post_shortcode': 'SHARED', 'post_url': 'https://www.instagram.com/reel/SHARED/', 'type': 'reel', 'count': 1}],
-            [3, 'https://cdn/sh', {'post_shortcode': 'SHARED', 'display_url': 'https://cdn/sh.jpg', 'video_url': 'https://cdn/sh_t2', 'extension': ''}],
-        ])
-        posts_out = json.dumps([
-            [2, {'post_shortcode': 'SHARED', 'post_url': 'https://www.instagram.com/p/SHARED/', 'type': 'post', 'count': 1}],
-            [3, 'https://cdn/sh.jpg', {'post_shortcode': 'SHARED', 'display_url': 'https://cdn/sh.jpg', 'extension': 'jpg'}],
-            [2, {'post_shortcode': 'PIC1', 'type': 'post', 'count': 1, 'user': {'profile_pic_url': 'https://cdn/av.jpg'}}],
-            [3, 'https://cdn/p1.jpg', {'post_shortcode': 'PIC1', 'display_url': 'https://cdn/p1.jpg', 'extension': 'jpg'}],
-        ])
-        calls = []
-
-        def fake_run(cmd, **_kwargs):
-            calls.append(cmd)
-            stdout = reels_out if cmd[-1].endswith('/reels/') else posts_out
-            return SimpleNamespace(returncode=0, stdout=stdout, stderr='')
-
-        with patch('download_support.subprocess.run', side_effect=fake_run):
-            prof = ds.extract_instagram_profile('https://www.instagram.com/creator/', browser='firefox')
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(prof['post_count'], 3)
-        self.assertEqual(prof['reel_count'], 2)
-        self.assertEqual(prof['default_mode'], 'all')
-        self.assertEqual([p['id'] for p in prof['posts']], ['REEL1', 'SHARED', 'PIC1'])
-        self.assertEqual(prof['posts'][1]['type'], 'video')
-
-        with patch('download_support.subprocess.run', side_effect=fake_run) as run_mock:
-            reels_only = ds.extract_instagram_profile('https://www.instagram.com/creator/reels/', browser='firefox')
-        self.assertEqual(run_mock.call_count, 1)
-        self.assertEqual(reels_only['default_mode'], 'reels')
-        self.assertTrue(run_mock.call_args.args[0][-1].endswith('/reels/'))
-
-    def test_instagram_profile_download_covers_reels_ytdl_and_extensionless_mp4(self):
-        target = self.tmp / 'creator'
-        commands = []
-
-        def fake_run(cmd, _report):
-            commands.append(cmd)
-            target.mkdir(parents=True, exist_ok=True)
-            (target / 'reel_no_ext').write_bytes(b'\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom')
-            return 0, ['saved'], 0
-
-        with patch('download_support._run_gallery_dl', side_effect=fake_run), \
-             patch('imageio_ffmpeg.get_ffmpeg_exe', return_value='C:/bundled/ffmpeg.exe'):
-            res_all = ds.instagram_profile_download('https://www.instagram.com/creator/', str(self.tmp), 'firefox', lambda _: None, mode='all')
-        self.assertIn('ig_gallery_dl', commands[-1])
-        self.assertEqual(commands[-1][-2:], [
-            'https://www.instagram.com/creator/posts/',
-            'https://www.instagram.com/creator/reels/',
-        ])
-        raw_opt_args = [arg for arg in commands[-1] if 'downloader.ytdl.raw-options=' in arg]
-        self.assertTrue(raw_opt_args)
-        self.assertIn('C:/bundled/ffmpeg.exe', raw_opt_args[0])
-        self.assertEqual([Path(e['filepath']).name for e in res_all['entries']], ['reel_no_ext.mp4'])
-
-        with patch('download_support._run_gallery_dl', side_effect=fake_run):
-            res_reels = ds.instagram_profile_download('https://www.instagram.com/creator/reels/', str(self.tmp), 'firefox', lambda _: None, mode='all')
-        self.assertEqual(commands[-1][-1], 'https://www.instagram.com/creator/reels/')
-        self.assertIn("vars().get('video_url')", commands[-1][commands[-1].index('--filter') + 1])
-        self.assertEqual([Path(e['filepath']).name for e in res_reels['entries']], ['reel_no_ext (1).mp4'])
 
 
 if __name__ == '__main__':

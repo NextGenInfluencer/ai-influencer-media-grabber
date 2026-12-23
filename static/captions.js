@@ -189,8 +189,8 @@ const CaptionTiming = (() => {
         const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalizeWs(text)));
         return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
     }
-    /** The only writer of cue.translations records. Manual edits are approved; Copilot edits land in review. */
-    async function setCueTranslation(cue,lang,text,{status='approved',locked,note,origin='user'}={}){
+    /** The only writer of cue.translations records. */
+    async function setCueTranslation(cue,lang,text,{status='approved',locked,note}={}){
         if(!/^[a-z]{2,3}$/.test(String(lang)))throw Error('Choose a supported translation language.');
         if(!TRANSLATION_STATUSES.includes(status))throw Error('Invalid translation review state.');
         const value=String(text??'');
@@ -199,7 +199,7 @@ const CaptionTiming = (() => {
         do{lineText=cue.text;source=await sourceHash(lineText);}while(cue.text!==lineText);
         const previous=cue.translations?.[lang]||{};
         const record={text:value.trim(),source,status,locked:Boolean(locked??previous.locked??false),
-            note:String(note??(origin==='copilot'?'Suggested by Copilot. Review, then Keep to approve.':previous.note??'')).slice(0,500)};
+            note:String(note??previous.note??'').slice(0,500)};
         cue.translations={...(cue.translations||{}),[lang]:record};
         return record;
     }
@@ -472,7 +472,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         }
         dirty=true; generation++;storeDraft('captions',{revision:project.revision,data:snapshot()}); $('saveStatus').textContent='Unsaved changes';
         clearTimeout(saveTimer); saveTimer=setTimeout(() => save().catch(e=>say(e.message,true)),900);
-        if (redraw) { drawTimeline(); drawList(); fillSelection(); renderStudioActionCards?.(); }
+        if (redraw) { drawTimeline(); drawList(); fillSelection(); }
         drawCaption();drawKaraokeSummary();
     }
     function edit(fn, redraw = true) {
@@ -1610,7 +1610,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         const activeShape=$('comp_shape')?.value||project?.studio?.settings?.shape||'portrait';
         document.querySelectorAll('[data-shape-pill]').forEach(b=>b.classList.toggle('active',b.dataset.shapePill===activeShape));
         syncLiveMusicToVideo(false);
-        renderStudioActionCards();
     }
     function clearUploadInputs(){
         stopAuditionMusic();
@@ -1809,8 +1808,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         $('editComposition').disabled=busy||!studio;
         $('openStockBrowser').disabled=busy;
         $('restoreComposition').disabled=busy||!project?.composition_backup;
+        $('restoreNarrationBtn').hidden=!project?.narration_backup;
         $('recoverEdits').disabled=busy||!readDraft('captions');
-        if(typeof syncNarratorState==='function') syncNarratorState();
         if($('sequenceBar')) $('sequenceBar').hidden=!studio;
         syncSequenceFromProject(false);
         drawSequenceLists();
@@ -2327,174 +2326,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     if($('grabStockBtn')) $('grabStockBtn').onclick=act(()=>grabSocialClip($('grabStockUrl'),$('grabStockBtn')));
     if($('grabStockUrl')) $('grabStockUrl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('grabStockBtn').click();}};
 
-    // --- Autonomous AI Backdrop Generator ---
-    let latestGeneratedBackdrop = null;
-
-    document.querySelectorAll('[data-backdrop-prompt]').forEach(b => {
-        b.onclick = () => {
-            const promptVal = b.dataset.backdropPrompt;
-            if (promptVal === 'auto-lyrics') {
-                let words = [];
-                if (project?.captions?.length) {
-                    words = project.captions.slice(0, 12).map(c => c.text || '').filter(Boolean);
-                }
-                const sampleText = words.length ? words.join(' ') : ($('songLibrary')?.value || 'Aesthetic music video');
-                const cleanSample = sampleText.replace(/[^a-zA-Z0-9\s]/g, '').trim().slice(0, 100);
-                $('aiBackdropPrompt').value = `Cinematic atmospheric music backdrop for: "${cleanSample}", dynamic volumetric lighting, 8k vertical video wallpaper`;
-                say('Prompt auto-generated from song lyrics!');
-            } else {
-                $('aiBackdropPrompt').value = promptVal;
-            }
-        };
-    });
-
-    if ($('aiBackdropSongBtn')) $('aiBackdropSongBtn').onclick = () => {
-        switchDock('ai-backdrop');
-        if (!$('aiBackdropPrompt').value.trim()) {
-            $('aiBackdropFromLyricsBtn')?.click();
-        }
-    };
-    if ($('seqAiBackdropBtn')) $('seqAiBackdropBtn').onclick = () => switchDock('ai-backdrop');
-    if ($('compAiBackdropBtn')) $('compAiBackdropBtn').onclick = () => switchDock('ai-backdrop');
-
-    function showBackdropUnavailable(statusEl, message, hint) {
-        const setup = document.createElement('button');
-        setup.type = 'button';
-        setup.className = 'primary';
-        setup.textContent = 'Set up AI';
-        setup.onclick = () => (typeof window.openAISetup === 'function' ? window.openAISetup(hint) : (window.location.href = '/#ai-setup'));
-        const title = document.createElement('strong');
-        title.textContent = 'Not available on this PC';
-        const text = document.createElement('span');
-        text.textContent = ` ${message} `;
-        statusEl.hidden = false;
-        statusEl.replaceChildren(title, text, setup);
-    }
-    if ($('generateAiBackdropBtn')) {
-        $('generateAiBackdropBtn').onclick = act(async () => {
-            const prompt = ($('aiBackdropPrompt')?.value || '').trim();
-            if (!prompt) throw Error('Please describe the backdrop or select a preset chip above.');
-
-            const style = $('aiBackdropStyle')?.value || 'auto';
-            const format = $('aiBackdropFormat')?.value || 'image';
-            const isMotion = format === 'video';
-            const btn = $('generateAiBackdropBtn');
-            const statusEl = $('aiBackdropStatus');
-
-            const origText = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = `<span>⏳ Generating with FLUX on this PC…</span>`;
-            if (statusEl) {
-                statusEl.hidden = false;
-                statusEl.textContent = isMotion ? 'Generating the image, then adding a camera push-in (no AI motion)…' : 'Generating the image locally…';
-            }
-
-            try {
-                let res;
-                try {
-                    res = await api('/api/captions/generate-backdrop', 'POST', {prompt, style, motion: isMotion, duration: 10.0, use_character: false});
-                } catch (error) {
-                    if (error.status !== 424 || !statusEl) throw error;
-                    showBackdropUnavailable(statusEl, error.message, error.setupHint);
-                    return;
-                }
-
-                latestGeneratedBackdrop = res;
-                await refreshLibraries();
-
-                const card = $('aiBackdropResultCard');
-                const imgEl = $('aiBackdropPreviewImg');
-                const vidEl = $('aiBackdropPreviewVid');
-
-                if (card) card.style.display = 'block';
-
-                if (isMotion && vidEl) {
-                    vidEl.src = res.url;
-                    vidEl.style.display = 'block';
-                    if (imgEl) imgEl.style.display = 'none';
-                    vidEl.play().catch(() => {});
-                } else if (imgEl) {
-                    imgEl.src = res.url;
-                    imgEl.style.display = 'block';
-                    if (vidEl) {
-                        vidEl.pause();
-                        vidEl.style.display = 'none';
-                    }
-                }
-
-                if (statusEl) {
-                    statusEl.textContent = `✓ Generated ${res.name} • Ready to apply or add to sequence!`;
-                }
-                say(isMotion ? '✓ Backdrop generated (camera push-in added, no AI motion).' : '✓ Backdrop generated with FLUX.');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = origText;
-            }
-        });
-    }
-
-    if ($('aiBackdropApplyBgBtn')) {
-        $('aiBackdropApplyBgBtn').onclick = act(async () => {
-            if (!latestGeneratedBackdrop) throw Error('No backdrop generated yet.');
-            const item = latestGeneratedBackdrop;
-
-            if (![...$('songLibrary').options].some(o => o.value === item.path)) {
-                $('songLibrary').append(new Option(item.name, item.path));
-            }
-            $('songLibrary').value = item.path;
-            if ($('songBackground')) $('songBackground').value = '';
-
-            if (project?.studio) {
-                if (![...$('compLibrary').options].some(o => o.value === item.path)) {
-                    $('compLibrary').append(new Option(item.name, item.path));
-                }
-                $('compLibrary').value = item.path;
-                if ($('compClear')) $('compClear').checked = false;
-                say(`✓ Applied "${item.name}" as active project background!`);
-                switchDock('canvas');
-                drawCaption();
-            } else {
-                say(`✓ Set "${item.name}" as background for your new song project!`);
-                switchDock('media');
-            }
-        });
-    }
-
-    if ($('aiBackdropAddToSeqBtn')) {
-        $('aiBackdropAddToSeqBtn').onclick = act(async () => {
-            if (!latestGeneratedBackdrop) throw Error('No backdrop generated yet.');
-            const item = latestGeneratedBackdrop;
-
-            if (project?.studio) {
-                checkpointSequence();
-                clipSequence.push({
-                    path: item.path,
-                    name: item.name,
-                    duration: 0,
-                    provenance: item.provenance
-                });
-                drawSequenceLists();
-                say(`✓ Added "${item.name}" to video sequence (${clipSequence.length} clips total)!`);
-                switchDock('media');
-            } else {
-                if (![...$('songLibrary').options].some(o => o.value === item.path)) {
-                    $('songLibrary').append(new Option(item.name, item.path));
-                }
-                $('songLibrary').value = item.path;
-                say(`Saved to library: "${item.name}". Open or create a project to use it.`);
-            }
-        });
-    }
-
-    if ($('aiBackdropDownloadBtn')) {
-        $('aiBackdropDownloadBtn').onclick = () => {
-            if (!latestGeneratedBackdrop) return;
-            const a = document.createElement('a');
-            a.href = latestGeneratedBackdrop.url;
-            a.download = latestGeneratedBackdrop.name;
-            a.click();
-        };
-    }
     $('restoreComposition').onclick=act(async()=>{
         if(!project||!confirm('Restore the previous composition and its captions? The current version will become the restore point.'))return;
         await save();video.pause();project=await api(`/api/captions/${project.id}/restore-composition`,'POST',{revision:project.revision});history=[];future=[];selected=0;mountVideo();refresh();
@@ -2812,7 +2643,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         switchDock('lyrics');
         const tp=$('translationPanel');
         if(tp){tp.open=true;tp.scrollIntoView?.({behavior:'smooth',block:'start'});}
-        if(!translationModelsLoaded && document.documentElement?.dataset?.hideAi!=='true') refreshTranslationModels();
+        if(!translationModelsLoaded) refreshTranslationModels();
     };
     if($('toggleFindReplace')) $('toggleFindReplace').onclick=()=>{
         const bar=$('findReplaceBar');
@@ -2974,9 +2805,8 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         if(project)edit(()=>{project.translation_settings={notes:$('translationNotes').value,glossary:$('translationGlossary').value,model:$('translationModel').value};},false);
     };
     let translationSetup=null, translationModelsLoaded=false, translationModelsPending=null;
-    const ROLE_LABELS={helper:'Helper',translator:'Translator',vision:'Vision'};
-    async function refreshTranslationModels(force=false){
-        if(!force && document.documentElement?.dataset?.hideAi==='true') return;
+    const ROLE_LABELS={helper:'Helper',translator:'Translator'};
+    async function refreshTranslationModels(){
         if(translationModelsPending) return translationModelsPending;
         translationModelsPending=(async()=>{
             try{
@@ -3000,12 +2830,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     if($('translationPanel')) $('translationPanel').addEventListener('toggle',()=>{
         if($('translationPanel').open && !translationModelsLoaded) refreshTranslationModels();
     });
-    if($('findTranslationModels')) $('findTranslationModels').onclick=act(async()=>{await refreshTranslationModels(true);say('Local translation models updated.');});
-    if($('unloadTranslatorVramBtn')) $('unloadTranslatorVramBtn').onclick=act(async()=>{
-        if(typeof window.releaseGpuVram==='function') await window.releaseGpuVram();
-        else await api('/api/ai/gpu/release','POST');
-        say('Unloaded local AI and translation models from GPU VRAM.');
-    });
+    if($('findTranslationModels')) $('findTranslationModels').onclick=act(async()=>{await refreshTranslationModels();say('Local translation models updated.');});
     if($('setupTranslationModel')) $('setupTranslationModel').onclick=()=>{
         if(typeof window.openAISetup==='function')window.openAISetup(translationSetup?.item_id);
     };
@@ -3317,16 +3142,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     });
     window.addEventListener('focus', () => sendCaptionsHeartbeat());
     
-    // Shortcuts & Copilot Dialog Wireup
-    document.querySelectorAll('.shell-copilot-btn').forEach(btn => {
-        btn.onclick = () => window.copilot?.toggle?.();
-    });
-    if($('aiVideoStudioBtn')) $('aiVideoStudioBtn').onclick = (e) => {
-        if(project && project.id) {
-            e.preventDefault();
-            window.location.href = `/video-studio?project=${encodeURIComponent(project.id)}`;
-        }
-    };
     if($('shortcutsBtn')) $('shortcutsBtn').onclick = () => {
         const d = $('shortcutsDialog');
         if(d) d.showModal?.();
@@ -3360,6 +3175,14 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         z.dispatchEvent(new Event('input'));
     };
 
+    $('restoreNarrationBtn').onclick = act(async () => {
+        if(!project?.narration_backup || !confirm('Restore the original audio and caption timings from before the AI voiceover?')) return;
+        await save();
+        video.pause();
+        project = await api(`/api/captions/${project.id}/restore-narration`, 'POST', {revision: project.revision});
+        history=[];future=[];selected=0;mountVideo();refresh();
+    });
+
     async function checkRestart() {
         try {const health=await api('/api/health_check');$('restartNotice').hidden=!health.needs_restart;} catch {}
     }
@@ -3371,323 +3194,6 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     });
     checkRestart();setInterval(checkRestart,30000);
 
-    // ------------------------------------------------------------------
-    // Studio AI Narrator & Voiceover Wiring
-    // ------------------------------------------------------------------
-    let narratorCatalog = null;
-    let narratorFilledPid = null;
-
-    function readNarratorForm() {
-        return {
-            engine: $('narratorEngine')?.value || 'edge',
-            language: $('narratorLanguage')?.value || 'en',
-            voice: $('narratorVoice')?.value || 'en-US-AvaMultilingualNeural',
-            tone: $('narratorTone')?.value || 'natural',
-            track: $('narratorTrack')?.value || 'original',
-            timing_mode: $('narratorTimingMode')?.value || 'sync_captions',
-            rate_pct: Number($('narratorRatePct')?.value || 0),
-            pitch_hz: Number($('narratorPitchHz')?.value || 0),
-            speed: Number($('narratorSpeed')?.value || 1.0),
-            blend_voice: $('narratorBlendVoice')?.value || '',
-            blend_ratio: Number($('narratorBlendRatio')?.value || 0),
-            stability: Number($('narratorStability')?.value ?? 0.50),
-            similarity_boost: Number($('narratorSimilarity')?.value ?? 0.75),
-            style: Number($('narratorStyle')?.value ?? 0.15),
-            narrator_volume: Number($('narratorVolume')?.value ?? 1.0),
-            background_volume: Number($('narratorBgVolume')?.value ?? 0.25),
-            line_pause: Number($('narratorLinePause')?.value ?? 0.20),
-            ducking: Boolean($('narratorDucking')?.checked ?? true),
-        };
-    }
-
-    function updateNarratorEngineVisibility() {
-        const eng = $('narratorEngine')?.value || 'edge';
-        if ($('narratorEdgeControls')) $('narratorEdgeControls').hidden = eng !== 'edge';
-        if ($('narratorKokoroControls')) $('narratorKokoroControls').hidden = eng !== 'kokoro';
-        if ($('narratorElevenControls')) $('narratorElevenControls').hidden = eng !== 'elevenlabs';
-        if ($('kokoroInstallBanner')) {
-            $('kokoroInstallBanner').hidden = Boolean(narratorCatalog?.kokoro?.installed);
-        }
-        if ($('narratorEngineBadge')) {
-            const labels = { edge: 'Microsoft Neural', kokoro: 'Kokoro Local AI', elevenlabs: 'ElevenLabs API' };
-            $('narratorEngineBadge').textContent = labels[eng] || 'Neural TTS';
-        }
-        if ($('narratorScriptWrap')) {
-            $('narratorScriptWrap').hidden = ($('narratorTrack')?.value || 'original') !== 'script';
-        }
-    }
-
-    function populateNarratorVoices(preferredVoice = '') {
-        if (!$('narratorVoice') || !narratorCatalog) return;
-        const eng = $('narratorEngine')?.value || 'edge';
-        const lang = ($('narratorLanguage')?.value || '').toLowerCase();
-        const prev = preferredVoice || $('narratorVoice').value;
-        let list = [];
-        if (eng === 'edge') {
-            const all = narratorCatalog.voices?.edge_all || narratorCatalog.voices?.edge || [];
-            list = lang ? all.filter(v => v.lang === lang) : all;
-            if (!list.length) list = all;
-        } else if (eng === 'kokoro') {
-            const all = narratorCatalog.voices?.kokoro_all || narratorCatalog.voices?.kokoro || [];
-            list = lang ? all.filter(v => v.lang === lang) : all;
-            if (!list.length) list = all;
-        } else {
-            list = narratorCatalog.voices?.elevenlabs || [];
-        }
-        $('narratorVoice').replaceChildren(
-            ...(list.length
-                ? list.map(v => new Option(`${v.name} (${v.accent || v.lang?.toUpperCase() || ''} · ${v.gender || ''}) — ${v.tag || ''}`, v.id))
-                : [new Option(eng === 'elevenlabs' ? 'Save your ElevenLabs API key below to load voices…' : 'No voices found', '')])
-        );
-        if (prev && [...$('narratorVoice').options].some(o => o.value === prev)) {
-            $('narratorVoice').value = prev;
-        }
-        if ($('narratorBlendVoice')) {
-            const kAll = narratorCatalog.voices?.kokoro_all || [];
-            const prevBlend = $('narratorBlendVoice').value;
-            $('narratorBlendVoice').replaceChildren(
-                new Option('None (Single Voice)', ''),
-                ...kAll.map(v => new Option(`${v.name} (${v.accent} ${v.gender})`, v.id))
-            );
-            if (prevBlend && [...$('narratorBlendVoice').options].some(o => o.value === prevBlend)) {
-                $('narratorBlendVoice').value = prevBlend;
-            }
-        }
-        updateNarratorEngineVisibility();
-    }
-
-    function fillNarratorForm(cfg) {
-        if (!cfg || !$('narratorEngine')) return;
-        if (cfg.engine) $('narratorEngine').value = cfg.engine;
-        if (cfg.language !== undefined && $('narratorLanguage')) $('narratorLanguage').value = cfg.language || '';
-        populateNarratorVoices(cfg.voice || '');
-        if (cfg.tone && $('narratorTone')) $('narratorTone').value = cfg.tone;
-        if (cfg.track && $('narratorTrack')) $('narratorTrack').value = cfg.track;
-        if (cfg.timing_mode && $('narratorTimingMode')) $('narratorTimingMode').value = cfg.timing_mode;
-        if (cfg.rate_pct !== undefined && $('narratorRatePct')) $('narratorRatePct').value = cfg.rate_pct;
-        if (cfg.pitch_hz !== undefined && $('narratorPitchHz')) $('narratorPitchHz').value = cfg.pitch_hz;
-        if (cfg.speed !== undefined && $('narratorSpeed')) $('narratorSpeed').value = cfg.speed;
-        if (cfg.blend_voice !== undefined && $('narratorBlendVoice')) $('narratorBlendVoice').value = cfg.blend_voice;
-        if (cfg.blend_ratio !== undefined && $('narratorBlendRatio')) $('narratorBlendRatio').value = cfg.blend_ratio;
-        if (cfg.stability !== undefined && $('narratorStability')) $('narratorStability').value = cfg.stability;
-        if (cfg.similarity_boost !== undefined && $('narratorSimilarity')) $('narratorSimilarity').value = cfg.similarity_boost;
-        if (cfg.style !== undefined && $('narratorStyle')) $('narratorStyle').value = cfg.style;
-        if (cfg.narrator_volume !== undefined && $('narratorVolume')) $('narratorVolume').value = cfg.narrator_volume;
-        if (cfg.background_volume !== undefined && $('narratorBgVolume')) $('narratorBgVolume').value = cfg.background_volume;
-        if (cfg.line_pause !== undefined && $('narratorLinePause')) $('narratorLinePause').value = cfg.line_pause;
-        if (cfg.ducking !== undefined && $('narratorDucking')) $('narratorDucking').checked = Boolean(cfg.ducking);
-        updateNarratorEngineVisibility();
-    }
-
-    function syncNarratorState() {
-        const hasBackup = Boolean(project?.narration_backup);
-        if ($('restoreNarrationBtn')) {
-            $('restoreNarrationBtn').hidden = !hasBackup;
-            $('restoreNarrationBtn').disabled = busy || !hasBackup;
-        }
-        if ($('narrateProjectBtn')) $('narrateProjectBtn').disabled = busy || !project;
-        if ($('narrateLineBtn')) $('narrateLineBtn').disabled = busy || !project || !current();
-        if ($('playLineVoiceBtn')) $('playLineVoiceBtn').disabled = busy || !project || !current();
-        if (project && project.id !== narratorFilledPid) {
-            narratorFilledPid = project.id;
-            if (project.narrator) fillNarratorForm(project.narrator);
-        }
-        if ($('narratorStatusNote') && project?.narrator) {
-            const n = project.narrator;
-            $('narratorStatusNote').textContent = `Active project voice: ${n.voice} (${n.engine} · ${n.tone} tone)${hasBackup ? ' · Pre-narration backup saved' : ''}`;
-        } else if ($('narratorStatusNote')) {
-            $('narratorStatusNote').textContent = '';
-        }
-    }
-
-    async function loadNarratorCatalog() {
-        try {
-            narratorCatalog = await api('/api/captions/narrator/voices');
-            populateNarratorVoices(project?.narrator?.voice || narratorCatalog.defaults?.voice || '');
-            if (project?.narrator) fillNarratorForm(project.narrator);
-        } catch (_) {}
-    }
-
-    if ($('narratorEngine')) $('narratorEngine').onchange = () => populateNarratorVoices();
-    if ($('narratorLanguage')) $('narratorLanguage').onchange = () => populateNarratorVoices();
-    if ($('narratorTrack')) $('narratorTrack').onchange = () => updateNarratorEngineVisibility();
-
-    if ($('previewNarratorVoice')) {
-        $('previewNarratorVoice').onclick = act(async () => {
-            const btn = $('previewNarratorVoice');
-            const orig = btn.textContent;
-            btn.disabled = true;
-            btn.textContent = 'Synthesizing sample…';
-            try {
-                const cfg = readNarratorForm();
-                const cueSample = current()?.text || '';
-                const res = await fetch('/api/captions/narrator/preview', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Media-Token': token },
-                    body: JSON.stringify({ settings: cfg, language: cfg.language, text: cueSample.slice(0, 220) }),
-                });
-                if (!res.ok) {
-                    const err = await res.json().catch(() => ({}));
-                    throw Error(err.error || 'Could not synthesize voice sample.');
-                }
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const audioEl = $('narratorSampleAudio');
-                if (audioEl) {
-                    audioEl.src = url;
-                    await audioEl.play().catch(() => {});
-                }
-                say(`Playing sample for ${cfg.voice} (${cfg.tone} tone).`);
-            } finally {
-                btn.disabled = false;
-                btn.textContent = orig;
-            }
-        });
-    }
-
-    if ($('installKokoroBtn')) {
-        $('installKokoroBtn').onclick = act(async () => {
-            const btn = $('installKokoroBtn');
-            btn.disabled = true;
-            btn.textContent = 'Downloading Kokoro-82M voice pack (~196 MB)…';
-            say('Installing local Kokoro-82M ONNX voice engine…');
-            try {
-                const res = await api('/api/captions/narrator/settings', 'POST', { action: 'install_kokoro' });
-                narratorCatalog = res.catalog || narratorCatalog;
-                populateNarratorVoices('af_heart');
-                say('Kokoro-82M local voice engine installed and ready for offline narration!');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '⬇️ Install Local Kokoro-82M Voice Pack';
-                updateNarratorEngineVisibility();
-            }
-        });
-    }
-
-    if ($('saveElevenlabsKey')) {
-        $('saveElevenlabsKey').onclick = act(async () => {
-            const key = ($('elevenlabsApiKey')?.value || '').trim();
-            narratorCatalog = await api('/api/captions/narrator/settings', 'POST', { elevenlabs_key: key });
-            if ($('elevenlabsApiKey')) $('elevenlabsApiKey').value = '';
-            populateNarratorVoices();
-            say(key ? 'ElevenLabs API key saved and voices loaded.' : 'ElevenLabs API key cleared.');
-        });
-    }
-
-    if ($('narrateProjectBtn')) {
-        $('narrateProjectBtn').onclick = act(async () => {
-            if (!project) throw Error('Open a project first.');
-            const cfg = readNarratorForm();
-            const script = ($('narratorScript')?.value || '').trim();
-            video.pause();
-            checkpoint();
-            await job('narrate', { settings: cfg, script });
-        });
-    }
-
-    if ($('restoreNarrationBtn')) {
-        $('restoreNarrationBtn').onclick = act(async () => {
-            if (!project?.narration_backup) return;
-            if (!confirm('Restore the project to its original pre-narration audio and caption timings?')) return;
-            await save();
-            checkpoint();
-            project = await api(`/api/captions/${project.id}/restore-narration`, 'POST', { revision: project.revision });
-            dirty = false;
-            refresh();
-            say('Restored original pre-narration audio and captions.');
-        });
-    }
-
-    if ($('narrateLineBtn')) {
-        $('narrateLineBtn').onclick = act(async () => {
-            if (!project) throw Error('Open a project first.');
-            const cue = current();
-            if (!cue) throw Error('Select a caption line first.');
-            const cfg = readNarratorForm();
-            video.pause();
-            checkpoint();
-            await job('narrate-line', { cue_id: cue.id, text: $('text')?.value || cue.text, settings: cfg });
-        });
-    }
-
-    if ($('playLineVoiceBtn')) {
-        $('playLineVoiceBtn').onclick = act(async () => {
-            if (!project) throw Error('Open a project first.');
-            const cue = current();
-            if (!cue) throw Error('Select a caption line first.');
-            const res = await fetch(`/api/captions/${project.id}/narrate-line/${encodeURIComponent(cue.id)}/audio?t=${Date.now()}`);
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw Error(err.error || 'No voiceover audio generated for this line yet. Click "🔊 Regenerate Line Voice" first.');
-            }
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            const audioEl = $('narratorSampleAudio');
-            if (audioEl) {
-                audioEl.src = url;
-                await audioEl.play().catch(() => {});
-            }
-            say(`Playing isolated voiceover slice for line #${selected + 1}.`);
-        });
-    }
-
-    function studioProactiveSnapshot() {
-        const hasPendingMusic = Boolean(!clearMusicPending && ($('musicFile')?.files?.[0] || $('musicLibrary')?.value));
-        const zeroAi = typeof document !== 'undefined' && document.documentElement?.dataset?.hideAi === 'true';
-        return { project, hasPendingMusic, zeroAi };
-    }
-
-    async function runStudioProactiveAction(action) {
-        if (!project) throw Error('Open a project first.');
-        if (action === 'paste-lyrics') {
-            $('paste')?.click();
-            return 'Opened Lyrics / SRT importer.';
-        }
-        if (action === 'auto-transcribe') {
-            switchDock('lyrics');
-            $('transcribe')?.click();
-            return 'Auto-transcription started.';
-        }
-        if (action === 'reflow-punchy') {
-            $('chunk3w')?.click();
-            return 'Reflowed captions into punchy 2–3 word lines (0 MB VRAM).';
-        }
-        if (action === 'smooth-gaps') {
-            $('closeGapsBtn')?.click();
-            return 'Smoothed micro-gaps and overlaps (0 MB VRAM).';
-        }
-        if (action === 'review-translations') {
-            switchDock('lyrics');
-            $('translation_language')?.focus?.();
-            return 'Opened Lyrics & Translation workspace.';
-        }
-        if (action === 'open-audio-mixer') {
-            switchDock('audio');
-            $('multiAudioCard')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-            return 'Opened Multi-Track MP3 Audio Mixer.';
-        }
-        return false;
-    }
-
-    function renderStudioActionCards() {
-        const mount = $('studioActionCards');
-        if (!mount || typeof window === 'undefined' || !window.ActionCards) return;
-        const cards = window.ActionCards.computeStudioCards(studioProactiveSnapshot());
-        window.ActionCards.renderStrip(mount, 'studio', cards, async (action) => {
-            try {
-                const msg = await runStudioProactiveAction(action);
-                if (typeof msg === 'string' && msg) say(msg);
-            } catch (err) {
-                say(err.message, true);
-            }
-        }, { headerLabel: '⚡ Smart Next Steps', maxCards: 3 });
-    }
-
-    if (typeof window !== 'undefined' && window.addEventListener) {
-        window.addEventListener('zero-ai-changed', () => renderStudioActionCards());
-    }
-
-    loadNarratorCatalog();
     setBusy(false);tick();
     (async()=>{
         await loadCustomFonts();
@@ -3719,258 +3225,4 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
         await refreshLibraries();
     })().catch(e=>say(e.message,true));
 
-    if(typeof window !== 'undefined'){
-        window.currentProjectData = () => project;
-        window.copilotHasUnsavedChanges = () => Boolean(dirty);
-        window.studioProactiveSnapshot = studioProactiveSnapshot;
-        window.runStudioProactiveAction = runStudioProactiveAction;
-        window.copilotProactiveProvider = () => ({
-            scope: 'studio',
-            cards: typeof window.ActionCards !== 'undefined' ? window.ActionCards.computeStudioCards(studioProactiveSnapshot()) : [],
-            onApply: runStudioProactiveAction,
-        });
-        window.copilotContext = () => ({page: 'captions', project: project ? {
-            id: project.id, name: project.name, duration: project.duration,
-            style: {translation_language: project.style?.translation_language || 'en', font: project.style?.font},
-            narrator: project.narrator || readNarratorForm(),
-            has_narration_backup: Boolean(project.narration_backup),
-            cues: project.cues.map(c => ({id: c.id, start: c.start, end: c.end, text: c.text, translations: c.translations || {}})),
-        } : null});
-        const setSelect = (id, value) => {
-            const option = [...($(id)?.options || [])].find(o => o.value.toLowerCase() === String(value).toLowerCase());
-            if (!option) return null;
-            $(id).value = option.value;
-            $(id).dispatchEvent(new Event('change'));
-            return option.value;
-        };
-        // Proposal handlers for the Copilot drawer: each runs the editor's own action, only after Apply.
-        window.copilotActions = {
-            transcribe_project: ({language} = {}) => {
-                if (!project) throw Error('Open a project first.');
-                if (language) setSelect('language', language);
-                $('transcribe').click();
-                return 'Transcription started — progress is shown in the editor.';
-            },
-            sync_lyrics: () => {
-                if (!project) throw Error('Open a project first.');
-                $('paste').click();
-                return 'Paste the lyrics in the dialog, then choose how to sync them.';
-            },
-            translate_project: async ({language}) => {
-                if (!project) throw Error('Open a project first.');
-                if (!setSelect('translation_language', language)) throw Error(`The language "${language}" is not offered for translation.`);
-                await job('translate', {language: project.style.translation_language, ids: null, resume: false});
-                return 'Translation job started — results arrive marked for review.';
-            },
-            batch_fix_subtitles: ({updates}) => window.fixSubtitlesBatch(updates),
-            shift_timing: ({seconds}) => window.shiftTimingBySeconds(seconds),
-            apply_preset: ({preset}) => window.applyPresetByName(preset),
-            set_font: ({font}) => {
-                const applied = setSelect('font', font);
-                if (!applied) throw Error(`The font "${font}" is not installed. Upload it under Style → Font first.`);
-                return `Font set to ${applied}.`;
-            },
-            render_export: () => {
-                if (!project) throw Error('Open a project first.');
-                $('export').click();
-                return 'Export started.';
-            },
-            narrate_project: async (args = {}) => {
-                if (!project) throw Error('Open a project first.');
-                const merged = { ...readNarratorForm(), ...(project.narrator || {}), ...args };
-                fillNarratorForm(merged);
-                switchDock('audio');
-                await job('narrate', { settings: merged, script: args.script || '' });
-                return 'Studio voiceover synthesis started — progress is shown in the editor.';
-            },
-            narrate_line: async ({ line, cue_id, text } = {}) => {
-                if (!project) throw Error('Open a project first.');
-                const idx = typeof line === 'number' && line >= 1 && line <= project.cues.length
-                    ? line - 1
-                    : project.cues.findIndex(c => c.id === cue_id);
-                if (idx < 0 || !project.cues[idx]) throw Error('That caption line does not exist.');
-                select(idx);
-                const cue = project.cues[idx];
-                const finalText = text ? String(text).trim() : cue.text;
-                if (finalText && finalText !== cue.text) {
-                    window.updateCueText(idx + 1, finalText);
-                }
-                const cfg = { ...readNarratorForm(), ...(project.narrator || {}) };
-                await job('narrate-line', { cue_id: cue.id, text: finalText, settings: cfg });
-                return `Regenerating voiceover for line #${idx + 1} with locked vocal tone.`;
-            },
-            restore_narration: async () => {
-                if (!project?.narration_backup) throw Error('No pre-narration backup is available for this project.');
-                await save();
-                checkpoint();
-                project = await api(`/api/captions/${project.id}/restore-narration`, 'POST', { revision: project.revision });
-                dirty = false;
-                refresh();
-                return 'Restored original pre-narration audio and caption timings.';
-            },
-        };
-        window.applyPresetByName = (name) => {
-            if(presets && presets[name]){
-                edit(()=>Object.assign(project.style, presets[name]));
-                refresh();
-                return true;
-            }
-            return false;
-        };
-        window.shiftTimingBySeconds = (sec) => {
-            if(!project||!project.cues) return false;
-            const shift=Number(sec);
-            if(isNaN(shift)||shift===0) return false;
-            timingEdit(()=>{
-                for(const cue of project.cues){
-                    cue.start=Math.max(0,Math.min(project.duration,cue.start+shift));
-                    cue.end=Math.max(0,Math.min(project.duration,cue.end+shift));
-                    if(cue.words){
-                        for(const w of cue.words){
-                            w.start=Math.max(0,Math.min(project.duration,w.start+shift));
-                            w.end=Math.max(0,Math.min(project.duration,w.end+shift));
-                        }
-                    }
-                }
-            });
-            drawTimeline();drawList();drawCaption();
-            return true;
-        };
-        window.setProjectBackgroundMedia = async (filePath) => {
-            if (!project || !project.id || !filePath) return false;
-            const form = new FormData();
-            form.append('revision', String(project.revision));
-            form.append('background_path', filePath);
-            form.append('clear_background', 'false');
-            form.append('clear_broll', 'false');
-            form.append('clear_audio', 'false');
-            project = await api(`/api/captions/${project.id}/composition`, 'POST', form);
-            dirty = false;
-            refresh();
-            poll();
-            return true;
-        };
-
-        window.updateCueText = (lineIndexOrId, newText) => {
-            if (!project || !project.cues) return false;
-            let cue = null;
-            if (typeof lineIndexOrId === 'number') {
-                const idx = lineIndexOrId > 0 && lineIndexOrId <= project.cues.length ? lineIndexOrId - 1 : lineIndexOrId;
-                cue = project.cues[idx];
-            } else if (typeof lineIndexOrId === 'string') {
-                cue = project.cues.find(c => c.id === lineIndexOrId);
-            }
-            if (!cue) return false;
-            edit(() => {
-                if (CaptionTiming.normalizeWs(cue.text) !== CaptionTiming.normalizeWs(newText)) {
-                    cue.words = [];
-                    for (const tr of Object.values(cue.translations || {})) tr.status = 'stale';
-                }
-                cue.text = newText;
-            });
-            return true;
-        };
-
-        window.updateCueTranslation = (lineIndexOrId, lang, newTranslation) => {
-            if (!project || !project.cues) return false;
-            let cue = null;
-            if (typeof lineIndexOrId === 'number') {
-                const idx = lineIndexOrId > 0 && lineIndexOrId <= project.cues.length ? lineIndexOrId - 1 : lineIndexOrId;
-                cue = project.cues[idx];
-            } else if (typeof lineIndexOrId === 'string') {
-                cue = project.cues.find(c => c.id === lineIndexOrId);
-            }
-            if (!cue) return false;
-            const targetLang = lang || project.style?.translation_language || 'en';
-            // Copilot suggestions go through review: visible in the editor, excluded from exports until kept.
-            return writeTranslation(cue, targetLang, newTranslation, {status: 'review', locked: false, origin: 'copilot'})
-                .then(record => Boolean(record))
-                .catch(e => { say(e.message, true); return false; });
-        };
-
-        window.fixSubtitlesBatch = async (updates) => {
-            if (!project || !project.cues || !Array.isArray(updates) || busy) return false;
-            const targets = [];
-            for (const u of updates) {
-                const lineNum = typeof u.line === 'number' ? u.line : parseInt(u.line, 10);
-                const idx = !isNaN(lineNum) && lineNum > 0 && lineNum <= project.cues.length ? lineNum - 1 : lineNum;
-                const cue = project.cues[idx] || (u.id ? project.cues.find(c => c.id === u.id) : null);
-                if (cue) targets.push([cue, u]);
-            }
-            if (!targets.length) return false;
-            checkpoint();
-            try {
-                for (const [cue, u] of targets) {
-                    if (u.text !== undefined && u.text !== null && CaptionTiming.normalizeWs(u.text) !== CaptionTiming.normalizeWs(cue.text)) {
-                        cue.words = [];
-                        for (const tr of Object.values(cue.translations || {})) tr.status = 'stale';
-                        cue.text = String(u.text);
-                    }
-                    if (u.translation !== undefined && u.translation !== null) {
-                        const l = u.lang || project.style?.translation_language || 'en';
-                        await CaptionTiming.setCueTranslation(cue, l, u.translation, {status: 'review', locked: false, origin: 'copilot'});
-                    }
-                }
-            } finally {
-                changed();
-            }
-            return true;
-        };
-
-        window.auditProjectSubtitles = () => {
-            if (!project || !project.cues) return { total_cues: 0, issues: [] };
-            const lang = project.style?.translation_language || 'en';
-            const issues = [];
-            project.cues.forEach((c, i) => {
-                const lineNum = i + 1;
-                const dur = (c.end || 0) - (c.start || 0);
-                const tr = c.translations?.[lang]?.text || '';
-                const trLen = tr.length;
-
-                if (!tr.trim()) {
-                    issues.push({
-                        line: lineNum,
-                        cue_id: c.id,
-                        type: 'missing_translation',
-                        severity: 'warning',
-                        message: `Line ${lineNum} has no ${lang.toUpperCase()} translation.`,
-                        text: c.text
-                    });
-                } else if (dur > 0 && trLen > 0) {
-                    const cps = trLen / dur;
-                    if (cps > 24) {
-                        issues.push({
-                            line: lineNum,
-                            cue_id: c.id,
-                            type: 'reading_speed',
-                            severity: 'warning',
-                            cps: Math.round(cps),
-                            duration: Number(dur.toFixed(2)),
-                            message: `Line ${lineNum} translation is too long for its duration (${Math.round(cps)} chars/sec). Consider shortening.`,
-                            text: c.text,
-                            translation: tr
-                        });
-                    }
-                }
-
-                if (dur < 0.4) {
-                    issues.push({
-                        line: lineNum,
-                        cue_id: c.id,
-                        type: 'duration_too_short',
-                        severity: 'info',
-                        duration: Number(dur.toFixed(2)),
-                        message: `Line ${lineNum} duration is very short (${dur.toFixed(2)}s).`,
-                        text: c.text
-                    });
-                }
-            });
-
-            return {
-                total_cues: project.cues.length,
-                language: lang,
-                issues: issues
-            };
-        };
-    }
 })();

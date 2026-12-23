@@ -6,14 +6,11 @@
 <meta name="media-token" content="{{ api_token }}">
 <title>Captions & Video Studio — Media Grabber</title>
 <link rel="stylesheet" href="/static/captions.css?v=5.3.0">
-<link rel="stylesheet" href="/static/copilot.css?v=5.3.0">
 <link rel="stylesheet" href="/static/ai_setup.css?v=5.0">
 <link rel="stylesheet" href="/static/app_shell.css?v=5.3.0">
 <script src="/static/ai_setup.js?v=5.0" defer></script>
 <script src="/static/app_shell.js?v=5.1.1" defer></script>
-<script src="/static/action_cards.js?v=5.3.0" defer></script>
 <script src="/static/captions.js?v=5.3.0" defer></script>
-<script src="/static/copilot.js?v=5.3.0" defer></script>
 </head>
 <body class="capcutStudio">
 <header class="capcutHeader">
@@ -30,7 +27,7 @@
         <button id="duplicateProject" type="button" class="header-menu-item" title="Duplicate project">⧉ Duplicate project</button>
         <button id="recoverEdits" type="button" class="header-menu-item" title="Recover unsaved caption draft">⟲ Recover draft</button>
         <div class="header-menu-divider"></div>
-        <a id="aiVideoStudioBtn" data-ai-ui href="/video-studio" class="header-menu-item" title="Launch Autonomous AI Video Studio">🎬 Open in AI Studio</a>
+        <button id="restoreNarrationBtn" type="button" class="header-menu-item" hidden title="Bring back the audio and caption timings from before the AI voiceover">↶ Remove AI voiceover</button>
         <button id="shortcutsBtn" type="button" class="header-menu-item" title="View Keyboard Shortcuts">⌨ Keyboard shortcuts</button>
       </div>
     </details>
@@ -45,8 +42,6 @@
   </div>
   <div class="headerRight exports">
     <h2 class="srOnly">Finish your video</h2>
-    <div class="vram-guard-mount" data-ai-ui></div>
-    <button type="button" class="shell-copilot-btn" data-ai-ui title="Open AI Copilot (Ctrl+K)">✨ Copilot</button>
     <details class="header-menu">
       <summary title="Render quality, CPU option, 5s preview &amp; SRT download">Options ▾</summary>
       <div class="header-menu-panel align-right">
@@ -107,10 +102,6 @@
           <span class="dockIcon">🎞️</span>
           <span>Canvas &amp; PiP</span>
         </button>
-        <button type="button" class="dockTab" data-dock="ai-backdrop" data-ai-ui>
-          <span class="dockIcon">🎨</span>
-          <span>AI Backdrop</span>
-        </button>
         <button type="button" class="dockTab" data-dock="stickers">
           <span class="dockIcon">🎭</span>
           <span>Stickers</span>
@@ -148,9 +139,8 @@
                 <input id="grabClipUrl" type="text" maxlength="500" placeholder="Paste TikTok / Reel / YouTube URL…" aria-label="TikTok or social video URL" style="flex:1;">
                 <button id="grabClipBtn" class="primary" type="button" title="Download video without watermark and add to your video clips">⬇️ Grab</button>
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
                 <button id="seqBrowseStock" class="primary" type="button" style="padding:6px 6px;font-size:11px;justify-content:center;">🌐 Free Stock</button>
-                <button id="seqAiBackdropBtn" data-ai-ui type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.35);color:#c084fc;padding:6px 6px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;">🎨 AI Backdrop</button>
                 <label class="upload" style="padding:6px 6px;font-size:11px;justify-content:center;">➕ Upload<input id="seqUploadInput" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
               </div>
               <div style="margin-bottom:8px;">
@@ -213,7 +203,6 @@
               <div class="row">
                 <select id="songLibrary" aria-label="Background from library" style="flex:1;"><option value="">Use colour / uploaded background</option></select>
                 <button id="browseStockSong" type="button">🌐 Free Videos</button>
-                <button id="aiBackdropSongBtn" data-ai-ui type="button" style="display:inline-flex;align-items:center;gap:4px;background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.35);color:#c084fc;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;">🎨 AI Backdrop</button>
               </div>
               <p id="songStockNotice" class="hint" hidden></p>
               <label><input id="songVisualizer" type="checkbox"> Add audio-reactive waveform</label>
@@ -355,7 +344,7 @@
           </div>
 
           <div class="subCard stackForm">
-            <details class="subCard" id="translationPanel" data-ai-ui><summary>🌐 AI Translation Workspace</summary>
+            <details class="subCard" id="translationPanel"><summary>🌐 AI Translation Workspace</summary>
               <div class="fieldGrid2" style="margin-top:4px;">
                 <label class="fieldStack">Translate into
                   <select id="workspace_translation_language" aria-label="Target translation language">
@@ -382,7 +371,6 @@
               <div class="row">
                 <button id="findTranslationModels" type="button">Find installed local models</button>
                 <button id="setupTranslationModel" type="button">Set up local translator</button>
-                <button id="unloadTranslatorVramBtn" type="button" title="Unload local translation/AI models from GPU VRAM">⚡ Free AI VRAM</button>
               </div>
               <p id="translationSetupHint" class="hint">Opens AI Setup with the recommended translator for this PC: size, license and source are shown before anything downloads. Lyrics stay on your computer.</p>
               <label>Local AI model<select id="translationModel"><option value="">Auto (best for this PC)</option></select></label>
@@ -498,7 +486,7 @@
         <!-- PANE 5: AUDIO MIXER, MP3 TRACK, AI VOICE & TRIM -->
         <section class="dockPane" data-dock-pane="audio">
           <div class="paneHeader">
-            <h2>🎵 Audio Mixer, MP3 Track &amp; AI Voice</h2>
+            <h2>🎵 Audio &amp; Music</h2>
           </div>
 
           <div class="subCard stackForm" id="multiAudioCard">
@@ -567,139 +555,9 @@
             </div>
           </div>
 
-          <div class="subCard stackForm" id="narratorCard">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <h3 style="margin:0;">2. AI Narrator &amp; Voiceover Studio</h3>
-              <span id="narratorEngineBadge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(10,132,255,0.18);color:#60a5fa;border:1px solid rgba(10,132,255,0.35);">Neural TTS</span>
-            </div>
-            <p class="hint" style="margin:2px 0 6px;">Generate broadcast-mastered voiceover (-16 LUFS) synced to your captions, dub translated subtitles, or re-generate a single line with locked vocal color.</p>
-
-            <label>Voice Engine
-              <select id="narratorEngine" aria-label="Narrator voice engine">
-                <option value="edge" selected>🌐 Microsoft Neural (Free · 14 Languages)</option>
-                <option value="kokoro">💻 Kokoro-82M Local AI (100% Offline)</option>
-                <option value="elevenlabs">✨ ElevenLabs Studio (API Key)</option>
-              </select>
-            </label>
-
-            <div class="fieldGrid2">
-              <label class="fieldStack">Language
-                <select id="narratorLanguage" aria-label="Voice language filter">
-                  <option value="">All languages</option>
-                  {% for code, label in languages.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-                </select>
-              </label>
-              <label class="fieldStack">Voice
-                <select id="narratorVoice" aria-label="Narrator voice"></select>
-              </label>
-            </div>
-
-            <div class="row">
-              <button id="previewNarratorVoice" type="button" style="flex:1;">🔊 Sample Selected Voice</button>
-              <audio id="narratorSampleAudio" hidden></audio>
-            </div>
-
-            <div id="narratorKokoroControls" class="stackForm" hidden style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);">
-              <div id="kokoroInstallBanner" hidden>
-                <p class="hint" style="margin:0 0 6px;color:#a7f3d0;">Kokoro-82M runs 100% offline on your GPU/CPU. Download the voice pack once (~196 MB) to unlock 24 local voices &amp; custom voice blending.</p>
-                <button id="installKokoroBtn" class="primary" type="button" style="width:100%;">⬇️ Install Local Kokoro-82M Voice Pack</button>
-              </div>
-              <div class="fieldGrid2">
-                <label class="fieldStack">Speed (×)
-                  <input id="narratorSpeed" type="number" min="0.5" max="2.0" step="0.05" value="1.0">
-                </label>
-                <label class="fieldStack">Blend With Voice
-                  <select id="narratorBlendVoice">
-                    <option value="">None (Single Voice)</option>
-                  </select>
-                </label>
-              </div>
-              <label>Blend Ratio (0 = Primary, 0.5 = 50/50 Mix)
-                <input id="narratorBlendRatio" type="range" min="0" max="0.8" step="0.05" value="0">
-              </label>
-            </div>
-
-            <div id="narratorEdgeControls" class="fieldGrid2">
-              <label class="fieldStack">Speed (%)
-                <input id="narratorRatePct" type="number" min="-40" max="50" step="5" value="0">
-              </label>
-              <label class="fieldStack">Pitch (Hz)
-                <input id="narratorPitchHz" type="number" min="-15" max="15" step="1" value="0">
-              </label>
-            </div>
-
-            <div id="narratorElevenControls" class="stackForm" hidden style="padding:8px 10px;border-radius:8px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.28);">
-              <div class="row">
-                <input id="elevenlabsApiKey" type="password" maxlength="220" placeholder="Paste ElevenLabs xi-api-key…" aria-label="ElevenLabs API key" style="flex:1;">
-                <button id="saveElevenlabsKey" type="button">Save Key</button>
-              </div>
-              <div class="fieldGrid3">
-                <label class="fieldStack">Stability
-                  <input id="narratorStability" type="number" min="0" max="1" step="0.05" value="0.50">
-                </label>
-                <label class="fieldStack">Similarity
-                  <input id="narratorSimilarity" type="number" min="0" max="1" step="0.05" value="0.75">
-                </label>
-                <label class="fieldStack">Style
-                  <input id="narratorStyle" type="number" min="0" max="1" step="0.05" value="0.15">
-                </label>
-              </div>
-            </div>
-
-            <label class="fieldStack">Vocal Tone Mastering (Locked Per Project)
-              <select id="narratorTone" aria-label="Vocal tone mastering preset">
-                <option value="natural" selected>Natural Clean (Balanced -16 LUFS)</option>
-                <option value="warm_podcast">Warm Podcast Mic (Rich Low-Mid + Smooth Highs)</option>
-                <option value="crisp_creator">Crisp Creator / TikTok Pop (Presence &amp; Punch)</option>
-                <option value="deep_cinema">Deep Cinema / Documentary (Chest Resonance)</option>
-              </select>
-            </label>
-
-            <div class="fieldGrid2">
-              <label class="fieldStack">Speak From
-                <select id="narratorTrack" aria-label="Narration source track">
-                  <option value="original" selected>Original Captions</option>
-                  <option value="translation">Translated Subtitles (AI Dubbing)</option>
-                  <option value="script">New Script (Create Captions + Voice)</option>
-                </select>
-              </label>
-              <label class="fieldStack">Timing Sync
-                <select id="narratorTimingMode" aria-label="Narration timing synchronization mode">
-                  <option value="sync_captions" selected>Sync Captions to Voice</option>
-                  <option value="fit_captions">Fit Voice to Captions</option>
-                </select>
-              </label>
-            </div>
-
-            <div id="narratorScriptWrap" hidden>
-              <label class="fieldStack">Voiceover Script (one caption line per row)
-                <textarea id="narratorScript" rows="4" maxlength="25000" placeholder="Paste or type your script lines here…"></textarea>
-              </label>
-            </div>
-
-            <div class="fieldGrid3">
-              <label class="fieldStack">Voice Vol
-                <input id="narratorVolume" type="number" min="0.1" max="2.0" step="0.05" value="1.0">
-              </label>
-              <label class="fieldStack">Bg Audio Vol
-                <input id="narratorBgVolume" type="number" min="0.0" max="2.0" step="0.05" value="0.25">
-              </label>
-              <label class="fieldStack">Pause (s)
-                <input id="narratorLinePause" type="number" min="0.05" max="2.0" step="0.05" value="0.20">
-              </label>
-            </div>
-
-            <label><input id="narratorDucking" type="checkbox" checked> Dynamic Sidechain Ducking (dip background audio only while speaking)</label>
-
-            <div class="row" style="margin-top:4px;">
-              <button id="narrateProjectBtn" class="primary" type="button" style="flex:1;">🎙️ Generate Voiceover for All Captions</button>
-              <button id="restoreNarrationBtn" type="button" hidden title="Restore original pre-narration audio and caption timings">↶ Undo Narration</button>
-            </div>
-            <p id="narratorStatusNote" class="hint" role="status" style="margin:2px 0 0;"></p>
-          </div>
 
           <div class="subCard stackForm style">
-            <h3>3. Voice Cleanup &amp; TikTok/CapCut Audio FX</h3>
+            <h3>2. Voice Cleanup &amp; TikTok/CapCut Audio FX</h3>
             <label><input id="noise_cancel" type="checkbox"> AI / FFT Noise Cancellation</label>
             <label><input id="voice_isolation" type="checkbox"> Voice Isolation &amp; Clarity Boost</label>
             <label class="fieldStack">Audio Effect
@@ -720,7 +578,7 @@
           </div>
 
           <div class="subCard stackForm">
-            <h3>4. Primary Audio / Song Trim &amp; Fades</h3>
+            <h3>3. Primary Audio / Song Trim &amp; Fades</h3>
             <p id="compositionAssets" class="hint"></p>
             <label class="fieldStack">Replace primary audio / song<input id="compAudio" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm"></label>
             <div class="fieldGrid2">
@@ -772,7 +630,6 @@
                 <strong style="font-size:12px;">Clips in Sequence</strong>
                 <div class="row" style="margin:0;gap:6px;">
                   <button id="browseStockComp" class="primary" type="button">🌐 + Pixabay</button>
-                  <button id="compAiBackdropBtn" data-ai-ui type="button" style="display:inline-flex;align-items:center;gap:4px;background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.35);color:#c084fc;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;">🎨 + AI Backdrop</button>
                   <label class="upload">+ Upload<input id="compSeqUpload" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.mkv,.webm"></label>
                 </div>
               </div>
@@ -942,74 +799,6 @@
           </div>
         </section>
 
-        <!-- PANE 8: AI BACKDROP GENERATOR -->
-        <section class="dockPane" data-dock-pane="ai-backdrop" id="aiBackdropPane">
-          <div class="paneHeader">
-            <h2>🎨 Autonomous AI Backdrop Generator</h2>
-          </div>
-
-          <div class="subCard">
-            <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.4;">
-              Generate high-definition 9:16 portrait backdrops (PNG) or animated loops (MP4) to play behind your lyrics or clip sequence without requiring character references.
-            </p>
-
-            <div style="margin-bottom:10px;">
-              <label for="aiBackdropPrompt" style="display:block;font-size:11px;font-weight:600;color:#cbd5e1;margin-bottom:4px;">Atmospheric Scene Description</label>
-              <textarea id="aiBackdropPrompt" rows="3" placeholder="e.g. Cyberpunk rainy Tokyo neon alleyway with purple reflections and bokeh lights" style="width:100%;box-sizing:border-box;border-radius:8px;padding:8px;font-size:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);color:#fff;resize:vertical;"></textarea>
-            </div>
-
-            <!-- Quick Preset Chips -->
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
-              <button type="button" class="chip" data-backdrop-prompt="auto-lyrics" id="aiBackdropFromLyricsBtn" style="background:rgba(168,85,247,0.18);border-color:rgba(168,85,247,0.4);color:#c084fc;cursor:pointer;">✨ From Song Lyrics</button>
-              <button type="button" class="chip" data-backdrop-prompt="Cyberpunk neon city street at night, wet asphalt reflections, magenta and cyan bokeh glow" style="cursor:pointer;">🌆 Cyberpunk</button>
-              <button type="button" class="chip" data-backdrop-prompt="Moody rainy cafe window, blue dusk lighting, raindrops on glass with soft city bokeh" style="cursor:pointer;">🌧️ Rainy Dusk</button>
-              <button type="button" class="chip" data-backdrop-prompt="Warm golden hour sunset, hazy amber sunbeams, acoustic lo-fi vibes" style="cursor:pointer;">🌅 Golden Hour</button>
-              <button type="button" class="chip" data-backdrop-prompt="Dynamic stadium concert stage with intense laser beams, smoke haze and violet lights" style="cursor:pointer;">🎸 Stage Concert</button>
-              <button type="button" class="chip" data-backdrop-prompt="Aesthetic pastel anime bedroom interior, warm twilight sky outside window, lo-fi aesthetic" style="cursor:pointer;">🌸 Anime Lo-Fi</button>
-              <button type="button" class="chip" data-backdrop-prompt="Deep cosmic nebula in space, glowing stars, ethereal purple and turquoise dust clouds" style="cursor:pointer;">🌌 Deep Galaxy</button>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-              <div>
-                <label for="aiBackdropFormat" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:4px;">Backdrop Format</label>
-                <select id="aiBackdropFormat" style="width:100%;">
-                  <option value="image">🖼️ Still Backdrop (1080x1920 PNG)</option>
-                  <option value="video">🎥 Still + camera push-in (MP4, no AI motion)</option>
-                </select>
-              </div>
-              <div>
-                <label for="aiBackdropStyle" style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:4px;">Color Atmosphere</label>
-                <select id="aiBackdropStyle" style="width:100%;">
-                  <option value="auto">Auto (from prompt)</option>
-                  <option value="neon">Neon Magenta / Cyan</option>
-                  <option value="rain">Deep Rainy Blue / Teal</option>
-                  <option value="golden">Warm Golden Hour Amber</option>
-                  <option value="concert">High-Contrast Stage Lasers</option>
-                  <option value="anime">Pastel Anime Twilight</option>
-                  <option value="minimal">Minimal Obsidian Dark</option>
-                </select>
-              </div>
-            </div>
-
-            <button id="generateAiBackdropBtn" class="primary" type="button" style="width:100%;padding:10px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">
-              <span>🎨 Generate AI Backdrop</span>
-            </button>
-            <p id="aiBackdropStatus" style="font-size:11px;color:#94a3b8;margin-top:8px;text-align:center;" hidden></p>
-          </div>
-
-          <!-- Preview & Action Card (shown when generated) -->
-          <div id="aiBackdropResultCard" class="subCard" style="display:none;margin-top:14px;">
-            <div style="position:relative;width:100%;height:320px;border-radius:10px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-              <img id="aiBackdropPreviewImg" style="width:100%;height:100%;object-fit:cover;display:none;" alt="Generated Backdrop Preview">
-              <video id="aiBackdropPreviewVid" loop muted playsinline controls style="width:100%;height:100%;object-fit:contain;display:none;"></video>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              <button id="aiBackdropApplyBgBtn" class="primary" type="button" style="padding:8px 12px;font-size:12px;justify-content:center;cursor:pointer;">✓ Set as Active Background</button>
-              <button id="aiBackdropAddToSeqBtn" type="button" style="padding:8px 12px;font-size:12px;justify-content:center;cursor:pointer;">+ Add to Multi-Clip Sequence</button>
-              <button id="aiBackdropDownloadBtn" type="button" style="padding:8px 12px;font-size:12px;justify-content:center;cursor:pointer;">💾 Download File</button>
-            </div>
-          </div>
-        </section>
       </div>
     </aside>
 
@@ -1078,12 +867,11 @@
       <div class="inspectorBody">
         <!-- CAPTION LINES & WORD TIMING INSPECTOR -->
         <div class="inspSection" data-insp-pane="lines">
-          <div id="studioActionCards" class="proactive-cards-strip" aria-label="Smart Studio Recommendations" hidden></div>
           <div class="subCard">
             <div class="row" style="justify-content:space-between;margin-bottom:6px;">
               <h3>Caption Lines</h3>
               <div style="display:flex;gap:4px;">
-                <button id="openTranslatorBtn" data-ai-ui type="button" style="font-size:11px;padding:4px 8px;background:rgba(124,58,237,0.2);color:#c084fc;border:1px solid rgba(167,139,250,0.3);border-radius:6px;cursor:pointer;" title="Open AI Translation Workspace">🌐 AI Translator</button>
+                <button id="openTranslatorBtn" type="button" style="font-size:11px;padding:4px 8px;background:rgba(124,58,237,0.2);color:#c084fc;border:1px solid rgba(167,139,250,0.3);border-radius:6px;cursor:pointer;" title="Open AI Translation Workspace">🌐 AI Translator</button>
                 <button id="nextReview" type="button" style="font-size:11px;padding:4px 8px;">⚑ Next to review</button>
               </div>
             </div>
@@ -1158,8 +946,6 @@
             <div class="toolbar" style="margin:6px 0;">
               <button id="karaokeLine" type="button">🎤 Retry line karaoke</button>
               <button id="markReviewed" type="button">✓ Mark reviewed</button>
-              <button id="narrateLineBtn" type="button" title="Re-synthesize only this line using the project's locked voice and vocal tone">🔊 Regenerate Line Voice</button>
-              <button id="playLineVoiceBtn" type="button" title="Play the cached voiceover audio for this line">▶ Line Voice</button>
             </div>
             <details>
               <summary>Word-by-word karaoke timings</summary>

@@ -1,6 +1,5 @@
 """/api/ai/* blueprint behaviour through a Flask test client (no network, no real engines)."""
 import tests._isolation  # noqa: F401  (must precede application imports)
-import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -9,7 +8,6 @@ from flask import Flask
 import routes_ai
 from ai_core import engines, hardware, models
 from tests._ai_support import HIGH_INFO, IsolatedAIMixin
-from tests.test_ai_media import FakeKeyring
 
 
 class RoutesAITests(IsolatedAIMixin, unittest.TestCase):
@@ -21,24 +19,20 @@ class RoutesAITests(IsolatedAIMixin, unittest.TestCase):
         for target, attribute, value in ((hardware, 'detect', MagicMock(return_value=HIGH_INFO)),
                                          (engines.ollama, 'tags', MagicMock(return_value=[])),
                                          (engines.ollama, 'version', MagicMock(return_value=None)),
-                                         (engines.comfy, 'running', MagicMock(return_value=False)),
                                          (models.requests, 'head', MagicMock(side_effect=models.requests.Timeout())),
                                          (models.requests, 'get', MagicMock(side_effect=models.requests.Timeout()))):
             patcher = patch.object(target, attribute, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        keyring = patch.dict(sys.modules, {'keyring': FakeKeyring()})
-        keyring.start()
-        self.addCleanup(keyring.stop)
 
     def test_profile_reports_hardware_roles_and_bundle(self):
         data = self.client.get('/api/ai/profile').get_json()
         self.assertEqual(data['profile'], 'gpu_high')
-        self.assertEqual(set(data['roles']), {'helper', 'translator', 'vision', 'speech'})
+        self.assertEqual(set(data['roles']), {'helper', 'translator', 'speech'})
         self.assertFalse(data['roles']['helper']['available'])
         self.assertEqual(data['roles']['helper']['setup_hint'], 'qwen3:14b')
         self.assertEqual(data['roles']['speech']['setup_hint'], 'whisper-large-v3-turbo')
-        self.assertIn('flux-schnell-q4', [b['id'] for b in data['bundle']])
+        self.assertIn('translategemma:12b', [b['id'] for b in data['bundle']])
         with patch.object(models, 'installed', side_effect=lambda i: i == 'whisper-large-v3-turbo'):
             data = self.client.get('/api/ai/profile').get_json()
         self.assertEqual(data['roles']['speech']['model'], 'large-v3-turbo')
@@ -54,20 +48,20 @@ class RoutesAITests(IsolatedAIMixin, unittest.TestCase):
     def test_catalog_and_notice(self):
         data = self.client.get('/api/ai/catalog').get_json()
         self.assertTrue(all('status' in item for item in data['items']))
-        self.assertIn('latentsync', data['workflows'])
         notice = self.client.get('/api/ai/notice/inswapper-128').get_json()
         self.assertTrue(notice['non_commercial'])
         self.assertEqual(notice['size_source'], 'catalog')
-        self.assertEqual([c['id'] for c in notice['companions']], ['insightface-buffalo-l'])
         missing = self.client.get('/api/ai/notice/nope')
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(self.client.get('/api/ai/notice/qwen3:14b').status_code, 200)
 
     def test_install_requires_consent_and_jobs(self):
         response = self.client.post('/api/ai/install', json={'item_id': 'inswapper-128'})
+        self.assertEqual(response.status_code, 400)  # retired
+        response = self.client.post('/api/ai/install', json={'item_id': 'whisper-base'})
         self.assertEqual(response.status_code, 409)
         self.assertTrue(response.get_json()['consent_required'])
-        self.assertEqual(response.get_json()['setup_hint'], 'inswapper-128')
+        self.assertEqual(response.get_json()['setup_hint'], 'whisper-base')
         self.assertEqual(self.client.post('/api/ai/install', json={'item_id': 'nope'}).status_code, 400)
         self.assertEqual(self.client.post('/api/ai/install', data='junk').status_code, 400)
         with patch.object(models, 'start_install', return_value='job1'), \
@@ -94,83 +88,33 @@ class RoutesAITests(IsolatedAIMixin, unittest.TestCase):
 
     def test_engines(self):
         data = self.client.get('/api/ai/engines').get_json()
-        self.assertEqual(set(data['engines']), {'ollama', 'builtin', 'comfy'})
-        response = self.client.post('/api/ai/engines/comfy/start')
-        self.assertEqual(response.status_code, 424)
-        self.assertEqual(response.get_json()['setup_hint'], 'engine-comfyui')
-        self.assertEqual(self.client.post('/api/ai/engines/comfy/stop').status_code, 200)
+        self.assertEqual(set(data['engines']), {'ollama', 'builtin'})
+        self.assertEqual(self.client.post('/api/ai/engines/comfy/start').status_code, 404)
         self.assertEqual(self.client.post('/api/ai/engines/warp/start').status_code, 404)
 
-    def test_engines_and_gpu_release(self):
-        from ai_core import gpu
+    def test_loaded_models_are_listed_only_while_ollama_runs(self):
         with patch.object(engines, 'status', return_value={
-            'ollama': {'running': False}, 'builtin': {'running': False}, 'comfy': {'running': False}
+            'ollama': {'running': False}, 'builtin': {'running': False}
         }), patch.object(engines.ollama, 'loaded_models') as loaded_mock:
             data = self.client.get('/api/ai/engines').get_json()
         self.assertEqual(data['ollama_loaded'], [])
         loaded_mock.assert_not_called()
 
         with patch.object(engines, 'status', return_value={
-            'ollama': {'running': True}, 'builtin': {'running': False}, 'comfy': {'running': False}
+            'ollama': {'running': True}, 'builtin': {'running': False}
         }), patch.object(engines.ollama, 'loaded_models', return_value=['qwen2.5:7b']):
             data = self.client.get('/api/ai/engines').get_json()
         self.assertEqual(data['ollama_loaded'], ['qwen2.5:7b'])
 
-        with patch.object(gpu, 'release_all') as rel_all, \
-             patch.object(gpu, 'status', return_value={}), \
-             patch.object(engines.ollama, 'running', side_effect=[True, False]), \
-             patch.object(engines.ollama, 'unload_all') as ol_unload, \
-             patch.object(engines.ollama, 'stop') as ol_stop, \
-             patch.object(engines.ollama, 'ensure_running') as ol_start, \
-             patch.object(engines.comfy, 'running', return_value=True), \
-             patch.object(engines.comfy, 'free') as cf_free, \
-             patch.object(engines.comfy, 'stop') as cf_stop:
-            rel = self.client.post('/api/ai/gpu/release')
-        self.assertEqual(rel.status_code, 200)
-        body = rel.get_json()
-        self.assertTrue(body['freed'])
-        self.assertEqual(body['busy'], [])
-        rel_all.assert_called_once()
-        ol_unload.assert_called_once()
-        ol_stop.assert_called_once()
-        ol_start.assert_not_called()
-        cf_free.assert_called_once()
-        cf_stop.assert_called_once()
-
-        with patch.object(gpu, 'release_all'), \
-             patch.object(gpu, 'status', return_value={'caption': {'active': True, 'vram_gb': 2.5}}), \
-             patch.object(engines.ollama, 'running', return_value=False), \
-             patch.object(engines.comfy, 'running', return_value=False), \
-             patch.object(engines.ollama, 'unload_all') as ol_unload_busy:
-            busy_resp = self.client.post('/api/ai/gpu/release').get_json()
-        self.assertFalse(busy_resp['freed'])
-        self.assertEqual(busy_resp['busy'], ['caption'])
-        ol_unload_busy.assert_not_called()
-
     def test_settings_validation_and_persistence(self):
-        data = self.client.post('/api/ai/settings', json={'roles': {'helper': 'qwen2.5:14b'}, 'cloud': {'fal': {'enabled': True}},
-                                                          'idle_release_seconds': 120, 'hide_ai_ui': True}).get_json()
+        data = self.client.post('/api/ai/settings', json={'roles': {'helper': 'qwen2.5:14b'},
+                                                          'idle_release_seconds': 120}).get_json()
         self.assertEqual(data['roles']['helper'], 'qwen2.5:14b')
-        self.assertTrue(data['cloud']['fal']['enabled'])
-        self.assertTrue(data['hide_ai_ui'])
         fetched = self.client.get('/api/ai/settings').get_json()
         self.assertEqual(fetched['idle_release_seconds'], 120)
-        self.assertTrue(fetched['hide_ai_ui'])
-        for bad in ({'roles': {'chef': 'x'}}, {'cloud': {'fal': {'enabled': 'yes'}}}, {'idle_release_seconds': 1},
-                    {'hide_ai_ui': 'yes'}, {'roles': []}):
+        for bad in ({'roles': {'chef': 'x'}}, {'idle_release_seconds': 1}, {'roles': []}):
             with self.subTest(bad=bad):
                 self.assertEqual(self.client.post('/api/ai/settings', json=bad).status_code, 400)
-
-    def test_cloud_key_is_never_echoed(self):
-        secret = 'fal-super-secret-9876543210'
-        response = self.client.post('/api/ai/cloud/key', json={'provider': 'fal', 'key': secret})
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn(secret, response.get_data(as_text=True))
-        self.assertEqual(response.get_json()['masked'], '••••3210')
-        self.assertNotIn(secret, self.client.get('/api/ai/settings').get_data(as_text=True))
-        self.assertEqual(self.client.post('/api/ai/cloud/key', json={'provider': 'fal', 'key': ''}).status_code, 400)
-        self.assertEqual(self.client.post('/api/ai/cloud/key', json={'provider': 'x', 'key': 'k'}).status_code, 400)
-        self.assertFalse(self.client.post('/api/ai/cloud/key', json={'provider': 'fal', 'delete': True}).get_json()['has_key'])
 
     def test_models_list(self):
         with patch.object(engines.builtin, 'available', return_value=False):

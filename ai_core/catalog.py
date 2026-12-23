@@ -67,14 +67,3 @@ def recommended(profile, role, info=None):
 
 def bundle(profile):
     return list(_load().get('bundles', {}).get(profile, []))
-
-
-def workflow(name):
-    flows = _load().get('workflows', {})
-    if name not in flows:
-        raise KeyError(name)
-    return copy.deepcopy(flows[name])
-
-
-def cloud_endpoint(provider, name):
-    return copy.deepcopy(_load().get('cloud_endpoints', {}).get(provider, {}).get(name))

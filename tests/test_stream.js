@@ -12,7 +12,6 @@ for (let split = 1; split < bytes.length; split++) {
     assert.equal(JSON.parse(frames[1].slice(6)).done, true);
 }
 const html = fs.readFileSync('templates/index.html', 'utf8');
-new vm.Script(fs.readFileSync('static/reference_prep.js', 'utf8'));
 for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
     if (match[1].trim()) new vm.Script(match[1]);
 }

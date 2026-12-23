@@ -5,23 +5,11 @@
 (() => {
     'use strict';
 
-    const SETUP_SEEN_KEY = 'mg.aiSetupSeen';
     const NOTICE_KEY = name => `mg.notice.${name}`;
-    const ROLE_LABELS = {helper: 'Helper (Copilot, SEO)', translator: 'Translator', vision: 'Vision', speech: 'Speech (Whisper)'};
+    const ROLE_LABELS = {helper: 'Helper (mixed-language lines)', translator: 'Translator', speech: 'Speech (Whisper)'};
     const PROFILE_LABELS = {essentials: 'Essentials (no AI)', laptop: 'Laptop / CPU', gpu_mid: 'GPU 6–10 GB', gpu_high: 'GPU 12–16 GB', gpu_ultra: 'GPU 24 GB+'};
     const DOCS = 'https://github.com/NextGenInfluencer/ai-influencer-media-grabber/blob/main/docs/';
     const NOTICES = {
-        responsible_use: {
-            icon: '🤝', title: 'Responsible use: consent and likeness',
-            subtitle: 'Face swap, lip-sync and portrait animation change what a real person appears to say or do.',
-            points: [
-                'Only use the face, voice or likeness of yourself or of people who clearly agreed to this use.',
-                'Never impersonate, mislead about real events, harass, sexualise or defame anyone, or target minors. In many countries this is illegal.',
-                'Label AI-edited or AI-generated media where viewers could mistake it for real footage.',
-                'Some face models are licensed for personal / non-commercial use only.',
-            ],
-            doc: 'RESPONSIBLE_USE.md', agree: 'I have consent from everyone whose likeness I use, and I will label synthetic media.',
-        },
         download_copyright: {
             icon: '©️', title: 'Before your first download',
             subtitle: 'Being able to download something does not mean you may re-use it.',
@@ -347,11 +335,10 @@
         }
     }
 
-    window.openAISetup = async function openAISetup(itemId, {firstRun = false} = {}) {
+    window.openAISetup = async function openAISetup(itemId) {
         const target = typeof itemId === 'string' && !['ai_setup', 'ai_pack'].includes(itemId) ? itemId : null;
-        const sheet = openSheet({icon: '✨', title: target ? 'Set up a local model' : 'Set up AI for this PC',
-            subtitle: 'Everything runs on your computer. Sizes, sources and licenses are shown before anything downloads.',
-            onClose: firstRun ? markSetupSeen : null});
+        const sheet = openSheet({icon: '✨', title: target ? 'Set up a local model' : 'Set up subtitles & translation',
+            subtitle: 'Everything runs on your computer. Sizes, sources and licenses are shown before anything downloads.'});
         const load = async () => {
             let profile, pack;
             try { [profile, pack] = await Promise.all([api('/api/ai/profile'), enginePackStatus()]); } catch (error) {
@@ -378,7 +365,7 @@
                     try { await installEntry(entry); } catch (error) { entry.status.textContent = error.message; entry.bar.classList.add('failed'); }
                 }
                 state.installing = false;
-                toast('AI Setup', 'Installs finished. Check each row for its result.');
+                toast('Setup', 'Installs finished. Check each row for its result.');
                 refreshBadges();
             });
             const packMissing = pack && !pack.all_installed;
@@ -386,7 +373,7 @@
                 ? h('div', {class: 'ais-card'}, state.entries.map(e => e.row))
                 : emptyState('🌿', 'Essentials profile', 'This profile uses no local models. Downloads, editing and captions work without AI.');
             sheet.set(
-                packMissing ? h('div', {class: 'ais-section'}, h('h3', {text: 'AI Engine Pack (required first for speech, vision and the built-in engine)'}),
+                packMissing ? h('div', {class: 'ais-section'}, h('h3', {text: 'AI Engine Pack (required first)'}),
                     enginePackPanel(pack, refreshBadges)) : null,
                 target ? null : hardwareCard(profile, async value => {
                     try { await api('/api/ai/profile', {method: 'POST', body: {profile: value}}); } catch (error) { toast('Profile', error.message); }
@@ -398,11 +385,6 @@
                         h('p', {class: 'ais-note', text: 'Each file is pinned to an exact version and verified (SHA-256) before use. Downloads can be cancelled and resume later.'}))) : null);
             state.refresh();
             sheet.footer(
-                firstRun ? h('button', {class: 'ais-btn', type: 'button', text: 'Use without AI', onclick: () => {
-                    if (typeof window.setZeroAIMode === 'function') window.setZeroAIMode(true);
-                    else api('/api/ai/settings', {method: 'POST', body: {hide_ai_ui: true, setup_seen: true}}).catch(() => {});
-                    sheet.close();
-                }}) : null,
                 h('button', {class: 'ais-btn', type: 'button', text: 'Downloads & Storage', onclick: () => window.openAIStorage()}),
                 h('span', {class: 'ais-spacer'}),
                 h('button', {class: 'ais-btn', type: 'button', text: 'Close', onclick: () => sheet.close()}),
@@ -410,11 +392,6 @@
         };
         await load();
     };
-
-    function markSetupSeen() {
-        try { localStorage.setItem(SETUP_SEEN_KEY, '1'); } catch { /* ignore */ }
-        api('/api/ai/settings', {method: 'POST', body: {setup_seen: true}}).catch(() => {});
-    }
 
     // ------------------------------------------------------------------ Downloads & Storage
 
@@ -449,13 +426,13 @@
                         h('div', {class: 'ais-row-main'},
                             h('div', {class: 'ais-row-title'}, item.name, chip(bytes(item.size_bytes)), item.verified === true ? chip('Verified', 'ok') : item.verified === null ? chip('Checking…') : chip('Not verified', 'warn'),
                                 item.non_commercial ? ncBadge() : null),
-                            item.features?.length ? h('div', {class: 'ais-row-meta', text: `Used by: ${item.features.join(', ')}`}) : null,
+                            item.retired ? h('div', {class: 'ais-note warn', text: 'No longer used by the app. You can remove it to free space.'}) : item.features?.length ? h('div', {class: 'ais-row-meta', text: `Used by: ${item.features.join(', ')}`}) : null,
                             item.missing_companions?.length ? h('div', {class: 'ais-note warn', text: `Needs ${item.missing_companions.join(', ')} to run`}) : null,
                             item.path ? h('div', {class: 'ais-path', text: item.path}) : null),
                         item.verified !== true ? h('button', {class: 'ais-btn small', type: 'button', text: 'Verify', onclick: verifyItem(item)}) : null,
                         h('button', {class: 'ais-btn small danger', type: 'button', text: 'Remove', onclick: removeItem(item)}))))
-                        : emptyState('📦', 'No AI models installed', 'Set up AI to pick models for this PC. Downloads, editing and manual captions work without them.',
-                            h('button', {class: 'ais-btn primary', type: 'button', text: 'Set up AI', onclick: () => window.openAISetup()}))),
+                        : emptyState('📦', 'No AI models installed', 'Set up subtitles and translation to pick models for this PC. Everything else works without them.',
+                            h('button', {class: 'ais-btn primary', type: 'button', text: 'Set up', onclick: () => window.openAISetup()}))),
                 h('div', {class: 'ais-section'}, h('h3', {text: 'Reclaim space'}),
                     reclaim.length ? h('div', {class: 'ais-card'},
                         reclaim.map(entry => h('div', {class: 'ais-row'}, h('div', {class: 'ais-row-main'},
@@ -466,7 +443,7 @@
                             h('button', {class: 'ais-btn danger', type: 'button', text: `Remove all (${bytes(reclaimTotal)})`, onclick: reclaimAll})))
                         : h('div', {class: 'ais-card'}, h('p', {class: 'ais-note', text: 'Nothing to reclaim — no duplicate, obsolete or partial model files were found.'}))),
                 h('p', {class: 'ais-note'}, `Models: ${data.models_dir} · Engines: ${data.engines_dir} · Free: ${bytes(data.disk_free_bytes)}`));
-            sheet.footer(h('button', {class: 'ais-btn', type: 'button', text: 'AI Engines', onclick: () => window.openAIEngines()}),
+            sheet.footer(h('button', {class: 'ais-btn', type: 'button', text: 'Models', onclick: () => window.openAIEngines()}),
                 h('span', {class: 'ais-spacer'}), h('button', {class: 'ais-btn primary', type: 'button', text: 'Done', onclick: () => sheet.close()}));
             if (!sheet.closed && installed.some(i => i.verified === null)) {
                 setTimeout(() => { if (!sheet.closed) load(); }, 1500);
@@ -478,13 +455,12 @@
     // ------------------------------------------------------------------ AI Engines
 
     const ENGINE_INFO = {
-        ollama: {name: 'Ollama', text: 'Runs the helper, translator and vision models on the GPU.'},
+        ollama: {name: 'Ollama', text: 'Runs the translation models on the GPU.'},
         builtin: {name: 'Built-in engine', text: 'llama.cpp on the processor, for laptops without a capable GPU.'},
-        comfy: {name: 'Creative engine (ComfyUI)', text: 'Images, video, lip-sync and portrait animation on GPUs with 8 GB+.'},
     };
 
     window.openAIEngines = async function openAIEngines() {
-        const sheet = openSheet({icon: '⚙️', title: 'AI Engines', subtitle: 'Which local engine and model each AI feature uses on this PC.'});
+        const sheet = openSheet({icon: '⚙️', title: 'Subtitle & translation models', subtitle: 'Which local model does each job on this PC.'});
         const load = async () => {
             let engines, profile, models, settings, catalog;
             try {
@@ -508,11 +484,10 @@
                 return h('div', {class: 'ais-row'}, h('div', {class: 'ais-row-main'},
                     h('div', {class: 'ais-row-title'}, info.name, localChip(true),
                         status.running ? chip('Running', 'ok') : status.installed ? chip('Installed') : chip('Not installed')),
-                    h('div', {class: 'ais-row-meta', text: [info.text, status.version ? `v${status.version}` : ''].filter(Boolean).join(' · ')}),
-                    status.patch_warnings?.length ? h('div', {class: 'ais-note warn', text: `Custom node patch warning: ${status.patch_warnings.join('; ')}`}) : null), ...actions);
+                    h('div', {class: 'ais-row-meta', text: [info.text, status.version ? `v${status.version}` : ''].filter(Boolean).join(' · ')})), ...actions);
             });
             const speechItems = (catalog.items || []).filter(item => item.kind === 'asr' && item.status?.installed);
-            const roleRows = ['helper', 'translator', 'vision', 'speech'].map(role => {
+            const roleRows = ['speech', 'translator', 'helper'].map(role => {
                 const resolved = profile.roles?.[role] || {};
                 const options = role === 'speech'
                     ? speechItems.map(item => ({value: item.id, label: item.name}))
@@ -521,7 +496,7 @@
                     h('option', {value: '', text: 'Auto (best for this PC)'}), options.map(o => h('option', {value: o.value, text: o.label})));
                 select.value = settings.roles?.[role] || '';
                 select.addEventListener('change', async () => {
-                    try { await api('/api/ai/settings', {method: 'POST', body: {roles: {[role]: select.value || null}}}); } catch (error) { toast('AI Engines', error.message); }
+                    try { await api('/api/ai/settings', {method: 'POST', body: {roles: {[role]: select.value || null}}}); } catch (error) { toast('Models', error.message); }
                     load();
                     refreshBadges();
                 });
@@ -532,85 +507,26 @@
                         : resolved.error || 'No local model'})),
                     resolved.available ? select : h('button', {class: 'ais-btn small', type: 'button', text: 'Set up', onclick: () => window.openAISetup(resolved.setup_hint)}));
             });
-            const gpu = Object.entries(engines.gpu || {});
-            const ollamaLoaded = (engines.ollama_loaded || []).filter(model => !gpu.some(([name]) => name === 'ollama' || name === model));
-            const hasLoadedVram = Boolean(gpu.length || ollamaLoaded.length);
-            const releaseVram = async () => {
-                try {
-                    await api('/api/ai/gpu/release', {method: 'POST'});
-                    toast('GPU VRAM', 'All resident AI models unloaded from VRAM.');
-                    if (typeof window.refreshVramGuard === 'function') window.refreshVramGuard();
-                } catch (error) {
-                    toast('GPU VRAM', error.message);
-                }
-                load();
-            };
-            const cloudRows = Object.entries(settings.cloud || {}).map(([provider, info]) => {
-                const input = h('input', {class: 'ais-input', type: 'password', autocomplete: 'off', placeholder: info.has_key ? info.masked_key : 'Paste your API key'});
-                const enabled = h('input', {type: 'checkbox', checked: info.enabled, disabled: !info.has_key});
-                enabled.addEventListener('change', async () => {
-                    try { await api('/api/ai/settings', {method: 'POST', body: {cloud: {[provider]: {enabled: enabled.checked}}}}); } catch (error) { toast(info.name, error.message); }
-                    load();
-                });
-                const save = async () => {
-                    if (!input.value.trim()) return;
-                    try { await api('/api/ai/cloud/key', {method: 'POST', body: {provider, key: input.value.trim()}}); toast(info.name, 'Key saved in Windows Credential Manager.'); } catch (error) { toast(info.name, error.message); }
-                    load();
-                };
-                const remove = async () => {
-                    try { await api('/api/ai/cloud/key', {method: 'POST', body: {provider, delete: true}}); } catch (error) { toast(info.name, error.message); }
-                    load();
-                };
-                return h('div', {class: 'ais-row', style: 'align-items:center'}, h('div', {class: 'ais-row-main'},
-                    h('div', {class: 'ais-row-title'}, info.name, localChip(false), info.has_key ? chip(info.masked_key || 'Key saved', 'ok') : null),
-                    h('div', {style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap'}, input,
-                        h('button', {class: 'ais-btn small', type: 'button', text: 'Save key', onclick: save}),
-                        info.has_key ? h('button', {class: 'ais-btn small danger', type: 'button', text: 'Delete', onclick: remove}) : null,
-                        h('label', {class: 'ais-check'}, enabled, h('span', {text: 'Allow opt-in cloud actions'})))));
-            });
             const nothingLocal = !Object.values(engines.engines || {}).some(s => s.installed) && !(models.models || []).length;
             sheet.set(
-                nothingLocal ? emptyState('🧠', 'No local AI engine yet', 'Set up AI to choose the right engine and models for this PC. Everything else in the app works without them.',
-                    h('button', {class: 'ais-btn primary', type: 'button', text: 'Set up AI', onclick: () => window.openAISetup()})) : null,
+                nothingLocal ? emptyState('🧠', 'No local AI engine yet', 'Set up subtitles and translation to choose the right models for this PC. Everything else works without them.',
+                    h('button', {class: 'ais-btn primary', type: 'button', text: 'Set up', onclick: () => window.openAISetup()})) : null,
                 h('div', {class: 'ais-section'}, h('h3', {text: 'Engines'}), h('div', {class: 'ais-card'}, engineRows)),
-                h('div', {class: 'ais-section'}, h('h3', {text: 'Model roles'}), h('div', {class: 'ais-card'}, roleRows)),
-                h('div', {class: 'ais-section'}, h('h3', {text: 'GPU memory'}), h('div', {class: 'ais-card'},
-                    hasLoadedVram ? h('div', {class: 'ais-row'},
-                        h('div', {class: 'ais-row-main'},
-                            gpu.map(([name, info]) => h('div', {class: 'ais-row-meta', text: `${name}: ${info.vram_gb} GB${info.active ? ' · in use' : ` · idle ${Math.round(info.idle_seconds)} s`}`})),
-                            ollamaLoaded.map(name => h('div', {class: 'ais-row-meta', text: `Ollama resident: ${name}`}))),
-                        h('button', {class: 'ais-btn small danger', type: 'button', text: 'Unload GPU VRAM', onclick: releaseVram}))
-                        : h('p', {class: 'ais-note', text: 'No model is loaded on the GPU. Models are released shortly after their last use.'}))),
-                h('div', {class: 'ais-section'}, h('h3', {text: 'Optional cloud (opt-in, costs credits)'}), h('div', {class: 'ais-card'},
-                    h('p', {class: 'ais-note', text: 'Never used automatically. Cloud actions send only the media you select to the provider, use your own key and bill your account; you confirm the cost each time. Keys stay in Windows Credential Manager and are never shown in full.'}),
-                    cloudRows)));
+                h('div', {class: 'ais-section'}, h('h3', {text: 'Model roles'}), h('div', {class: 'ais-card'}, roleRows)));
             sheet.footer(h('button', {class: 'ais-btn', type: 'button', text: 'Downloads & Storage', onclick: () => window.openAIStorage()}),
-                h('button', {class: 'ais-btn', type: 'button', text: 'Set up AI', onclick: () => window.openAISetup()}),
+                h('button', {class: 'ais-btn', type: 'button', text: 'Set up', onclick: () => window.openAISetup()}),
                 h('span', {class: 'ais-spacer'}), h('button', {class: 'ais-btn primary', type: 'button', text: 'Done', onclick: () => sheet.close()}));
         };
         await load();
     };
 
-    // ------------------------------------------------------------------ header badge and model chips
-
-    function profileBadgeText(profile) {
-        const hw = profile.hardware || {};
-        if (profile.profile?.startsWith('gpu')) return `⚡ GPU · ${hw.gpu_name || 'NVIDIA'}${hw.vram_gb ? ` ${Math.round(hw.vram_gb)} GB` : ''}`;
-        if (profile.profile === 'laptop') return '💻 Laptop';
-        return '🌿 Essentials';
-    }
+    // ------------------------------------------------------------------ model chips
 
     async function refreshBadges() {
-        const container = document.getElementById('aiEngineBadgeContainer');
         const chips = document.querySelectorAll('[data-ai-chip]');
-        if (!container && !chips.length) return;
+        if (!chips.length) return;
         let profile;
         try { profile = await api('/api/ai/profile'); } catch { return; }
-        if (container) {
-            const badge = h('button', {class: 'ai-profile-badge', type: 'button', title: 'AI Engines: models, engines and cloud keys', text: profileBadgeText(profile)});
-            badge.addEventListener('click', () => window.openAIEngines());
-            container.replaceChildren(badge);
-        }
         chips.forEach(node => {
             const role = profile.roles?.[node.dataset.aiChip] || {};
             node.classList.toggle('missing', !role.available);
@@ -620,19 +536,8 @@
     }
     window.refreshAIBadges = refreshBadges;
 
-    async function maybeFirstRun() {
-        if (window.location.pathname !== '/') return;
-        try { if (localStorage.getItem(SETUP_SEEN_KEY) === '1') return; } catch { return; }
-        try {
-            const settings = await api('/api/ai/settings');
-            if (settings.setup_seen) { localStorage.setItem(SETUP_SEEN_KEY, '1'); return; }
-        } catch { return; }
-        window.openAISetup(null, {firstRun: true});
-    }
-
     function start() {
         refreshBadges();
-        maybeFirstRun();
         if (window.location.hash === '#ai-setup') window.openAISetup();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
