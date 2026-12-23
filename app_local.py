@@ -45,6 +45,7 @@ from download_support import (MAX_COOKIE_FILE_BYTES, CookieError, LoginRequiredE
                               read_json_with_recovery, wants_playlist, write_json_with_backup,
                               check_download_engines, download_engines_status,
                               update_download_engines, validate_engine_packages)
+import playlist_music
 from profile_download import MAX_CONSECUTIVE_FAILURES, expand_collection, is_collection_url, preview_collection, tiktok_username
 from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
@@ -1290,7 +1291,8 @@ def preview_url():
             "title": info.get('title', 'Unknown Title'),
             "uploader": info.get('uploader', 'Unknown Creator'),
             "thumbnail": info.get('thumbnail', ''),
-            "duration": info.get('duration', 0)
+            "duration": info.get('duration', 0),
+            "playlist_url": playlist_music.whole_playlist_url(url)
         })
     except LoginRequiredError as e:
         return jsonify({"error": str(e), "login_required": True}), 401
@@ -1324,6 +1326,7 @@ def download_video():
     quality = processing_options.get('quality', 'max')
     profile_mode = processing_options.get('profile_mode') or data.get('profile_mode', 'all')
     selected_urls = processing_options.get('selected_urls') or data.get('selected_urls')
+    playlist_folder = str(data.get('playlist_folder') or '').strip() or None
     skip_downloaded = data.get('skip_downloaded') is True  # new posts of a saved creator
 
     # Build format selector based on user preference
@@ -1380,7 +1383,9 @@ def download_video():
         def ydl_options(target_dir, url, job):
             if job.get('folder'):
                 out_dir = os.path.join(target_dir, job['folder'].replace('%', '%%'))
-                out_name = f"{job['index']} - {name_template}"
+                number = str(job['index']).zfill(max(2, len(str(job['total']))))
+                # Songs carry their id in the file's tags, so their names stay clean.
+                out_name = f"{number} - " + ('%(title).150B.%(ext)s' if quality == 'audio_only' else name_template)
             else:
                 out_dir = os.path.join(target_dir, '%(playlist_title,uploader)s')
                 out_name = '%(playlist_index|)s%(playlist_index& - |)s' + name_template
@@ -1398,6 +1403,19 @@ def download_video():
             return opts
 
         def download_with_ytdlp(url, target_dir, prefix, job):
+            """YouTube now and then refuses a file it just offered; asking for it again usually works."""
+            for wait in (2, 6, None):
+                try:
+                    return try_ytdlp(url, target_dir, prefix, job)
+                except RuntimeError as e:
+                    if wait is None or 'HTTP Error 403' not in str(e):
+                        raise
+                    q.put({"status": f"{prefix}The site refused the file. Trying again..."})
+                    for _ in range(wait * 5):
+                        check_cancelled()
+                        time.sleep(0.2)
+
+        def try_ytdlp(url, target_dir, prefix, job):
             """One extraction per URL; a name collision gets a ' (n)' suffix without re-extracting."""
             opts = ydl_options(target_dir, url, job)
             try:
@@ -1408,9 +1426,10 @@ def download_video():
                     unique_base = None
                     if info.get('_type', 'video') == 'video':
                         base, ext = os.path.splitext(ydl.prepare_filename(cast(Any, info)))
-                        if os.path.exists(base + ext) or os.path.exists(base + '.mp4'):
+                        endings = {ext, '.mp3' if quality == 'audio_only' else '.mp4'}
+                        if any(os.path.exists(base + ending) for ending in endings):
                             c = 1
-                            while os.path.exists(f"{base} ({c}){ext}") or os.path.exists(f"{base} ({c}).mp4"):
+                            while any(os.path.exists(f"{base} ({c}){ending}") for ending in endings):
                                 c += 1
                             unique_base = f"{base} ({c})"
                     if unique_base:
@@ -1449,10 +1468,15 @@ def download_video():
                 check_cancelled()
                 q.put({"status": "Listing every post. Large profiles can take a minute..."})
                 try:
+                    songs = quality == 'audio_only' and wants_playlist(url)
+                    place = os.path.join(output_root, playlist_music.MUSIC if songs else platform_folder(url))
                     found, saved = expand_collection(
-                        url, os.path.join(output_root, platform_folder(url)), browser, q.put, mode=profile_mode,
-                        selected_urls=selected_urls, audio_only=quality == 'audio_only')
-                    if found:
+                        url, place, browser, q.put, mode=profile_mode, selected_urls=selected_urls,
+                        audio_only=quality == 'audio_only', playlist_folder=playlist_folder)
+                    found = [{**job, 'place': place} for job in found]
+                    if found and found[0].get('playlist'):
+                        playlist_music.remember_folder(url, os.path.join(place, found[0]['folder']))
+                    elif found:
                         creators.learn_profile_name(url, found[0].get('creator'))
                     jobs.extend(found)
                     already_saved += saved
@@ -1477,7 +1501,7 @@ def download_video():
                 consecutive_failures += 1  # reset once this post succeeds
                 prefix = f"[{idx}/{total}] " if total > 1 else ""
                 q.put({"status": f"{prefix}Starting download..."})
-                target_dir = os.path.join(output_root, platform_folder(url))
+                target_dir = job.get('place') or os.path.join(output_root, platform_folder(url))
                 try:
                     os.makedirs(target_dir, exist_ok=True)
                     approve_media_root(target_dir)
@@ -1492,13 +1516,22 @@ def download_video():
                                                 creator=job.get('creator'))
                     else:
                         info, namer = download_with_ytdlp(url, target_dir, prefix, job)
+                        if quality == 'audio_only':
+                            for entry in media_entries(info):
+                                try:
+                                    playlist_music.tag_song(_resolve_final_path(entry, namer), entry, album=job.get('folder'),
+                                                            track=job.get('index'), total=job.get('total'))
+                                except Exception as e:
+                                    print(f"Could not add song details: {e}")
 
+                    # A song from a playlist already has its name; looking each one up only takes time.
+                    steps = {**processing_options, 'identifySong': False} if quality == 'audio_only' and job.get('playlist') else processing_options
                     entries = list(media_entries(info))
                     if not entries:
                         raise RuntimeError('Nothing was downloaded from this URL')
                     for entry in entries:
                         check_cancelled()
-                        final_path, problems = postprocess_download(entry, url, processing_options, q.put, prefix, namer)
+                        final_path, problems = postprocess_download(entry, url, steps, q.put, prefix, namer)
                         saved_paths.append(final_path)
                         failed_count += len(problems)
                         failure_messages.extend(problems)
@@ -1899,7 +1932,7 @@ def list_gallery():
         return jsonify(_gallery_cache["data"])
 
     base_dir = DEFAULT_SAVE_DIR
-    known_order = ['YouTube', 'Instagram', 'TikTok', 'Twitter', saved_work.EXPORTS, 'Conversions', 'AI Cleaned', 'Other']
+    known_order = ['YouTube', playlist_music.MUSIC, 'Instagram', 'TikTok', 'Twitter', saved_work.EXPORTS, 'Conversions', 'AI Cleaned', 'Other']
 
     # Dynamically find all subfolders in Media Grabber
     existing_dirs = []
