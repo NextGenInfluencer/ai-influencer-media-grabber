@@ -11,6 +11,8 @@
 - **Download options are remembered** from the Downloader itself (H.264, first frame, clean metadata, identify song).
 - **Grab Frame** in the preview saves the current frame through a new `/api/grab_frame` route.
 - **Nothing you made is deleted.** Saved projects, media and characters stay on disk, and a project that used the AI voiceover can still get its original audio back from the Project menu. Models downloaded for the removed tools are listed in **Manage storage** so you can remove them.
+- **Privacy-only mode for the Metadata Cleaner (`privacy_clean.py`, `cleaner.py`, `app_local.py`, `templates/index.html`):** removes location, device, author, date and editing-history metadata without re-encoding, and keeps AI labels and Content Credentials. Supports HEIC photos and animated images. The original clean is still available as a separate choice.
+- **Metadata Cleaner fixes:** uploaded working copies, which still held private metadata, are deleted after each run; unsupported files are reported; extra audio tracks, palette transparency and 16-bit grayscale levels survive the original clean.
 
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**
