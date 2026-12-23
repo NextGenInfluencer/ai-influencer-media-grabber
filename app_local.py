@@ -49,6 +49,7 @@ from profile_download import MAX_CONSECUTIVE_FAILURES, expand_collection, is_col
 from ai_runtime import segments_to_srt, translate_srt
 from ai_core import asr
 import creator_composition
+import creators
 import saved_work
 from assets import hwaccel
 from typing import Any, Optional, cast
@@ -1322,6 +1323,7 @@ def download_video():
     quality = processing_options.get('quality', 'max')
     profile_mode = processing_options.get('profile_mode') or data.get('profile_mode', 'all')
     selected_urls = processing_options.get('selected_urls') or data.get('selected_urls')
+    skip_downloaded = data.get('skip_downloaded') is True  # new posts of a saved creator
 
     # Build format selector based on user preference
     if quality == 'audio_only':
@@ -1432,7 +1434,14 @@ def download_video():
             already_saved = 0
             consecutive_failures = 0
             jobs = []
+            known_posts = {}
+            if skip_downloaded:  # "Try again" only fetches the posts that are still missing.
+                known_posts = {site: known_creator_posts(site, output_root) for site in creators.SITES
+                               if any(platform_folder(url) == creators.SITES[site] for url in urls)}
             for url in urls:
+                if creators.is_downloaded(url, known_posts):
+                    already_saved += 1
+                    continue
                 if not is_collection_url(url):
                     jobs.append({'url': url})
                     continue
@@ -1550,6 +1559,86 @@ def download_video():
     return Response(generate(), mimetype='text/event-stream')
 
 
+# --- Saved creators ---
+
+def known_creator_posts(site, save_path=None):
+    roots = {DEFAULT_SAVE_DIR, save_path or DEFAULT_SAVE_DIR}
+    return creators.downloaded_posts(site, roots, load_history())
+
+
+def _creator_failure(e, url=''):
+    if isinstance(e, creators.CreatorError):
+        return jsonify(error=str(e)), 400
+    if isinstance(e, CookieError):
+        return jsonify(error=str(e)), 400
+    if isinstance(e, LoginRequiredError):
+        return jsonify(error=str(e), login_required=True), 401
+    return jsonify(error=friendly_download_error(strip_ansi(e), url)), 502
+
+
+@app.route('/api/creators', methods=['GET'])
+def list_creators():
+    return jsonify(creators.cards(DEFAULT_SAVE_DIR, load_history()))
+
+
+@app.route('/api/creators', methods=['POST'])
+def add_creator():
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify(creators.save_creator(data.get('url'), data.get('name')))
+    except creators.CreatorError as e:
+        return _creator_failure(e)
+
+
+@app.route('/api/creators/<creator_id>', methods=['PATCH', 'DELETE'])
+def edit_creator(creator_id):
+    try:
+        if request.method == 'DELETE':
+            creators.remove(creator_id)
+            return jsonify(success=True)
+        return jsonify(creators.set_note(creator_id, (request.get_json(silent=True) or {}).get('note')))
+    except creators.CreatorError as e:
+        return _creator_failure(e)
+
+
+@app.route('/api/creators/<creator_id>/picture', methods=['GET', 'POST'])
+def creator_picture(creator_id):
+    try:
+        creator = creators.get(creator_id)
+        if request.method == 'POST':
+            return jsonify(creators.fetch_picture(creator_id, (request.get_json(silent=True) or {}).get('browser')))
+    except Exception as e:
+        return _creator_failure(e)
+    path = creators.picture_path(creator['id'])
+    return send_file(path, mimetype='image/jpeg') if path.is_file() else ('', 404)
+
+
+@app.route('/api/creators/<creator_id>/check', methods=['POST'])
+def check_creator(creator_id):
+    """List a creator's posts that were never downloaded. Nothing is downloaded here."""
+    data = request.get_json(silent=True) or {}
+    url = ''
+    try:
+        creator = creators.get(creator_id)
+        url = creator['url']
+        known = known_creator_posts(creator['site'], str(data.get('path') or '').strip())
+        return jsonify(urls=creators.new_posts(creator_id, known, data.get('browser')))
+    except Exception as e:
+        return _creator_failure(e, url)
+
+
+@app.route('/api/creators/<creator_id>/skip', methods=['POST'])
+def skip_creator_posts(creator_id):
+    urls = (request.get_json(silent=True) or {}).get('urls')
+    if not isinstance(urls, list):
+        return jsonify(error='No posts were given.'), 400
+    try:
+        creators.skip_posts(creator_id, urls)
+        return jsonify(success=True)
+    except creators.CreatorError as e:
+        return _creator_failure(e)
+
+
 UNSUPPORTED_BY_YTDLP = ('Unsupported URL', 'No video formats found', 'Unable to extract data', 'HTTP Error 400',
                         'Video info extraction failed', 'There is no video in this post', "There's no video",
                         'no video', 'empty media response', 'does not contain any video', 'only images')
@@ -1607,6 +1696,10 @@ def postprocess_download(info, url, processing_options, report, prefix='', namer
     uploader = info.get('uploader') or 'Unknown'
     platform = info.get('extractor_key') or 'Other'
     add_history_entry(url, title, uploader, final_path, platform)
+    try:
+        creators.remember_download(url, final_path)
+    except Exception as e:
+        print(f"Could not record the downloaded post: {e}")
     save_url_shortcut(final_path, url)
     invalidate_gallery_cache()
 

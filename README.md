@@ -44,6 +44,9 @@ Download reference videos, music/audio tracks, photos, and multi-slide carousels
   - Paste one or dozens of URLs at once (one per line) or click **`Paste`**. Each link shows a preview under the box before you download it.
 - **Whole Profiles**:
   - A post link downloads that post, a reel link downloads that reel, and a profile link downloads everything. To get less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts…** on the profile before you press **Download**.
+- **Creators**:
+  - Press **Save creator** on a profile to keep it on the Download screen, with its picture, your latest downloads from it and a note of your own.
+  - **Get new posts** downloads only what you haven't downloaded before. If that is more than 30 posts, it asks first. Creators are only checked when you press the button.
   - Platform badges (**TikTok**, **Instagram**, **YouTube**, **X**, **Pinterest**, **Vimeo**) light up automatically as links are detected.
 - **Resolution & Audio-Only (`MP3`) Selector**:
   - Choose **`Best available`**, **`4K Ultra HD (2160p)`**, **`2K Quad HD (1440p)`**, **`1080p Full HD`**, **`720p HD`**, **`480p SD`**, or **`Audio Only (MP3)`** to download YouTube songs, backing tracks, and podcasts directly as MP3 files.

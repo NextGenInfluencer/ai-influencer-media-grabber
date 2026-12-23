@@ -492,7 +492,7 @@ def parse_gallery_dl_listing(output: str, username: str) -> tuple[list[dict], st
     return list(posts.values()), avatar, errors
 
 
-def extract_instagram_profile(url: str, browser=None) -> dict:
+def extract_instagram_profile(url: str, browser=None, limit: int | None = None) -> dict:
     """List recent posts and reels of a profile for the picker using gallery-dl (no files downloaded)."""
     username = extract_instagram_username(url)
     tab = extract_instagram_profile_tab(url)
@@ -511,8 +511,10 @@ def extract_instagram_profile(url: str, browser=None) -> dict:
     avatar = ''
     all_errors: list[str] = []
     for target_url in listing_urls:
-        command = _gallery_dl('--dump-json', '--post-range', PROFILE_LISTING_RANGE, *session_args, target_url)
-        result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+        post_range = f'1-{limit}' if limit else PROFILE_LISTING_RANGE
+        command = _gallery_dl('--dump-json', '--post-range', post_range, *session_args, target_url)
+        result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                                timeout=max(180, limit or 0))
         batch_posts, batch_avatar, batch_errors = parse_gallery_dl_listing(result.stdout or '', username)
         problems = ' '.join(batch_errors + [result.stderr or ''])
         if not posts_by_id and not batch_posts and (is_login_error(problems) or (batch_errors and not _uses_login_session(browser))):
