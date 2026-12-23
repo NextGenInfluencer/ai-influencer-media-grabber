@@ -1,12 +1,12 @@
 # Media Grabber
 
-**Download posts, reels, shorts, carousels and whole profiles, then edit, caption, translate and organize them. A free Windows app that does the work on your own PC.**
+**Download YouTube videos, Instagram reels, TikToks, photos, carousels and whole profiles, then edit, caption, translate and organize them. A free Windows app that does the work on your own PC.**
 
 [**Download for Windows**](https://github.com/NextGenInfluencer/ai-influencer-media-grabber/releases/latest) · [What's new](CHANGELOG.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md)
 
-![The Download screen with two pasted links, saved creators and the choices for a whole Instagram profile](assets/ui_downloader.png)
+![The Download screen with Instagram, YouTube and TikTok links, saved creators and the choices for a whole Instagram profile](assets/ui_downloader.png)
 
-- **[Download](#download)** from Instagram, TikTok, YouTube, X, Pinterest and Vimeo, one post or a whole profile at a time.
+- **[Download](#download)** from YouTube, Instagram, TikTok, X, Pinterest and Vimeo, one post or a whole profile at a time.
 - **[Media Tools](#media-tools)** to trim, reshape, shrink and convert videos, sound and pictures.
 - **[Captions Studio](#captions-studio)** for captions, lyrics and translations, including songs that mix languages.
 - **[Library](#library)** with everything you downloaded or made, and where each file is.
@@ -18,10 +18,11 @@ There is no account and no subscription. The pictures on this page show sample f
 
 Paste one link or many. You see each one before you download it.
 
+- **YouTube videos, Shorts, playlists and channels,** as video or as MP3 when you only want the sound.
 - **A post link gets that post, and a profile link gets everything.** For less, choose **Photos only**, **All videos**, **Reels only** or **Pick posts**.
 - **Instagram profiles are sorted for you** into Reels, Photos and Carousels, with one folder for each carousel.
 - **Save the creators you follow.** **Get new posts** downloads only what you don't have yet, and **Check all** does it for everyone on your list. Nothing is checked until you press a button.
-- **Pick the quality,** up to 4K where the site offers it, or save only the sound as MP3.
+- **Pick the quality,** up to 4K where the site offers it.
 - **Extras** can save a cover image, find the song's name, convert to H.264 for editing apps, or write a transcript and subtitles.
 - **Private or age-restricted posts** that your own account can see work with your Firefox login or an imported `cookies.txt` file.
 
