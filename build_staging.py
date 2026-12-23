@@ -128,7 +128,9 @@ def main():
     # 5. Install pip into Python Embed
     python_exe = os.path.join(PYTHON_DIR, "python.exe")
     print("Installing pip into portable Python...")
-    res = subprocess.run([python_exe, os.path.join(pip_wheel, "pip"), "install", "--no-index", "--no-warn-script-location", "-q", pip_wheel], cwd=PYTHON_DIR)
+    # Run pip from inside its own wheel. On Windows pip refuses this when it is started under the name "pip".
+    run_pip = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module('pip', run_name='__main__')"
+    res = subprocess.run([python_exe, "-c", run_pip, pip_wheel, "install", "--no-index", "--no-warn-script-location", "-q", pip_wheel], cwd=PYTHON_DIR)
     if res.returncode != 0:
         print("ERROR: Failed to install pip in embedded python!")
         sys.exit(1)
