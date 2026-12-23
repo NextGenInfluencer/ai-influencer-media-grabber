@@ -230,8 +230,20 @@ def _normalized(text):
     return ' '.join(str(text).split()).casefold()
 
 
+def _translator_or_none():
+    try:
+        return llm.resolve('translator')
+    except AIUnavailable:
+        return None  # the helper alone can still translate mixed lines
+
+
 def translate_lines(lines, target, *, context='', glossary='', notes='', model=None):
-    """Translate caption lines; returns ``{id: {text, note, route}}`` (route: same|translator|helper)."""
+    """Translate caption lines; returns ``{id: {text, note, route}}`` (route: same|translator|helper).
+
+    ``model`` names the model for every line, such as ``qwen3:14b`` for another version of one line.
+    Without it the best installed one is used. Lines that mix languages go to the helper unless the
+    translator handles them itself.
+    """
     if not isinstance(lines, list):
         raise ValueError('lines must be a list of {id, text}')
     results, single, mixed = {}, [], []
@@ -250,8 +262,11 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
         unique[key] = entry
         (mixed if kind == 'mixed' else single).append(entry)
     translated = {}
+    choice = llm.resolve('translator', model=model) if single or (mixed and model) else _translator_or_none()
+    if choice and choice.get('translates_mixed_lines'):
+        # With the instructions for mixed lines these models leave the foreign part as it is.
+        single, mixed = sorted(single + mixed, key=lambda entry: entry['index']), []
     if single:
-        choice = llm.resolve('translator', model=model)
         if choice.get('prompt_format') == 'translategemma':
             texts = [str(line.get('text', '')) for line in lines]
             for entry in single:
@@ -268,8 +283,10 @@ def translate_lines(lines, target, *, context='', glossary='', notes='', model=N
             for chunk in _chunks(single):
                 for key, value in _batch('translator', SYSTEM_SINGLE, chunk, target, context, glossary, notes, model).items():
                     translated[key] = {**value, 'route': 'translator'}
+    # A model chosen by name also gets the mixed lines, except TranslateGemma, which needs one source language.
+    named = model if model and choice.get('prompt_format') != 'translategemma' else None
     for chunk in _chunks(mixed):
-        for key, value in _batch('helper', SYSTEM_MIXED, chunk, target, context, glossary, notes, None).items():
+        for key, value in _batch('translator' if named else 'helper', SYSTEM_MIXED, chunk, target, context, glossary, notes, named).items():
             translated[key] = {**value, 'route': 'helper'}
     for entry in unique.values():
         value = translated[entry['id']]

@@ -252,6 +252,37 @@ class TranslationRoutingTests(unittest.TestCase):
         self.assertEqual(translator_payload['glossary'], 'αγαπώ=love')
         self.assertIn('ONLY the parts that are not in the target language', calls[1][1][0]['content'])
 
+    def test_gemma4_also_translates_the_lines_that_mix_languages(self):
+        lines = [{'id': 'a', 'text': 'Σ\' αγαπώ'}, {'id': 'b', 'text': 'Σ\' αγαπώ baby'}, {'id': 'c', 'text': 'Πού είσαι'}]
+        calls = []
+        chat_patch, _ = self._fake_chat(calls)
+        choice = {'backend': 'ollama', 'model': 'gemma4:12b', 'prompt_format': None, 'translates_mixed_lines': True}
+        with chat_patch, patch.object(translate.llm, 'resolve', return_value=choice):
+            result = translate.translate_lines(lines, 'en')
+        self.assertEqual({line['route'] for line in result.values()}, {'translator'})
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([line['text'] for line in json.loads(calls[0][1][-1]['content'])['lines']], [line['text'] for line in lines])
+        self.assertEqual(calls[0][1][0]['content'], translate.SYSTEM_SINGLE)
+
+    def test_one_line_from_a_model_chosen_by_name(self):
+        for text in ('Σ\' αγαπώ', 'Σ\' αγαπώ baby'):
+            calls = []
+            chat_patch, resolve_patch = self._fake_chat(calls)
+            with chat_patch, resolve_patch as resolve:
+                translate.translate_lines([{'id': 'a', 'text': text}], 'en', model='qwen3:14b')
+            resolve.assert_called_once_with('translator', model='qwen3:14b')
+            self.assertEqual([call[2]['model'] for call in calls], ['qwen3:14b'])
+
+    def test_strong_pcs_use_gemma4_and_fall_back_to_what_is_installed(self):
+        def chosen(*installed):
+            tags = [{'name': name, 'size': 9_000_000_000, 'capabilities': ['completion', 'tools']} for name in installed]
+            with patch.object(llm.hardware, 'current_profile', return_value='gpu_high'), patch.object(llm.engines.ollama, 'tags', return_value=tags):
+                return llm.resolve('translator')
+        everything = ('qwen3:14b', 'translategemma:12b', 'gemma4:12b')
+        self.assertEqual((chosen(*everything)['model'], chosen(*everything)['translates_mixed_lines']), ('gemma4:12b', True))
+        self.assertEqual(chosen(*everything[:2])['model'], 'translategemma:12b')
+        self.assertEqual((chosen('qwen3:14b')['model'], chosen('qwen3:14b')['translates_mixed_lines']), ('qwen3:14b', False))
+
     def test_translategemma_uses_native_prompt_one_line_with_context(self):
         lines = [{'id': 'a', 'text': 'Πού είσαι'}, {'id': 'b', 'text': 'Σ\' αγαπώ'}, {'id': 'c', 'text': 'Bonjour'}]
         calls = []

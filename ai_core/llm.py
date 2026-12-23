@@ -64,7 +64,7 @@ def _ollama_choice(tag, role, profile, item=None, entry=None):
     if vram is None and entry and entry.get('size'):
         vram = round(entry['size'] / 1024 ** 3 * 1.15, 1)  # weights plus a working context
     return {'backend': 'ollama', 'model': tag, 'item_id': item.get('id'), 'local': True, 'profile': profile,
-            'role': role, 'vram_gb': vram, 'prompt_format': item.get('prompt_format')
+            'role': role, 'vram_gb': vram, 'translates_mixed_lines': bool(item.get('translates_mixed_lines')), 'prompt_format': item.get('prompt_format')
             or ('translategemma' if tag.startswith('translategemma') else None),
             'capabilities': sorted(_ollama_capabilities(tag, entry))}
 
@@ -192,7 +192,7 @@ def _ollama_chat(choice, messages, tools, schema, max_tokens, temperature, on_to
         payload['format'] = schema
     if tools:
         payload['tools'] = tools
-    if tag.startswith('qwen3'):
+    if tag.startswith(('qwen3', 'gemma4')):
         payload['think'] = False
     parts, tool_calls = [], []
     state = {'done': False, 'received': 0}
