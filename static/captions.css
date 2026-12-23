@@ -143,13 +143,14 @@ body:not(.has-lines) .lyricsOffer{display:none}
 #editor .cueTime{background:none;min-height:0;padding:9px 0 0 9px;font-weight:500;font-variant-numeric:tabular-nums;color:#a9abb1;justify-content:flex-start;align-items:flex-start}
 .cue.now .cueTime{color:var(--go)}
 .cueBody{padding:8px 10px 9px 6px;min-width:0}
-.cueText,.cueTranslation{white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.cueText,.cueRoman,.cueTranslation{white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.cueRoman,#editor #romanText{color:var(--soft);font-weight:400}
 .cueText{font-weight:600}.cueTranslation{color:var(--tr)}
 .cueTranslation.empty{color:#8b8e95}
 .cue.pending .cueTranslation::after{content:"Check";margin-left:8px;color:#2a1c00;background:var(--check);border-radius:5px;padding:1px 6px;font-size:12px;font-weight:600}
 #editor .cue.unsure .cueTime{display:flex;flex-direction:column;align-items:flex-start}
 .cue.unsure .cueTime::after{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--check);margin:5px 0 0 1px}
-.cue.active :is(.cueText,.cueTranslation){display:none}
+.cue.active :is(.cueText,.cueRoman,.cueTranslation){display:none}
 .lineEditor{display:flex;flex-direction:column}
 #editor .lineEditor textarea{background:none;border:0;border-radius:4px;padding:0;min-height:0;line-height:1.45;resize:none;overflow:hidden;font-weight:600}
 #editor .lineEditor textarea:focus-visible{outline:0;box-shadow:0 0 0 4px var(--ground);background:var(--ground)}

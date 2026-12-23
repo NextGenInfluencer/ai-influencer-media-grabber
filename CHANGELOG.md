@@ -7,6 +7,7 @@
   - One **Update video** button replaces the separate Apply buttons, and a start screen lists recent projects and downloads.
   - Caption looks no longer switch sound bars on or off.
   - After the app has listened to a video, **Paste lyrics** swaps in your own words and keeps the time of every word it heard, even when your lines break in other places. Only lines it is unsure about get a yellow dot.
+  - **Sing-along spelling** (`assets/romanize.py`): one switch adds a romanized line under Korean and Greek captions, such as "saranghae" for 사랑해, in the preview and the exported video. It follows how the words sound, lights up with the original words, and can be corrected by typing. It uses fixed rules, so it is instant on any PC.
   - **Another version** under a translated line shows how the second translation model puts it, and one click picks it. Picked lines survive translating again. It appears only when two translation models are installed.
   - Only one translation model is on the graphics card at a time: the next one waits until Ollama has unloaded the last, and stops with a message if it stays.
   - **Paste lyrics matches letter by letter** (`assets/lyric_match.py`), so misheard words and different Korean spacing no longer break it. Only lines whose timing is likely wrong get a yellow dot, and a line the app did not hear gets a normal length instead of filling the whole pause.
