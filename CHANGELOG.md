@@ -15,6 +15,7 @@
 - **Download** shows previews and progress in one list under the link box. A profile link downloads everything unless you choose photos, videos, reels or picked posts, and the picker can filter by reels, photos and carousels.
 - **Media Tools** starts with one place to drop a file, then shows the preview beside Shape, File, Look, Sound and Subtitles. Trim by dragging the ends of the bar under the video.
 - **Fixed:** Paste did not load previews, dismissed links were still downloaded, a lost connection left a download stuck, and a chosen save folder could not be reset.
+- A finished profile or carousel shows how many files were saved, with a button for their folder, and how many posts you already had. TikTok and YouTube videos are no longer labelled as reels.
 - The Tailwind browser runtime is no longer used or shipped.
 - **One Library screen** replaces Gallery and History (`static/library.js`, `static/library.css`). It shows downloads, exports, Captions Studio projects and history, with the folder each file is in.
 - **Work made in the app is saved in one `Exports` folder** (`saved_work.py`), in a subfolder per tool and under a readable name. Finished Captions Studio videos used to stay inside the project's own folder. Existing files are not moved.
@@ -31,8 +32,16 @@
   - YouTube channels and playlists read every video before saving the first one, and ignored Stop meanwhile. Posts now download one at a time with `[3/195]` progress, Stop works between posts, and one private or broken post no longer ends the whole download.
   - Posts already in the library are skipped, and ten failures in a row stop the run instead of retrying a blocked profile hundreds of times.
   - TikTok profiles and YouTube channels show the profile card with **Inspect & Select**. TikTok photo posts save into the creator's folder instead of a `Gallery-…` folder.
+- **Whole Instagram profiles rebuilt (`profile_download.py`, `ig_gallery_dl.py`, `download_support.py`):**
+  - A profile is listed first and then saved post by post, like TikTok and YouTube, with progress, Stop between posts, and posts you already have skipped. Reels no longer wait about nine seconds each for a separate lookup.
+  - Photos, reels and carousels are told apart by what Instagram says they are. Files go into `Instagram/<creator>/Reels`, `Photos` or `Carousels/<date> <post>`, where a carousel's photos and videos stay together in order. An unfinished carousel continues where it stopped. Files you already have stay where they are.
+  - Profiles of accounts that changed their name can be listed again, and posts made with someone else stay with the profile you downloaded.
+- Translating after subtitles or lyric sync no longer stalls for minutes: the speech model's 3 GB stayed on the graphics card after it was released, leaving too little room for the translator (`ai_core/asr.py`).
+- Automatic subtitles no longer start with an invented credit such as "Subtitles by the Amara.org community" over an instrumental intro.
 - Short links such as `vm.tiktok.com` show their title and thumbnail in the preview.
 - Song identification gives up after 12 seconds instead of holding a download for almost a minute.
+- Media Tools: with a graphics card, every size setting from Standard Web to Extreme produced the same file. Each setting now has its own size, and Maximum Quality is higher than High Quality (`assets/hwaccel.py`, `app_local.py`).
+- Listing an Instagram profile while Firefox or cookies.txt has no Instagram sign-in now says so instead of showing an internal error.
 
 ## [v5.3.1] - 2026-11-23
 - **Instagram Profile Reels & Extensionless Video Fix (`ig_gallery_dl.py`, `download_support.py`, `templates/index.html`, `tests/test_downloader_v5.py`):**

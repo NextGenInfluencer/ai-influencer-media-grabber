@@ -52,6 +52,17 @@ class TestHwaccel(unittest.TestCase):
         self.assertEqual(args[0:2], ["-c:v", "libx264"])
         self.assertIn("-crf", args)
 
+    def test_level_changes_the_quality_number_on_every_encoder(self):
+        for encoder, option in (('h264_nvenc', '-cq'), ('hevc_nvenc', '-cq'), ('h264_qsv', '-global_quality'),
+                                ('h264_amf', '-qp_p'), ('h264_videotoolbox', '-q:v'), ('libx264', '-crf')):
+            with patch.object(hwaccel, 'detect_best_encoder', return_value={'encoder': encoder}):
+                values = [int(args[args.index(option) + 1]) for args in
+                          (hwaccel.get_video_encoder_args(quality='high', level=level) for level in (10, 22, 28, 32, 33, 34, 36))]
+            self.assertEqual(len(set(values)), 7, (encoder, values))
+            self.assertIn(values, (sorted(values), sorted(values, reverse=True)))
+        with self.assertRaises(ValueError):
+            hwaccel.get_video_encoder_args(level=99)
+
     def test_api_hwaccel_endpoint(self):
         client = app.test_client()
         client.get('/')

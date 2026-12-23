@@ -124,6 +124,26 @@ class SpeechTests(IsolatedAIMixin, unittest.TestCase):
             self.assertIs(asr.get_model(), fake_model)
         stable.load_model.assert_called_once_with('large-v3-turbo', device='cpu', download_root=str(local.parent))
 
+    def test_release_frees_a_model_that_refers_to_itself(self):
+        import weakref
+
+        class Model:
+            pass
+
+        model = Model()
+        model.itself = model
+        alive = weakref.ref(model)
+        asr._state.update(name='x', model=model, device='cpu')
+        del model
+        asr.release()
+        self.assertIsNone(alive())
+
+    def test_only_invented_subtitle_credits_are_dropped(self):
+        for text in ('Υπότιτλοι AUTHORWAVE', ' Subtitles by the Amara.org community. '):
+            self.assertTrue(asr._is_invented_credit(text), text)
+        for text in ('Μέσα στο σκοτάδι ψάχνω τη φωνή σου', 'Subtitles by my heart', ''):
+            self.assertFalse(asr._is_invented_credit(text), text)
+
     def test_transcribe_uses_vad_only_when_cached_and_never_conditions(self):
         model = MagicMock()
         model.transcribe.return_value.to_dict.return_value = {'segments': [], 'text': ''}
