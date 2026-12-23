@@ -19,3 +19,7 @@ class ModelMissing(AIUnavailable):
 
 class ConsentRequired(AIUnavailable):
     """A download needs explicit license acceptance before it can start."""
+
+
+class InvalidAnswer(AIUnavailable):
+    """The model answered, but not in the requested format. Asking differently can still work."""
