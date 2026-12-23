@@ -83,6 +83,8 @@ CreateWindowEx = _declare(user32, 'CreateWindowExW', _H, _D, wintypes.LPCWSTR, w
                           ctypes.c_int, ctypes.c_int, ctypes.c_int, _H, wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p)
 ShowWindow = _declare(user32, 'ShowWindow', _B, _H, ctypes.c_int)
 SetForegroundWindow = _declare(user32, 'SetForegroundWindow', _B, _H)
+GetForegroundWindow = _declare(user32, 'GetForegroundWindow', _H)
+KeyboardEvent = _declare(user32, 'keybd_event', None, wintypes.BYTE, wintypes.BYTE, _D, ctypes.c_size_t)
 SetWindowPos = _declare(user32, 'SetWindowPos', _B, _H, _H, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, _U)
 PostMessage = _declare(user32, 'PostMessageW', _B, _H, _U, wintypes.WPARAM, wintypes.LPARAM)
 PostQuitMessage = _declare(user32, 'PostQuitMessage', None, ctypes.c_int)
@@ -168,15 +170,32 @@ def app_windows(titles):
     return found
 
 
+def window_process(hwnd):
+    """Process number of a window that is on screen or minimised, 0 when it is gone."""
+    pid = wintypes.DWORD()
+    if not IsWindowVisible(hwnd):
+        return 0
+    GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
 def close_windows(windows):
     for hwnd in windows:
         PostMessage(hwnd, WM_CLOSE, 0, 0)
 
 
+def to_front(hwnd):
+    """Windows only lets the program that got the last input do this, so an empty key press comes first."""
+    if SetForegroundWindow(hwnd) and GetForegroundWindow() == hwnd:
+        return
+    KeyboardEvent(0, 0, 0, 0)
+    SetForegroundWindow(hwnd)
+
+
 def bring_forward(hwnd):
     if IsIconic(hwnd):
         ShowWindow(hwnd, SW_RESTORE)
-    SetForegroundWindow(hwnd)
+    to_front(hwnd)
 
 
 # --- Processes --------------------------------------------------------------------------------
@@ -247,7 +266,7 @@ def clipboard_text(hwnd=None, limit=4096):
 
 # --- The question -----------------------------------------------------------------------------
 
-EXIT_BUTTON, KEEP_BUTTON = 100, 101
+EXIT_BUTTON, KEEP_BUTTON, CANCEL_BUTTON = 100, 101, 2  # 2 is also what Esc and the X of the dialog give
 
 
 class Question:
@@ -258,19 +277,31 @@ class Question:
         self._hwnd = None
         self._dismissed = False
 
-    def ask(self, heading, text, checkbox=None):
-        """Return ``(exit?, remember?)``. Closing the dialog keeps the app running."""
+    def ask(self, heading, text, checkbox=None, cancel=False):
+        """Return ``('exit' | 'keep' | 'cancel' | 'dismissed', remember?)``.
+
+        ``cancel`` adds that button. Without it, closing the dialog keeps the app running.
+        """
         self._dismissed = False
+        picked, remember = self._show(heading, text, checkbox, cancel)
+        if self._dismissed:
+            return 'dismissed', False
+        if picked == 'cancel':
+            return ('cancel' if cancel else 'keep'), False
+        return picked, remember
+
+    def _show(self, heading, text, checkbox, cancel):
         _sharp_on_scaled_screens()
         try:
-            return self._task_dialog(heading, text, checkbox)
+            return self._task_dialog(heading, text, checkbox, cancel)
         except (AttributeError, OSError) as exc:
             print(f'[exit] Using a simple question: {exc}', flush=True)
-            answer = MessageBox(None, f'{heading}\n\n{text}\n\nYes exits. No keeps it running.', self.title,
-                                0x4 | 0x20 | 0x100 | 0x10000 | 0x40000)  # yes/no, default no, in front
-            return answer == 6 and not self._dismissed, False
+            hint = 'Yes exits. No keeps it running.' + (' Cancel opens the window again.' if cancel else '')
+            answer = MessageBox(None, f'{heading}\n\n{text}\n\n{hint}', self.title,
+                                (0x3 if cancel else 0x4) | 0x20 | 0x100 | 0x10000 | 0x40000)  # default no, in front
+            return {6: 'exit', 7: 'keep'}.get(answer, 'cancel'), False
 
-    def _task_dialog(self, heading, text, checkbox):
+    def _task_dialog(self, heading, text, checkbox, cancel):
         show = ctypes.WinDLL('comctl32').TaskDialogIndirect
         show.restype = ctypes.c_long
         show.argtypes = [ctypes.POINTER(TASKDIALOGCONFIG), ctypes.POINTER(ctypes.c_int), ctypes.c_void_p,
@@ -280,7 +311,7 @@ class Question:
             if message == 0:  # TDN_CREATED
                 self._hwnd = hwnd
                 SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x43)  # topmost, same place and size, shown
-                SetForegroundWindow(hwnd)
+                to_front(hwnd)
                 if self._dismissed:
                     PostMessage(hwnd, WM_CLOSE, 0, 0)
             elif message == 5:  # TDN_DESTROYED
@@ -288,17 +319,18 @@ class Question:
             return 0
 
         callback = _TaskDialogCallback(created)
-        buttons = (TASKDIALOG_BUTTON * 2)((EXIT_BUTTON, 'Exit'), (KEEP_BUTTON, 'Keep running'))
+        choices = [(EXIT_BUTTON, 'Exit'), (KEEP_BUTTON, 'Keep running')] + ([(CANCEL_BUTTON, 'Cancel')] if cancel else [])
+        buttons = (TASKDIALOG_BUTTON * len(choices))(*choices)
         icon = LoadImage(None, self.icon_path, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10)
         config = TASKDIALOGCONFIG(
             cbSize=ctypes.sizeof(TASKDIALOGCONFIG), dwFlags=0x8 | (0x2 if icon else 0), pszWindowTitle=self.title,
-            hMainIcon=icon, pszMainInstruction=heading, pszContent=text, cButtons=2, pButtons=buttons,
+            hMainIcon=icon, pszMainInstruction=heading, pszContent=text, cButtons=len(choices), pButtons=buttons,
             nDefaultButton=KEEP_BUTTON, pszVerificationText=checkbox, pfCallback=callback)
         pressed, ticked = ctypes.c_int(), wintypes.BOOL()
         result = show(ctypes.byref(config), ctypes.byref(pressed), None, ctypes.byref(ticked))
         if result < 0:
             raise OSError(f'TaskDialogIndirect failed ({result & 0xffffffff:#x})')
-        return pressed.value == EXIT_BUTTON, pressed.value in (EXIT_BUTTON, KEEP_BUTTON) and bool(ticked.value)
+        return {EXIT_BUTTON: 'exit', KEEP_BUTTON: 'keep'}.get(pressed.value, 'cancel'), bool(ticked.value)
 
     def dismiss(self):
         self._dismissed = True
