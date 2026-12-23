@@ -1023,6 +1023,7 @@ if(typeof module!=="undefined" && module.exports) module.exports=CaptionTiming;
     }
     function select(index,seek=true) {
         if(index!==selected) finishTyping();
+        if(activePane!=='style') switchDock('style');
         selected=index;
         drawList();fillSelection();drawTimeline();drawCaption();
         listRows.find(r=>r.index===selected)?.row.scrollIntoView?.({block:'nearest'});

@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+- **Captions Studio is rebuilt around captions and translation.** The left tabs are gone: captions with their translations are on the left, settings for whatever you click are on the right, and **+ Add** holds clips, music, titles, stickers and pictures.
+  - Translations go straight under their lines. Ones you typed yourself are never replaced, and unsure ones stay marked until you keep them.
+  - The timeline has separate rows for the original, the translation, video, sound and music. A video clip's right end can be dragged, and a corner dot on the caption changes the text size.
+  - One **Update video** button replaces the separate Apply buttons, and a start screen lists recent projects and downloads.
+  - Caption looks no longer switch sound bars on or off.
 - **Removed tools that were not working well or not used:** AI Video Studio, Face Swap, Characters, Copilot and its suggestion cards, AI Narrator, AI Backdrop, Scene Prompt, Smart SEO & Hooks, cloud AI keys, Lineage Map, VRAM controls, Laptop Mode, Kling Prep and Carousel Studio. The app no longer generates images or video. Downloading carousels is unchanged.
 - **Settings is one short page** (download tools; subtitles and translation). The AI setup no longer opens on first launch, only when subtitles or translation need it.
 - **Download options are remembered** from the Downloader itself (H.264, first frame, clean metadata, identify song).

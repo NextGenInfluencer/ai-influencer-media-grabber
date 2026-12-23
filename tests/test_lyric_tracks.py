@@ -256,7 +256,7 @@ class TrackWorkflowTests(unittest.TestCase):
         self.assertTrue(applied.json['cues'][0]['translations']['en']['locked'])
         self.assertEqual(applied.json['cues'][0]['text'], 'Changed original')
         self.assertEqual(applied.json['cues'][1]['translations']['en']['status'], 'review')
-        with self.client.get(f'/api/captions/{pid}/srt?mode=translation&language=en') as result:
+        with self.client.get(f'/api/captions/{pid}/srt?mode=translation&language=en&skip_missing=1') as result:
             self.assertIn(b'Reviewed wording', result.data)
             self.assertNotIn(b'Changed original', result.data)
 
